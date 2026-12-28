@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="566.968 204.968 33.064 42.064" width="786" height="1000">
+<rect x="566.968" y="204.968" width="33.064" height="42.064" fill="#fff"/>
+<line x1="595.0320" y1="226.0000" x2="594.0320" y2="226.0000" stroke="#0b62d6" stroke-width="0.1052" stroke-linecap="round" />
+<circle cx="595.0320" cy="226.0000" r="0.2103" fill="#0a8a3a"/>
+<line x1="594.0320" y1="226.0000" x2="594.0320" y2="242.0320" stroke="#0b62d6" stroke-width="0.1052" stroke-linecap="round" />
+<line x1="594.0320" y1="242.0320" x2="571.9680" y2="242.0320" stroke="#0b62d6" stroke-width="0.1052" stroke-linecap="round" />
+<line x1="571.9680" y1="242.0320" x2="571.9680" y2="209.9680" stroke="#0b62d6" stroke-width="0.1052" stroke-linecap="round" />
+<line x1="571.9680" y1="209.9680" x2="594.0320" y2="209.9680" stroke="#0b62d6" stroke-width="0.1052" stroke-linecap="round" />
+<line x1="594.0320" y1="209.9680" x2="594.0320" y2="226.0000" stroke="#0b62d6" stroke-width="0.1052" stroke-linecap="round" />
+<line x1="594.0320" y1="226.0000" x2="594.0320" y2="189.9680" stroke="#999" stroke-width="0.0491" stroke-linecap="round" stroke-dasharray="0.280"/>
+</svg>

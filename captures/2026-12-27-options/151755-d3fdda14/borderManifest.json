@@ -1,0 +1,287 @@
+{
+  "head": "# HJ003 HEAD\nM110 X1Y1 \nG198 P84 \"M9033 V75\"\nG198 P85 \"M9401 D2 V500\"\nM9064 B3\nG198 P70 \"M9064 B3\"\nG198 P78 \"M9064 B3\"\nM9039 C2\nG198 P69 \"M9039 C2\"\nG198 P76 \"M9039 V100\"\nG198 P76 \"M9043 H28 I28 J28 K28 L28 M28\"\nG0 F9600\n# blockConfig={\"isVector\": true}\n",
+  "tail": "# HJ003 TAIL\nG4 P0.1\n",
+  "params": {
+    "processMode": "FIXTURE_PLANE",
+    "start": {
+      "x": 0,
+      "y": 0,
+      "z": 0
+    },
+    "size": {
+      "w": 610,
+      "h": 610
+    },
+    "offset": {
+      "x": 0,
+      "y": 0
+    },
+    "rotate": false,
+    "accel": 3200,
+    "maxPower": 1000,
+    "overScan": false,
+    "version": "unknow",
+    "delta": 0.1,
+    "neg_sign": 0,
+    "swap_xy": 0,
+    "enableRelative": false,
+    "surfacePath": "surface.txt",
+    "cylJsonPath": "cyl_json.txt",
+    "imageComposite": "smart",
+    "imageCompositeCoefficient": 3,
+    "imagePlanning": "default",
+    "dreedyTsp": false,
+    "vectorAccel": 800,
+    "bitmapAccel": 3600,
+    "thresholdAngle": 175,
+    "processDirection": {
+      "direct": "leftToRight",
+      "angle": 0
+    },
+    "clear_mode": 0,
+    "transform": [
+      {
+        "originalKey": "P1",
+        "targetKey": "X",
+        "factor": 1,
+        "offset": 0
+      },
+      {
+        "originalKey": "P2",
+        "targetKey": "Y",
+        "factor": 1,
+        "offset": 0
+      }
+    ],
+    "debond_enable": false,
+    "debond_power": 100,
+    "debond_speed": 3600,
+    "debond_height": 50,
+    "debond_dutyCycle": 1000,
+    "debond_frequency": 3000,
+    "overlay_check": false,
+    "subdivide": 0.1
+  },
+  "material_h": 0,
+  "z_origin": 0,
+  "elements": [
+    {
+      "planningMode": "Default",
+      "type": "Vector",
+      "x": 455.4663002342763,
+      "y": 283.01400756835943,
+      "power": 0,
+      "speed": 6000,
+      "layer_id": 1,
+      "priority_id": 1,
+      "repeat": 1,
+      "filename": "border.svg",
+      "overDist": 0,
+      "processingLightSource": "blue",
+      "tab_type": "None",
+      "processDirection": {
+        "direct": "leftToRight",
+        "angle": 0
+      },
+      "dutyCycle": null,
+      "head": "\n# HJ003 VECTOR HEAD\n\n\n\n\n\n# blockConfig={\"isVector\":true,\"powerFactor\":0}\n",
+      "tail": "# HJ003 VECTOR TAIL\n\n\n\n"
+    }
+  ],
+  "processingData": {
+    "material": 885536714593285,
+    "thickness": null,
+    "perimeter": null,
+    "diameter": null,
+    "processPath": "auto",
+    "pathPlanning": "custom",
+    "fillPlanning": "separate",
+    "isProcessByLayer": false,
+    "enableGroupCenter": false,
+    "debond_enable": false,
+    "debond_height": 50,
+    "debond_power": 10,
+    "debond_speed": 60,
+    "debond_dutyCycle": 100,
+    "debond_frequency": 3000,
+    "enableGlobalFlyCut": false,
+    "enableDutyCycleCurve": false,
+    "dutyCycleCurve": [
+      {
+        "x": 19,
+        "y": 6
+      },
+      {
+        "x": 46,
+        "y": 36
+      },
+      {
+        "x": 81,
+        "y": 54
+      },
+      {
+        "x": 100,
+        "y": 81
+      }
+    ],
+    "enableFrequencyCurve": false,
+    "frequencyCurve": [
+      {
+        "x": 21,
+        "y": 5
+      },
+      {
+        "x": 51,
+        "y": 36
+      },
+      {
+        "x": 82,
+        "y": 51
+      },
+      {
+        "x": 100,
+        "y": 87
+      }
+    ],
+    "enableDutyCycleCurve_VECTOR_ENGRAVING": false,
+    "dutyCycleCurve_VECTOR_ENGRAVING": [
+      {
+        "x": 0,
+        "y": 20
+      },
+      {
+        "x": 30,
+        "y": 30
+      },
+      {
+        "x": 60,
+        "y": 55
+      },
+      {
+        "x": 100,
+        "y": 100
+      }
+    ],
+    "enableFrequencyCurve_VECTOR_ENGRAVING": false,
+    "frequencyCurve_VECTOR_ENGRAVING": [
+      {
+        "x": 0,
+        "y": 20
+      },
+      {
+        "x": 30,
+        "y": 30
+      },
+      {
+        "x": 60,
+        "y": 55
+      },
+      {
+        "x": 100,
+        "y": 100
+      }
+    ],
+    "enableDutyCycleCurve_FILL_VECTOR_ENGRAVING": false,
+    "dutyCycleCurve_FILL_VECTOR_ENGRAVING": [
+      {
+        "x": 0,
+        "y": 20
+      },
+      {
+        "x": 30,
+        "y": 30
+      },
+      {
+        "x": 60,
+        "y": 55
+      },
+      {
+        "x": 100,
+        "y": 100
+      }
+    ],
+    "enableFrequencyCurve_FILL_VECTOR_ENGRAVING": false,
+    "frequencyCurve_FILL_VECTOR_ENGRAVING": [
+      {
+        "x": 0,
+        "y": 20
+      },
+      {
+        "x": 30,
+        "y": 30
+      },
+      {
+        "x": 60,
+        "y": 55
+      },
+      {
+        "x": 100,
+        "y": 100
+      }
+    ],
+    "enableDutyCycleCurve_BITMAP_ENGRAVING": false,
+    "dutyCycleCurve_BITMAP_ENGRAVING": [
+      {
+        "x": 0,
+        "y": 20
+      },
+      {
+        "x": 30,
+        "y": 30
+      },
+      {
+        "x": 60,
+        "y": 55
+      },
+      {
+        "x": 100,
+        "y": 100
+      }
+    ],
+    "enableFrequencyCurve_BITMAP_ENGRAVING": false,
+    "frequencyCurve_BITMAP_ENGRAVING": [
+      {
+        "x": 0,
+        "y": 20
+      },
+      {
+        "x": 30,
+        "y": 30
+      },
+      {
+        "x": 60,
+        "y": 55
+      },
+      {
+        "x": 100,
+        "y": 100
+      }
+    ],
+    "gas": "air",
+    "gasPressure": 800,
+    "focusPosition": -8,
+    "nozzleType": "single",
+    "nozzleDiameter": 2,
+    "mark_gas": "air",
+    "mark_gasPressure": 300,
+    "mark_focusPosition": -7,
+    "mark_nozzleType": "single",
+    "mark_nozzleDiameter": 2,
+    "overScan": false,
+    "enableOddEvenKerf": true,
+    "enableRemoveCommonEdge": false,
+    "lineSpacing": 0.025,
+    "focalLen": null,
+    "focalLength": null,
+    "distance": null,
+    "fanGear": 0,
+    "purifierGear": 0,
+    "precautionCodes": [
+      "TURN_ON_AIR_PUMP"
+    ],
+    "xcsUsed": [],
+    "mode": "FIXTURE_PLANE",
+    "isDangerousMaterial": false,
+    "isFlammability": false
+  }
+}

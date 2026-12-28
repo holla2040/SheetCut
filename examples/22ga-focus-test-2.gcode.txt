@@ -1,0 +1,54 @@
+# HJGCode Version = 2025121514
+# date=2026_12_27_16_26_26
+# version=1.9.11
+# algorithmVersion=
+# gc={"size":{"w":610,"h":610}}
+# gc={"offset":{"x":0,"y":0}}
+# gc={"start":{"x":0,"y":0.0000}}
+# gc={"keys":["x","y"],"rm":1,"is3DMode":false}
+# timeConfig={"vectorAccel":420,"bitmapAccel":3200,"thresholdAngle":174}
+G90
+G0 F3000
+# HJ003 HEAD
+M110 X1Y1 
+G198 P84 "M9033 V75"
+G198 P85 "M9401 D2 V500"
+M9064 B3
+G198 P70 "M9064 B3"
+G198 P78 "M9064 B3"
+M9039 C2
+G198 P69 "M9039 C2"
+G198 P76 "M9039 V100"
+G198 P76 "M9043 H28 I28 J28 K28 L28 M28"
+G0 F9600
+# blockConfig={"isVector": true}
+
+G17
+# processing path 
+
+# HJ003 VECTOR HEAD
+
+
+
+
+
+# blockConfig={"isVector":true,"powerFactor":1}
+G0 X609.0320 Y306.0000 F9600
+G200.3 A1
+G200.4 S1 D0.30
+G1 X608.0320 Y306.0000 S1000 F3000 H3000 E1000
+G1 X608.0320 Y322.0320
+G1 X585.9680 Y322.0320
+G1 X585.9680 Y289.9680
+G1 X608.0320 Y289.9680
+G1 X608.0320 Y306.0000
+# HJ003 VECTOR TAIL
+
+
+
+G200.5 T0 Z0 F6000 
+G200.3 A0
+G0 Y269.968 F9600
+# HJ003 TAIL
+G4 P0.1
+

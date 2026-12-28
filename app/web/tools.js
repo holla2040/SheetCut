@@ -1,0 +1,269 @@
+'use strict';
+const ICON={select:'M5 3l14 8-6 2-3 6z',node:'M4 18C6 8 14 6 20 6M2 16h4v4H2zM18 4h4v4h-4z',pen:'M4 20l4-1L20 7l-3-3L5 16zM14 7l3 3',spline:'M3 17c4-12 6-12 9-5s5 7 9-5M3 17h.01M12 12h.01M21 7h.01',free:'M3 16c3-8 6-8 6-2s4 4 5 0 4-6 7-2',rect:'M4 6h16v12H4z',ellipse:'M12 5c5 0 9 3 9 7s-4 7-9 7-9-3-9-7 4-7 9-7z',poly:'M12 3l8 6-3 10H7L4 9z',star:'M12 3l2.6 6 6.4.5-4.9 4.2 1.5 6.3L12 16.600l-5.600 3.400 1.500-6.300L3 9.500 9.400 9z',text:'M5 6V4h14v2M12 4v16M9 20h6',trim:'M6 6l12 12M18 6l-7 7M6 18l3-3M4 4h3v3H4zM4 17h3v3H4z',start:'M5 21V4h11l-2 4 2 4H5',measure:'M3 17L17 3l4 4L7 21zM8 12l2 2M11 9l2 2M14 6l2 2'};
+const toolButtons={}; let fontList=['Arial'], clip=null, space=false;
+const near=(a,b,px=8)=>Math.hypot(a[0]-b[0],a[1]-b[1])<px/view.k, zero=()=>({n:[],paths:[]});
+const round=(v,s)=>Math.round(v/s)*s;
+const snapStep=()=>+$('snap').value;
+
+function snapTo(p,skip=new Set(),extra=[]){            // the nearest useful point, else the grid
+  guides=[]; const s=snapStep(); if(s<0) return p; let best=null; const r=9/view.k, tryPt=q=>{const d=Math.hypot(q[0]-p[0],q[1]-p[1]); if(d<r&&(!best||d<best.d)) best={d,q}};
+  for(const q of extra) tryPt(q); for(const o of doc.shapes){if(skip.has(o.id)||!visible(o)) continue; const b=boxOf(o); if(!b||p[0]<b.x-r||p[0]>b.x+b.w+r||p[1]<b.y-r||p[1]>b.y+b.h+r) continue; for(const q of snapPts(o)) tryPt(q)}
+  if(best){const [x,y]=best.q, c=5/view.k; guides=[[x-c,y-c,x+c,y+c],[x-c,y+c,x+c,y-c]]; return [x,y]} return s?[round(p[0],s),round(p[1],s)]:p;
+}
+function snapBox(b,skip){                              // line a moving box up with its neighbours
+  guides=[]; const s=snapStep(); if(s<0) return [0,0]; const r=7/view.k, out=[0,0], hit=[null,null]; let best=[r,r];
+  const mine=[[b.x,b.x+b.w/2,b.x+b.w],[b.y,b.y+b.h/2,b.y+b.h]]; let n=0;
+  for(const o of doc.shapes){if(skip.has(o.id)||!visible(o)||n++>1500) continue; const q=boxOf(o); if(!q) continue; const its=[[q.x,q.x+q.w/2,q.x+q.w],[q.y,q.y+q.h/2,q.y+q.h]];
+    for(const k of [0,1]) for(const u of mine[k]) for(const v of its[k]) if(Math.abs(u-v)<best[k]){best[k]=Math.abs(u-v); out[k]=v-u; hit[k]=[v,q]}}
+  if(s) for(const k of [0,1]) if(!hit[k]) out[k]=round(mine[k][0],s)-mine[k][0];
+  if(hit[0]){const [v,q]=hit[0]; guides.push([v,Math.min(b.y,q.y)-5/view.k,v,Math.max(b.y+b.h,q.y+q.h)+5/view.k])} if(hit[1]){const [v,q]=hit[1]; guides.push([Math.min(b.x,q.x)-5/view.k,v,Math.max(b.x+b.w,q.x+q.w)+5/view.k,v])} return out;
+}
+function hitShape(x,y){
+  const r=6/view.k, list=[]; for(const s of doc.shapes){if(!editable(s)) continue; const b=boxOf(s); if(b&&x>=b.x-r&&x<=b.x+b.w+r&&y>=b.y-r&&y<=b.y+b.h+r) list.push(s)}
+  const c=document.createElement('canvas').getContext('2d'); c.lineWidth=2*r; for(let i=list.length-1;i>=0;i--) if(c.isPointInStroke(pathOf(list[i]),x,y)) return list[i];
+  return list.filter(s=>geoOf(s).paths.some(p=>p.closed)&&c.isPointInPath(pathOf(s),x,y,'evenodd')).sort((a,b)=>boxOf(a).w*boxOf(a).h-boxOf(b).w*boxOf(b).h)[0]||null;
+}
+const strokeBox=(b,px,dash=true)=>{ctx.strokeStyle='#ffb300'; ctx.lineWidth=px; ctx.setLineDash(dash?[4*px,3*px]:[]); ctx.strokeRect(b.x,b.y,b.w,b.h); ctx.setLineDash([])};
+const dot=(x,y,px,fill='#ffb300',r=4.5,sq=true)=>{ctx.fillStyle=fill; ctx.strokeStyle='#000'; ctx.lineWidth=px; ctx.beginPath(); sq?ctx.rect(x-r*px,y-r*px,2*r*px,2*r*px):ctx.arc(x,y,r*px,0,7); ctx.fill(); ctx.stroke()};
+const drawPaths=(paths,px,color='#ffd23d')=>{ctx.strokeStyle=color; ctx.lineWidth=1.5*px; ctx.stroke(pathOf({geo:{paths},m:[1,0,0,1,0,0]}))};
+
+// ------------------------------------------------ tools
+const TOOLS={
+select:{name:'Select',key:'v',hint:'Drag to move. Corners scale, sides stretch, the round handle turns. Shift adds to the selection.',
+  handles(){const b=selBox(); if(!b) return []; const o=[]; for(const i of [0,.5,1]) for(const j of [0,.5,1]) if(i!==.5||j!==.5) o.push({i,j,x:b.x+b.w*i,y:b.y+b.h*j}); o.push({turn:1,x:b.x+b.w/2,y:b.y-26/view.k}); return o},
+  down(p,e){
+    const h=!e.shiftKey&&this.handles().find(h=>near([h.x,h.y],p,8)); this.from=p; this.was=new Map(picked().map(s=>[s.id,s])); this.before=doc; this.box=selBox();
+    if(h) return this.drag=h.turn?{do:'turn'}:{do:'scale',h};
+    const s=hitShape(...p); if(!s){this.drag={do:'band',keep:e.shiftKey?[...sel]:[]}; if(!e.shiftKey) pick([]); return}
+    const f=e.altKey?[s.id]:family(s); if(e.shiftKey){pick(sel.includes(s.id)?sel.filter(i=>!f.includes(i)):[...sel,...f])} else if(!sel.includes(s.id)) pick(f); else {sel=[...sel.filter(i=>!f.includes(i)),...f]; panels()}
+    this.was=new Map(picked().map(s=>[s.id,s])); this.box=selBox(); this.drag={do:'move',copy:e.ctrlKey||e.metaKey}},
+  move(p,e){
+    const d=this.drag; if(!d){const h=this.handles().find(h=>near([h.x,h.y],p,8)); canvas.style.cursor=h?(h.turn?'grab':h.i===.5?'ns-resize':h.j===.5?'ew-resize':(h.i===h.j?'nwse-resize':'nesw-resize')):hitShape(...p)?'move':'default'; return}
+    if(!d.moved&&near(p,this.from,3)) return; d.moved=true; const b=this.box; let M;
+    if(d.do==='band'){this.to=p; draw(); return}
+    if(d.do==='move'){let dx=p[0]-this.from[0], dy=p[1]-this.from[1]; if(e.shiftKey) Math.abs(dx)>Math.abs(dy)?dy=0:dx=0; if(!e.altKey&&b){const [a,c]=snapBox({...b,x:b.x+dx,y:b.y+dy},this.was); if(!(e.shiftKey&&!dx)) dx+=a; if(!(e.shiftKey&&!dy)) dy+=c} else guides=[]; M=G.move(dx,dy); hint(`${R(dx,2)}, ${R(dy,2)} mm`)}
+    if(d.do==='turn'){const a=q=>Math.atan2(q[0]-b.x-b.w/2,b.y+b.h/2-q[1])*180/Math.PI; let t=a(p); if(!e.altKey) t=round(t,e.shiftKey?15:1); M=G.turn(t,b.x+b.w/2,b.y+b.h/2); hint(`${R(t,1)}°`)}
+    if(d.do==='scale'){const {i,j}=d.h, q=snapTo(p,this.was), fx=e.ctrlKey?b.x+b.w/2:b.x+b.w*(1-i), fy=e.ctrlKey?b.y+b.h/2:b.y+b.h*(1-j); let sx=i===.5||b.w<1e-6?1:(q[0]-fx)/(b.x+b.w*i-fx), sy=j===.5||b.h<1e-6?1:(q[1]-fy)/(b.y+b.h*j-fy); if(i!==.5&&j!==.5&&!e.shiftKey) sx=sy=Math.max(Math.abs(sx),Math.abs(sy)); if(Math.abs(sx)<1e-3||Math.abs(sy)<1e-3) return; M=G.about(fx,fy,sx,sy); hint(`${R(Math.abs(b.w*sx),2)} × ${R(Math.abs(b.h*sy),2)} mm`)}
+    doc={...this.before,shapes:this.before.shapes.map(s=>this.was.has(s.id)?xf(s,M):s)}; d.M=M; bar(); draw()},
+  up(p){
+    const d=this.drag; this.drag=null; guides=[]; hint(); if(!d) return;
+    if(d.do==='band'){if(d.moved){const [a,b]=[this.from,this.to], x0=Math.min(a[0],b[0]), x1=Math.max(a[0],b[0]), y0=Math.min(a[1],b[1]), y1=Math.max(a[1],b[1]), cross=b[0]<a[0];
+      const inn=doc.shapes.filter(s=>{if(!editable(s)) return false; const q=boxOf(s); if(!q) return false; if(q.x>=x0&&q.x+q.w<=x1&&q.y>=y0&&q.y+q.h<=y1) return true; return cross&&q.x<=x1&&q.x+q.w>=x0&&q.y<=y1&&q.y+q.h>=y0&&geoOf(s).paths.some(w=>{const f=G.flat(G.mapPath(w,s.m),.5); if(w.closed) f.push(f[0]); return f.some((c,k)=>k&&crosses(f[k-1],c,x0,y0,x1,y1))})}); pick([...d.keep,...inn.flatMap(family)])} this.to=null; draw(); return}
+    if(!d.moved){draw(); return} const next=doc; doc=this.before; if(d.copy&&d.do==='move'){const more=copies([...this.was.values()]).map(s=>xf(s,d.M)); add(more)} else commit(next)},
+  cancel(){if(this.drag&&this.drag.moved&&this.drag.do!=='band'){doc=this.before; this.drag=null; guides=[]; hint(); panels(); draw(); return true} if(sel.length){pick([]); return true}},
+  dbl(p){const s=hitShape(...p); if(s){pick([s.id]); if(s.t==='text'){$('words')?.focus(); $('words')?.select()} else useTool('node')}},
+  draw(px){const b=selBox(); if(b){strokeBox(b,px); if(!this.drag||this.drag.do==='scale') for(const h of this.handles()) dot(h.x,h.y,px,h.turn?'#fff':'#ffb300',4.5,!h.turn)} if(this.drag?.do==='band'&&this.to){const [a,c]=[this.from,this.to], x=c[0]<a[0]; ctx.fillStyle=x?'#25c26e22':'#2f9bff22'; ctx.strokeStyle=x?'#25c26e':'#2f9bff'; ctx.lineWidth=px; ctx.fillRect(a[0],a[1],c[0]-a[0],c[1]-a[1]); ctx.strokeRect(a[0],a[1],c[0]-a[0],c[1]-a[1])}}},
+
+node:{name:'Edit points',key:'n',hint:'Drag points and handles. Double-click a line to add a point, Delete removes. Shift picks more than one.',sel:new Set(),
+  start(){this.sel=new Set(); const s=picked()[0]; if(!s){const c=doc.shapes.filter(editable); if(c.length===1) pick([c[0].id])} this.fix()},
+  changed(){const s=this.s(); if(!s) this.sel.clear(); else for(const k of [...this.sel]){const [i,j]=k.split(',').map(Number); if(!(geoOf(s).paths[i]?.n.length>j)) this.sel.delete(k)}},
+  s(){const p=picked(); return p.length===1&&editable(p[0])?p[0]:null},
+  fix(){if(picked().length>1) pick([sel[sel.length-1]])},
+  own(){const s=this.s(); return s.t==='path'&&s.m.every((v,i)=>v===[1,0,0,1,0,0][i])?s:toPath(s)},
+  put(paths,s=this.s()){commit({...doc,shapes:doc.shapes.map(o=>o.id===s.id?{...toPath(s),geo:{paths:paths.filter(p=>p.n.length>1)}}:o)})},
+  pts(){const s=this.s(); return s?geoOf(s).paths.map(p=>G.mapPath(p,s.m)):[]},
+  find(p){const P=this.pts(); for(const k of this.sel){const [i,j]=k.split(',').map(Number), q=P[i]?.n[j]; if(!q) continue; for(const h of [2,4]) if((q[h]!==q[0]||q[h+1]!==q[1])&&near([q[h],q[h+1]],p,7)) return {i,j,h}} let b=null; P.forEach((c,i)=>c.n.forEach((q,j)=>{const d=Math.hypot(q[0]-p[0],q[1]-p[1]); if(d<8/view.k&&(!b||d<b.d)) b={i,j,h:0,d}})); return b},
+  down(p,e){this.from=p; this.hit=null; const s=this.s(), f=s&&this.find(p); if(f){const k=f.i+','+f.j; if(!f.h){if(e.shiftKey) this.sel.has(k)?this.sel.delete(k):this.sel.add(k); else if(!this.sel.has(k)) this.sel=new Set([k])} this.hit=f; this.before=doc; this.base=this.pts(); shapePanel(); draw(); return}
+    const o=hitShape(...p); if(o&&o!==s){this.sel.clear(); pick([o.id])} else if(!e.shiftKey){this.sel.clear()} this.band=p; shapePanel(); draw()},
+  move(p,e){if(!this.hit){if(this.band){this.to=p; draw()} else {const s=this.s(); canvas.style.cursor=s&&this.find(p)?'move':'default'} return} if(!this.moved&&near(p,this.from,3)) return; this.moved=true;
+    const {i,j,h}=this.hit, P=this.base.map(c=>({closed:c.closed,n:c.n.map(q=>[...q])})), q=P[i].n[j], o=this.base[i].n[j];
+    if(h){const t=e.altKey?p:snapStep()>0?p:p; q[h]=t[0]; q[h+1]=t[1]; const w=6-h, l=Math.hypot(o[w]-o[0],o[w+1]-o[1]), a=G.unit(o[2]-o[0],o[3]-o[1]), b=G.unit(o[4]-o[0],o[5]-o[1]); if(!e.altKey&&l>1e-9&&Math.abs(a[0]*b[1]-a[1]*b[0])<.02&&a[0]*b[0]+a[1]*b[1]<0){const u=G.unit(q[0]-t[0],q[1]-t[1]); q[w]=q[0]+u[0]*l; q[w+1]=q[1]+u[1]*l}}
+    else {const t=e.altKey?p:snapTo(p,new Set([this.s().id]),this.base.flatMap((c,a)=>c.n.filter((_,b)=>!this.sel.has(a+','+b)).map(n=>[n[0],n[1]]))); let dx=t[0]-o[0], dy=t[1]-o[1]; if(e.shiftKey) Math.abs(dx)>Math.abs(dy)?dy=0:dx=0; for(const k of this.sel){const [a,b]=k.split(',').map(Number); P[a].n[b]=P[a].n[b].map((v,z)=>v+(z%2?dy:dx))} hint(`X ${R(o[0]+dx,2)}  Y ${R(o[1]+dy,2)}`)}
+    const s=this.s(); doc={...this.before,shapes:this.before.shapes.map(x=>x.id===s.id?{...toPath(s),geo:{paths:P}}:x)}; draw()},
+  up(){guides=[]; hint(); if(this.hit&&this.moved){const n=doc; doc=this.before; commit(n)} if(this.band&&this.to){const [a,b]=[this.band,this.to]; this.pts().forEach((c,i)=>c.n.forEach((q,j)=>{if(q[0]>=Math.min(a[0],b[0])&&q[0]<=Math.max(a[0],b[0])&&q[1]>=Math.min(a[1],b[1])&&q[1]<=Math.max(a[1],b[1])) this.sel.add(i+','+j)})); shapePanel()} this.hit=this.band=this.to=null; this.moved=false; draw()},
+  dbl(p){const s=this.s(); if(!s||this.find(p)) return; const h=G.nearest(geoOf(s).paths,s.m,...p); if(h.d>10/view.k) return; const P=this.pts(); P[h.path]=G.insert(P[h.path],h.seg,h.t); this.sel=new Set([h.path+','+(h.seg+1)]); this.put(P)},
+  del(){if(!this.sel.size) return false; const P=this.pts().map((c,i)=>({closed:c.closed,n:c.n.filter((_,j)=>!this.sel.has(i+','+j))})), s=this.s(); this.sel.clear(); if(P.some(p=>p.n.length>1)) this.put(P); else {pick([s.id]); edit(s=>s,[],()=>false)} return true},
+  cancel(){if(this.moved){doc=this.before; this.hit=null; this.moved=false; draw(); return true} if(this.sel.size){this.sel.clear(); shapePanel(); draw(); return true}},
+  each(f){const P=this.pts().map((c,i)=>({closed:c.closed,n:c.n.map((q,j)=>this.sel.has(i+','+j)?f(q,c,j)||q:q)})); this.put(P)},
+  panel(s){if(!s) return this.s()?[]:[el('p',{className:'note',textContent:'Click a shape to edit its points.'})]; const b=(t,title,f)=>el('button',{textContent:t,title,onclick:f,disabled:!this.sel.size});
+    return [el('div',{className:'row',style:'margin-bottom:8px'},b('Corner','Make the points sharp',()=>this.each(q=>[q[0],q[1],q[0],q[1],q[0],q[1]])),b('Smooth','Make the points flow',()=>this.each((q,c,j)=>G.spline(c.n.map(v=>[v[0],v[1]]),c.closed).n[j])),
+      b('Round corner','Round the picked corners with a radius',async()=>{const r=await ask('Round corner','',[{id:'r',label:'Radius, mm',value:3}]); if(!r||!(r.r>0)) return; let n=0; const P=this.pts().map((c,i)=>{let o=c; for(let j=c.n.length-1;j>=0;j--) if(this.sel.has(i+','+j)){const f=G.fillet(o,j,r.r); if(f){o=f; n++}} return o}); this.sel.clear(); n?this.put(P):say('bad','That radius is too big for those corners, or a side there is curved.')}),
+      b('Cut open here','Split the line at the picked point',()=>{const k=[...this.sel][0].split(',').map(Number), P=this.pts(), c=P[k[0]], j=k[1]; if(c.closed){const n=[...c.n.slice(j),...c.n.slice(0,j)]; P[k[0]]={closed:false,n:[...n,[...n[0]]]}} else if(j>0&&j<c.n.length-1) P.splice(k[0],1,{closed:false,n:c.n.slice(0,j+1)},{closed:false,n:c.n.slice(j)}); this.sel.clear(); this.put(P)}),
+      b('Delete','Remove the points',()=>this.del()))]},
+  draw(px){const P=this.pts(); let n=0; for(const c of P) n+=c.n.length; const far=n>1500&&view.k<6; P.forEach((c,i)=>c.n.forEach((q,j)=>{const on=this.sel.has(i+','+j); if(on) for(const h of [2,4]) if(q[h]!==q[0]||q[h+1]!==q[1]){ctx.strokeStyle='#7fd4ff'; ctx.lineWidth=px; ctx.beginPath(); ctx.moveTo(q[0],q[1]); ctx.lineTo(q[h],q[h+1]); ctx.stroke(); dot(q[h],q[h+1],px,'#7fd4ff',3.5,false)} if(on||!far) dot(q[0],q[1],px,on?'#ff4d1a':'#fff',far?2:3.6)})); if(this.band&&this.to){const [a,b]=[this.band,this.to]; ctx.strokeStyle='#2f9bff'; ctx.lineWidth=px; ctx.strokeRect(a[0],a[1],b[0]-a[0],b[1]-a[1])}}},
+
+pen:{name:'Lines and curves',key:'l',hint:'Click for corners, drag for curves. Click the first point to close, or press Enter to finish. Shift keeps to 45°.',n:[],
+  pt(p,e){const l=this.n[this.n.length-1]; if(this.n.length>2&&near(p,this.n[0],9)) return [this.n[0][0],this.n[0][1]]; let q=e.altKey?p:snapTo(p,undefined,this.n.map(v=>[v[0],v[1]])); if(e.shiftKey&&l){const a=round(Math.atan2(p[1]-l[1],p[0]-l[0]),Math.PI/4), d=(p[0]-l[0])*Math.cos(a)+(p[1]-l[1])*Math.sin(a); q=[l[0]+Math.cos(a)*d,l[1]+Math.sin(a)*d]} return q},
+  down(p,e){const q=this.pt(p,e), f=this.n[0]; if(this.n.length>2&&q[0]===f[0]&&q[1]===f[1]){this.closing=true; this.live=f; return} const l=this.n[this.n.length-1]; if(l&&Math.hypot(l[0]-q[0],l[1]-q[1])<1e-6) return; this.n.push(this.live=G.node(...q)); draw()},
+  move(p,e){this.at=this.pt(p,e); if(this.live&&!near(p,this.live,4)){const v=this.live; if(this.closing){v[2]=2*v[0]-p[0]; v[3]=2*v[1]-p[1]} else {v[4]=p[0]; v[5]=p[1]; v[2]=2*v[0]-p[0]; v[3]=2*v[1]-p[1]}} const l=this.n[this.n.length-1]; if(l&&!this.live){const a=Math.atan2(l[1]-this.at[1],this.at[0]-l[0])*180/Math.PI; hint(`${R(Math.hypot(this.at[0]-l[0],this.at[1]-l[1]),2)} mm, ${R(a,1)}°`)} draw()},
+  up(){this.live=null; if(this.closing){this.closing=false; this.finish(true)}},
+  dbl(){this.finish()}, enter(){this.finish()},
+  finish(closed=false){const n=this.n; this.n=[]; guides=[]; hint(); if(n.length>1) add([pathShape([{closed,n}])]); draw()},
+  back(){if(this.n.length){this.n.pop(); draw(); return true}}, cancel(){if(this.n.length){this.n=[]; guides=[]; hint(); draw(); return true}},
+  stop(){this.finish()},
+  draw(px){const n=this.n; if(!n.length) return; const l=[...n]; if(this.at&&!this.live) l.push(G.node(...this.at)); drawPaths([{closed:!!this.closing,n:l}],px); for(const q of n) dot(q[0],q[1],px,'#fff',3.5); if(this.live&&(this.live[4]!==this.live[0])){const v=this.live; ctx.strokeStyle='#7fd4ff'; ctx.lineWidth=px; ctx.beginPath(); ctx.moveTo(v[2],v[3]); ctx.lineTo(v[4],v[5]); ctx.stroke()}}},
+
+spline:{name:'Smooth curve',key:'b',hint:'Click points and a smooth curve runs through them. Click the first point to close, or press Enter to finish.',p:[],
+  down(p,e){const q=e.altKey?p:snapTo(p); if(this.p.length>2&&near(p,this.p[0],9)) return this.finish(true); const l=this.p[this.p.length-1]; if(!l||Math.hypot(l[0]-q[0],l[1]-q[1])>1e-6) this.p.push(q); draw()},
+  move(p,e){this.at=e.altKey?p:snapTo(p); draw()}, up(){}, dbl(){this.finish()}, enter(){this.finish()},
+  finish(closed=false){const p=this.p; this.p=[]; guides=[]; if(p.length>1) add([pathShape([G.spline(p,closed)])]); draw()},
+  back(){if(this.p.length){this.p.pop(); draw(); return true}}, cancel(){if(this.p.length){this.p=[]; guides=[]; draw(); return true}}, stop(){this.finish()},
+  draw(px){if(!this.p.length) return; const close=this.at&&this.p.length>2&&near(this.at,this.p[0],9); drawPaths([G.spline(close||!this.at?this.p:[...this.p,this.at],close)],px); for(const q of this.p) dot(q[0],q[1],px,'#fff',3.5,false)}},
+
+free:{name:'Freehand',key:'f',hint:'Hold the button and draw. End near the start to close the shape.',p:null,
+  down(p){this.p=[p]}, move(p){if(this.p&&!near(p,this.p[this.p.length-1],2)){this.p.push(p); draw()}},
+  up(){const p=this.p; this.p=null; if(!p||p.length<4) return draw(); const closed=near(p[0],p[p.length-1],14)&&p.length>12; let q=closed?p.slice(0,-1):p; for(let i=0;i<2;i++) q=q.map((c,j)=>(!closed&&(j===0||j===q.length-1))?c:[0,1].map(k=>(q[(j+q.length-1)%q.length][k]+2*c[k]+q[(j+1)%q.length][k])/4)); add([pathShape([G.fitLoose(q,closed,1.6/view.k)])])},
+  cancel(){if(this.p){this.p=null; draw(); return true}}, draw(px){if(this.p?.length>1) drawPaths([G.line(this.p)],px)}},
+
+rect:boxTool('Rectangle','r',(w,h)=>['rect',{w,h,r:0}]), ellipse:boxTool('Ellipse or circle','e',(w,h)=>['ellipse',{w,h}]),
+poly:roundTool('Polygon','g',r=>['poly',{n:6,r}]), star:roundTool('Star','j',r=>['star',{n:5,r,q:.45}]),
+
+text:{name:'Text',key:'t',hint:'Click where the text should start.',down(p){this.at=snapTo(p)},move(){},up(){const p=this.at; guides=[]; newText(p)}},
+
+trim:{name:'Trim',key:'x',hint:'Click a piece of a line to remove it, up to where other lines cross it.',
+  find(p){const s=hitLine(p); if(!s) return null; const b=boxOf(s), mine=geoOf(s).paths.map(q=>G.mapPath(q,s.m)), o=doc.shapes.filter(x=>{if(x.id===s.id||!visible(x)||layerOf(x).role==='stock') return false; const c=boxOf(x); return c&&c.x<=b.x+b.w&&c.x+c.w>=b.x&&c.y<=b.y+b.h&&c.y+c.h>=b.y}).flatMap(x=>geoOf(x).paths.map(q=>G.mapPath(q,x.m))); return {s,left:G.trim(mine,o,...p)}},
+  down(p){const f=this.find(p); if(!f) return; if(!f.left) return say('bad','Nothing crosses that line twice, so there\'s no piece to trim.'); commit({...doc,shapes:doc.shapes.flatMap(o=>o.id!==f.s.id?[o]:f.left.length?[{...toPath(o),geo:{paths:f.left}}]:[])})}, move(p){canvas.style.cursor=hitLine(p)?'crosshair':'default'}, up(){}},
+
+start:{name:'Start point',key:'k',hint:'Click a corner or edge to choose where its cut begins. Click the same place again to go back to automatic.',
+  down(p){const s=hitLine(p); if(!s) return; const h=G.nearest(geoOf(s).paths,s.m,...p); let q=h.p; for(const c of snapPts(s)) if(c[2]!=='center'&&near(c,h.p,9)) q=c; const l=G.at(G.inv(s.m),q[0],q[1]), again=s.start&&Math.hypot(...G.at(s.m,...s.start).map((v,i)=>v-q[i]))<1e-3; commit({...doc,shapes:doc.shapes.map(o=>o.id===s.id?{...o,start:again?undefined:l}:o)})}, move(p){canvas.style.cursor=hitLine(p)?'crosshair':'default'}, up(){},
+  draw(px){for(const s of doc.shapes) if(s.start&&visible(s)) dot(...G.at(s.m,...s.start),px,'#3ddc64',5,false); if(made) for(const m of made.moves) if(m[0]==='cut'){ctx.fillStyle='#3ddc6499'; ctx.beginPath(); ctx.arc(m[2],m[3],2.5*px,0,7); ctx.fill()}}},
+
+measure:{name:'Measure',key:'m',hint:'Drag between two points.',a:null,down(p){this.a=this.b=snapTo(p); this.on=true},
+  move(p,e){if(this.on){let q=snapTo(p); if(e.shiftKey) q=Math.abs(p[0]-this.a[0])>Math.abs(p[1]-this.a[1])?[q[0],this.a[1]]:[this.a[0],q[1]]; this.b=q; const [x,y]=[q[0]-this.a[0],q[1]-this.a[1]], d=Math.hypot(x,y); hint(`${R(d,2)} mm (${R(d/25.4,3)} in)   across ${R(Math.abs(x),2)}, down ${R(Math.abs(y),2)}, ${R(Math.atan2(-y,x)*180/Math.PI,1)}°`); draw()} else snapTo(p),draw()}, up(){this.on=false; guides=[]}, stop(){this.a=null},
+  draw(px){if(!this.a) return; ctx.strokeStyle='#ff4fd8'; ctx.lineWidth=1.5*px; ctx.beginPath(); ctx.moveTo(...this.a); ctx.lineTo(...this.b); ctx.stroke(); dot(...this.a,px,'#ff4fd8',3,false); dot(...this.b,px,'#ff4fd8',3,false)}},
+};
+for(const k in TOOLS) TOOLS[k].id=k;
+const crosses=(a,b,x0,y0,x1,y1)=>{let t0=0,t1=1; const dx=b[0]-a[0], dy=b[1]-a[1]; for(const [p,q] of [[-dx,a[0]-x0],[dx,x1-a[0]],[-dy,a[1]-y0],[dy,y1-a[1]]]){if(!p){if(q<0) return false; continue} const r=q/p; if(p<0){if(r>t1) return false; t0=Math.max(t0,r)} else {if(r<t0) return false; t1=Math.min(t1,r)}} return true};
+function hitLine(p){let b=null; const r=9/view.k; for(const s of doc.shapes){if(!editable(s)) continue; const q=boxOf(s); if(!q||p[0]<q.x-r||p[0]>q.x+q.w+r||p[1]<q.y-r||p[1]>q.y+q.h+r) continue; const h=G.nearest(geoOf(s).paths,s.m,...p); if(h.d<r&&(!b||h.d<b.d)) b={d:h.d,s}} return b?.s||null}
+function boxTool(name,key,f){return {name,key,hint:'Drag to draw. Shift keeps it even, Ctrl draws from the center. Click once to type a size.',
+  down(p,e){this.a=e.altKey?p:snapTo(p); this.on=true; this.b=null},
+  move(p,e){if(!this.on){snapTo(p); draw(); return} let b=e.altKey?p:snapTo(p), [x,y]=[b[0]-this.a[0],b[1]-this.a[1]]; if(e.shiftKey){const d=Math.max(Math.abs(x),Math.abs(y)); x=d*Math.sign(x||1); y=d*Math.sign(y||1)} this.b=e.ctrlKey?[this.a[0]-x,this.a[1]-y,2*x,2*y]:[this.a[0],this.a[1],x,y]; hint(`${R(Math.abs(this.b[2]),2)} × ${R(Math.abs(this.b[3]),2)} mm`); draw()},
+  make(){const [x,y,w,h]=this.b, [t,p]=f(Math.abs(w),Math.abs(h)); return newShape(t,{p,m:G.move(x+w/2,y+h/2)})},
+  async up(){this.on=false; guides=[]; hint(); const a=this.a; if(this.b&&Math.abs(this.b[2])>1e-3&&Math.abs(this.b[3])>1e-3&&Math.hypot(this.b[2],this.b[3])>4/view.k){const s=this.make(); this.b=null; add([s]); return}
+    this.b=null; const r=await ask(name,`Centered on X ${R(a[0],2)}, Y ${R(a[1],2)}.`,[{id:'w',label:'Width, mm',value:40},{id:'h',label:'Height, mm',value:40}]); if(r&&r.w>0&&r.h>0){const [t,p]=f(r.w,r.h); add([newShape(t,{p,m:G.move(...a)})])}},
+  cancel(){if(this.on){this.on=false; this.b=null; hint(); draw(); return true}}, draw(px){if(this.b&&this.on&&this.b[2]&&this.b[3]) drawPaths(geoOf(this.make()).paths.map(q=>G.mapPath(q,this.make().m)),px)}}}
+function roundTool(name,key,f){return {name,key,hint:'Drag from the center. Shift turns in 15° steps. Click once to type a size.',down(p,e){this.a=e.altKey?p:snapTo(p); this.on=true; this.r=0},
+  move(p,e){if(!this.on){snapTo(p); draw(); return} const b=snapTo(p); this.r=Math.hypot(b[0]-this.a[0],b[1]-this.a[1]); this.t=Math.atan2(b[0]-this.a[0],this.a[1]-b[1])*180/Math.PI; if(e.shiftKey) this.t=round(this.t,15); hint(`radius ${R(this.r,2)} mm`); draw()},
+  make(){const [t,p]=f(this.r); return newShape(t,{p,m:G.mul(G.move(...this.a),G.turn(this.t))})},
+  async up(){this.on=false; guides=[]; hint(); if(this.r>3/view.k){add([this.make()]); return} const r=await ask(name,`Centered on X ${R(this.a[0],2)}, Y ${R(this.a[1],2)}.`,[{id:'r',label:'Radius, mm',value:20}]); if(r?.r>0){this.r=r.r; this.t=0; add([this.make()])}},
+  cancel(){if(this.on){this.on=false; hint(); draw(); return true}}, draw(px){if(this.on&&this.r>0){const s=this.make(); drawPaths(geoOf(s).paths.map(q=>G.mapPath(q,s.m)),px)}}}}
+const hint=t=>$('hint').textContent=t??tool?.hint??'';
+function useTool(id){if(player) endPreview(); tool?.stop?.(); tool=TOOLS[id]; guides=[]; canvas.style.cursor=id==='select'||id==='node'?'default':'crosshair'; tool.start?.(); hint(); panels(); draw()}
+for(const k in TOOLS){const t=TOOLS[k]; $('tools').append(toolButtons[k]=el('button',{title:`${t.name} (${t.key.toUpperCase()})`,'aria-label':t.name,innerHTML:svgIcon(ICON[k]),onclick:()=>{useTool(k); canvas.focus({preventScroll:true})}}))}
+
+// ------------------------------------------------ text
+const toFit=ps=>ps.map(p=>G.fit(p,true));
+async function textGeo(p){
+  const r=await call('/text',p); let paths=r.letters.map(l=>l.paths||toFit(l.points));
+  if(p.bridge>0){const o=await call('/bridge',{...outgoing(paths.map(q=>pathShape(q))),width:p.bridge}); paths=o.shapes.map((q,i)=>q.length===paths[i].length&&q.every((w,k)=>w.length>40)&&!holed(paths[i])?paths[i]:toFit(q))}
+  if(r.missing.length) say('bad',`${p.font} doesn't have: ${r.missing.join(' ')}`); return {paths:paths.flat()};
+}
+const holed=ps=>ps.length>1;
+async function newText(at){const last=picked().filter(s=>s.t==='text').pop()?.p||JSON.parse(localStorage.getItem('metalfab-text')||'null')||{font:fontList.includes('Arial')?'Arial':fontList[0],size:20,spacing:0,line:1.2,align:'left',bend:0,bridge:0}; const p={...last,text:'Text',bend:0}; try{const g=await textGeo(p); add([newShape('text',{p,geo:g,m:G.move(...at)})]); useTool('select'); $('words')?.focus(); $('words')?.select()}catch(e){oops(e)}}
+let textWait; const textNow=new Map();
+function retext(id,more){const s=shape(id); if(!s) return; const p={...(textNow.get(id)||s.p),...more}; textNow.set(id,p); clearTimeout(textWait); textWait=setTimeout(async()=>{const {text,...style}=p; localStorage.setItem('metalfab-text',JSON.stringify(style)); try{const g=await textGeo({...p,text:p.text||' '}); if(textNow.get(id)!==p) return; textNow.delete(id); if(!g.paths.length&&p.text.trim()) return; commit({...doc,shapes:doc.shapes.map(o=>o.id===id?{...o,p,geo:g}:o)})}catch(e){textNow.delete(id); oops(e)}},160)}
+
+// ------------------------------------------------ commands
+const toPath=s=>{const {p,...o}=s; return {...o,t:'path',m:[1,0,0,1,0,0],geo:{paths:geoOf(s).paths.map(q=>G.mapPath(q,s.m))},...(s.start?{start:G.at(s.m,...s.start)}:{})}};
+function copies(list){const map={}, tag=Math.random().toString(36).slice(2,7); return list.map(s=>({...s,id:ids++,group:s.group.map(g=>map[g]??=g.split('~')[0]+'~'+tag+Object.keys(map).length)}))}
+const tidyName=s=>s, need=(n,t)=>picked().length>=n||(say('bad',t||`Select ${n===1?'a shape':n+' or more shapes'} first.`),false);
+// Groups and touching sets move as one when lining things up
+function units(){const m=new Map(); for(const s of picked()){const k=s.group[0]||'s'+s.id; m.set(k,[...(m.get(k)||[]),s])} return [...m.values()].map(l=>({ids:new Set(l.map(s=>s.id)),b:G.joinBox(l.map(boxOf))}))}
+function shiftUnits(f){const u=units(), m=new Map(); u.forEach((x,i)=>{const d=f(x.b,i,u); if(d) for(const id of x.ids) m.set(id,d)}); edit(s=>m.has(s.id)?xf(s,m.get(s.id)):s)}
+function align(kx,ky){const u=units(); if(!u.length) return need(1); const ref=u.length>1?u[u.length-1].b:{x:0,y:0,w:BED,h:BED}; shiftUnits(b=>G.move(kx===null?0:ref.x+ref.w*kx-b.x-b.w*kx,ky===null?0:ref.y+ref.h*ky-b.y-b.h*ky)); if(u.length===1) say('','Lined up with the bed. With several shapes, they line up with the last one you picked.')}
+function spread(k){
+  const u=units(); if(u.length<3) return say('bad','Select three or more shapes to space out.'); const d=k?'h':'w', o=k?'y':'x', list=u.map((x,i)=>({b:x.b,i})).sort((a,b)=>a.b[o]-b.b[o]), first=list[0].b[o], end=Math.max(...list.map(x=>x.b[o]+x.b[d])), gap=(end-first-list.reduce((a,x)=>a+x.b[d],0))/(list.length-1);
+  let at=first; const to=[]; for(const {b,i} of list){to[i]=at-b[o]; at+=b[d]+gap} shiftUnits((b,i)=>k?G.move(0,to[i]):G.move(to[i],0));
+}
+function sameSize(k){const u=units(); if(u.length<2) return need(2); const r=u[u.length-1].b; shiftUnits(b=>G.about(b.x+b.w/2,b.y+b.h/2,k==='h'?(keepRatio?r.h/b.h:1):r.w/b.w,k==='w'?(keepRatio?r.w/b.w:1):r.h/b.h))}
+const stockBox=()=>G.joinBox(doc.shapes.filter(s=>layerOf(s).role==='stock').map(boxOf));
+const toCenter=r=>{const b=selBox(); if(b&&r) transform(G.move(r.x+r.w/2-b.x-b.w/2,r.y+r.h/2-b.y-b.h/2)); else need(1)};
+const aboutSel=f=>()=>{const b=selBox(); b?transform(f(b.x+b.w/2,b.y+b.h/2)):need(1)};
+async function boolean(op){if(!need(op==='union'?1:2,'Select two or more closed shapes first.')) return; const p=picked(); try{const r=await call('/combine',{...outgoing(p),op}); if(!r.paths.length) return say('bad','Nothing would be left.'); swap(p,[pathShape(toFit(r.paths),{layer:p[0].layer})])}catch(e){oops(e)}}
+async function offsetShapes(){if(!need(1)) return; const r=await ask('Offset','Makes a new outline a set distance from the selected shapes.',[{id:'d',label:'Distance, mm',value:3},{id:'side',label:'Direction',type:'select',value:'1',options:[['Outward','1'],['Inward','-1'],['Both','0']]},{id:'join',label:'Corners',type:'select',value:'round',options:[['Round','round'],['Sharp','miter']]},{id:'n',label:'How many',value:1},{id:'gone',label:'Remove the original',type:'tick'}]); if(!r||!(r.d>0)) return;
+  const p=picked(), out=[]; try{for(let i=1;i<=Math.min(50,Math.max(1,Math.round(r.n)));i++) for(const s of r.side==='0'?[1,-1]:[+r.side]){const q=(await call('/offset',{...outgoing(p),d:s*r.d*i,join:r.join})).paths; if(q.length) out.push(pathShape(toFit(q),{layer:p[0].layer}))} if(!out.length) return say('bad','Nothing would be left; use a smaller distance.'); r.gone?swap(p,out):add(out)}catch(e){oops(e)}}
+async function gridArray(){if(!need(1)) return; const b=selBox(), r=await ask('Grid of copies',`The selection is ${R(b.w,2)} × ${R(b.h,2)} mm.`,[{id:'c',label:'Columns',value:3},{id:'r',label:'Rows',value:2},{id:'x',label:'Gap across, mm',value:3},{id:'y',label:'Gap down, mm',value:3},{id:'o',label:'Shift every other row by half',type:'tick'},{id:'s',label:'Turn every other one by 180°',type:'tick'}]); if(!r) return; const C=Math.round(r.c), W=Math.round(r.r); if(!(C>0&&W>0&&C*W<=3000)||!isFinite(r.x+r.y)) return say('bad','Use up to 3000 copies in all.');
+  const p=picked(), out=[]; for(let j=0;j<W;j++) for(let i=0;i<C;i++){if(!i&&!j) continue; let M=G.move(i*(b.w+r.x)+(r.o&&j%2?(b.w+r.x)/2:0),j*(b.h+r.y)); if(r.s&&(i+j)%2) M=G.mul(M,G.turn(180,b.x+b.w/2,b.y+b.h/2)); out.push(...copies(p).map(s=>xf(s,M)))} const keep=[...sel]; add(out,false); pick([...keep,...out.map(s=>s.id)])}
+async function ringArray(){if(!need(1)) return; const b=selBox(), r=await ask('Ring of copies','Copies the selection round a center point.',[{id:'n',label:'How many in all',value:6},{id:'a',label:'Total angle',value:360},{id:'x',label:'Center X, mm',value:R(b.x+b.w/2,2)},{id:'y',label:'Center Y, mm',value:R(b.y+b.h*1.5+20,2)},{id:'t',label:'Turn the copies to follow the ring',type:'tick',value:true}]); if(!r) return; const n=Math.round(r.n); if(!(n>1&&n<=2000)||!isFinite(r.a+r.x+r.y)) return; const p=picked(), out=[], step=Math.abs(r.a)>=360?r.a/n:r.a/(n-1);
+  for(let i=1;i<n;i++){const T=G.turn(step*i,r.x,r.y), c=G.at(T,b.x+b.w/2,b.y+b.h/2), M=r.t?T:G.move(c[0]-b.x-b.w/2,c[1]-b.y-b.h/2); out.push(...copies(p).map(s=>xf(s,M)))} const keep=[...sel]; add(out,false); pick([...keep,...out.map(s=>s.id)])}
+async function fitOnStock(){
+  let p=picked().filter(s=>layerOf(s).role==='cut'); if(!p.length) p=cutting().filter(editable); if(!p.length) return say('bad','There are no parts to place.');
+  const r=await ask('Fit on stock',`Packs ${sel.length?'the selected parts':'all parts'} onto the metal that's left, staying clear of every earlier cut.`,[{id:'gap',label:'Gap between parts, mm',value:3},{id:'margin',label:'Gap to edges and old cuts, mm',value:4},{id:'turns',label:'Turning allowed',type:'select',value:'quarter',options:[['None','none'],['Half turns','half'],['Quarter turns','quarter'],['Any 30° step','any']]},{id:'corner',label:'Start from',type:'select',value:'front-left',options:[['Front left','front-left'],['Front right','front-right'],['Back left','back-left'],['Back right','back-right']]},{id:'n',label:'Copies of each',value:1},{id:'fill',label:'Make as many copies as will fit',type:'tick'}],[['Place','ok'],['Cancel','']]); if(!r||!isFinite(r.gap+r.margin)) return;
+  // shapes in a group, or inside one another, stay together as one part
+  const bag=partsOf(p), stock=doc.shapes.filter(s=>layerOf(s).role==='stock'); let list=bag.map(b=>({b,copy:false})); const area=b=>b.reduce((a,s)=>Math.max(a,boxOf(s).w*boxOf(s).h),0);
+  const sets=n=>Array.from({length:n},(_,i)=>bag.map(b=>({b,copy:i>0}))).flat(); let n=Math.max(1,Math.round(r.n)||1); if(r.fill){const sb=stockBox(); n=Math.max(1,Math.min(Math.floor(2500/bag.length),Math.ceil(sb.w*sb.h/bag.reduce((a,b)=>a+area(b),0)*1.6)))} list=sets(n); if(list.length>3000) return say('bad','That\'s more than 3000 parts.');
+  say('',`Placing ${list.length} parts…`); const ids0=new Set(p.map(s=>s.id)), one=b=>{const paths=b.flatMap(s=>geoOf(s).paths.filter(q=>q.closed).map(q=>G.mapPath(q,s.m))); return paths}, geos={}, keys=new Map(bag.map((b,i)=>{geos['p'+i]=one(b); return [b,'p'+i]})), avoid=outgoing(doc.shapes.filter(s=>!ids0.has(s.id)&&layerOf(s).role==='cut'&&layerOf(s).on)), st=outgoing(stock);
+  if(bag.some(b=>!geos[keys.get(b)].length)) return say('bad','Some of these are open lines. Join or close them first, so I know their shape.');
+  const lay=async l=>(await call('/nest',{geos:{...geos,...avoid.geos,...st.geos},shapes:l.map(x=>({geo:keys.get(x.b)})),stock:st.shapes,avoid:avoid.shapes,gap:r.gap,margin:r.margin,turns:r.turns,corner:r.corner})).places;
+  try{let got=await lay(list);
+    if(r.fill&&bag.length>1&&got.some(g=>!g)){       // whole sets only: the most where every part of every set fits
+      let lo=0, hi=Math.min(n,Math.ceil(got.filter(Boolean).length/bag.length)+1), best=null; while(hi-lo>1){const m=(lo+hi)>>1; say('',`Trying ${m} of each…`); const g=await lay(sets(m)); g.every(Boolean)?(lo=m,best=g):hi=m} if(best){list=sets(lo); got=best} else {list=sets(1); got=await lay(list)}}
+    const move=new Map(), extra=[]; let missed=0, put=0; got.forEach((g,i)=>{const x=list[i]; if(!g){if(!x.copy||!r.fill) missed++; return} put++; const M=G.mul(G.move(g[1],g[2]),G.turn(g[0])); if(x.copy) extra.push(...copies(x.b).map(s=>xf(s,M))); else for(const s of x.b) move.set(s.id,M)});
+    commit({...doc,shapes:[...doc.shapes.map(s=>move.has(s.id)?xf(s,move.get(s.id)):s),...extra]}); pick([...move.keys(),...extra.map(s=>s.id)]); clearTimeout(checkTimer); runCheck().then(()=>{if(missed) say('bad',`Placed ${put}. ${missed} didn't fit, and are where they were.`)}); fitTo(stockBox()); whole=false;
+  }catch(e){oops(e)}
+}
+function partsOf(p){                                    // group by group name, then by one box inside another
+  const bags=[], by=new Map(); for(const s of p){const k=s.group[0]; if(k&&by.has(k)) by.get(k).push(s); else {const b=[s]; if(k) by.set(k,b); bags.push(b)}}
+  const box=b=>G.joinBox(b.map(boxOf)), L=bags.map(b=>({b,q:box(b)})).sort((a,c)=>c.q.w*c.q.h-a.q.w*a.q.h), out=[];
+  for(const x of L){const o=out.find(o=>x.q.x>=o.q.x&&x.q.y>=o.q.y&&x.q.x+x.q.w<=o.q.x+o.q.w&&x.q.y+x.q.h<=o.q.y+o.q.h&&o.b.some(s=>geoOf(s).paths.some(w=>w.closed&&inPoly(G.flat(G.mapPath(w,s.m),.2),x.q.x+x.q.w/2,x.q.y+x.q.h/2)))); o?o.b.push(...x.b):out.push(x)} return out.map(o=>o.b);
+}
+async function joinEnds(){if(!need(1)) return; const r=await ask('Join ends','Joins open lines whose ends are close together.',[{id:'t',label:'How close, mm',value:.1}]); if(!r||!(r.t>=0)) return; const p=picked(), was=p.flatMap(s=>geoOf(s).paths).filter(q=>!q.closed).length, out=G.join(p.flatMap(s=>geoOf(s).paths.map(q=>G.mapPath(q,s.m))),r.t); swap(p,out.map(q=>pathShape([q],{layer:p[0].layer}))); const left=out.filter(q=>!q.closed).length; say(left?'':'ok',`${was} open line(s) before, ${left} now.`)}
+async function roundCorners(){if(!need(1)) return; const r=await ask('Round corners','Rounds every corner between straight sides.',[{id:'r',label:'Radius, mm',value:2}]); if(r?.r>0) edit(s=>s.t==='rect'?{...s,p:{...s.p,r:r.r}}:{...toPath(s),geo:{paths:geoOf(s).paths.map(q=>G.roundAll(G.mapPath(q,s.m),r.r))}})}
+async function smoothShape(){if(!need(1)) return; const r=await ask('Smooth and simplify','Redraws with fewer points, staying within a distance of the original.',[{id:'t',label:'Within, mm',value:.05}]); if(!(r?.t>0)) return; const n=a=>a.reduce((x,s)=>x+geoOf(s).paths.reduce((y,q)=>y+q.n.length,0),0), was=n(picked()); edit(s=>({...toPath(s),geo:{paths:geoOf(s).paths.map(q=>G.simplify(G.mapPath(q,s.m),r.t))}})); setTimeout(()=>say('ok',`${was} points before, ${n(picked())} now.`),400)}
+async function bridges(){if(!need(1)) return; const r=await ask('Stencil bridges','Adds strips of metal that hold loose middles, like the inside of an O, when a shape is cut out as a hole.',[{id:'w',label:'Bridge width, mm',value:1.5},{id:'two',label:'Bridge above and below',type:'tick'}]); if(!(r?.w>0)) return; const p=picked(); try{const o=await call('/bridge',{...outgoing(p),width:r.w,two:r.two}); swap(p,o.shapes.map((q,i)=>({...toPath(p[i]),geo:{paths:toFit(q)}})))}catch(e){oops(e)}}
+function dropTwins(){const seen=new Set(), k=s=>{const b=boxOf(s); return b&&[b.x,b.y,b.w,b.h,geoOf(s).paths.reduce((a,p)=>a+p.n.length,0)].map(v=>v.toFixed(2)).join()}, out=doc.shapes.filter(s=>{if(!editable(s)) return true; const q=k(s); return seen.has(q)?false:(seen.add(q),true)}), n=doc.shapes.length-out.length; commit({...doc,shapes:out}); say('ok',n?`Removed ${n} repeated shape(s).`:'No repeated shapes.')}
+const paste=()=>{if(!clip) return; const d=5; clip=clip.map(s=>xf(s,G.move(d,d))); add(copies(clip.map(s=>doc.layers.some(l=>l.id===s.layer)?s:{...s,layer:active})))};
+const breakUp=()=>{if(!need(1)) return; const p=picked(); swap(p,p.flatMap(s=>toPath(s).geo.paths.map(q=>pathShape([q],{layer:s.layer,side:s.side}))))};
+const nudge=(x,y)=>sel.length&&transform(G.move(x,y));
+
+async function traceFile(f){
+  const img=await createImageBitmap(f).catch(()=>null); if(!img) return say('bad',`${f.name} couldn't be read as a picture.`);
+  const k=Math.min(1,1600/Math.max(img.width,img.height)), w=Math.round(img.width*k), h=Math.round(img.height*k), c=el('canvas',{width:w,height:h}), g=c.getContext('2d',{willReadFrequently:true}); g.fillStyle='#fff'; g.fillRect(0,0,w,h); g.drawImage(img,0,0,w,h); const d=g.getImageData(0,0,w,h).data, grey=new Uint8Array(w*h); for(let i=0;i<w*h;i++) grey[i]=.299*d[4*i]+.587*d[4*i+1]+.114*d[4*i+2];
+  let lines=[]; const o={level:128,smooth:2,least:30,flip:false}, view1=el('canvas',{width:w,height:h,className:'wide'}), redo=()=>{const v=o.flip?grey.map(x=>255-x):grey; lines=G.trace(v,w,h,o.level,o.smooth,o.least); const q=view1.getContext('2d'); q.drawImage(c,0,0); q.fillStyle='#fffb'; q.fillRect(0,0,w,h); q.beginPath(); for(const l of lines){q.moveTo(...l[0]); for(const p of l) q.lineTo(...p); q.closePath()} q.fillStyle='#ff4d1a55'; q.fill('evenodd'); q.strokeStyle='#d1330a'; q.lineWidth=Math.max(1,w/500); q.stroke()}; redo(); let wait; const later=(k,num=true)=>v=>{o[k]=num?+v:v; clearTimeout(wait); wait=setTimeout(redo,120)};
+  const slide=(l,k,min,max)=>el('label',{},l,el('input',{type:'range',min,max,value:o[k],oninput:e=>later(k)(e.target.value)})), box=el('div',{className:'wide',style:'display:grid;gap:8px'},view1,slide('Darkness that counts as a shape','level',5,250),slide('Smoothing','smooth',0,12),slide('Ignore specks smaller than','least',4,1500),el('label',{className:'tick'},el('input',{type:'checkbox',onchange:e=>later('flip',false)(e.target.checked)}),'Trace the light parts instead'));
+  const r=await ask('Trace picture','The orange areas become shapes.',[{id:'w',label:'Width of the picture, mm',value:100}],[['Trace','ok'],['Cancel','']],box); clearTimeout(wait); if(!r||!(r.w>0)) return; redo(); if(!lines.length) return say('bad','Nothing was found. Try another darkness.');
+  const z=r.w/w, tol=Math.max(.02,.5*z), paths=lines.map(l=>G.fitLoose(l.map(p=>[p[0]*z,p[1]*z]),true,tol)); if(!jobName) jobName=f.name.replace(/\.\w+$/,''); const s=pathShape(paths), b=boxOf(s), t=stockBox()||{x:0,y:0,w:BED,h:BED}; add([xf(s,G.move(t.x+t.w/2-b.x-b.w/2,t.y+t.h/2-b.y-b.h/2))]);
+}
+
+const togg=k=>()=>{show[k]=!show[k]; draw(); menuState()};
+const CMD=[
+ ['File',[['New','',async()=>{if(await leave()){blank(); changed(); wholeBed()}}],['Open drawing or picture…','Ctrl+O',()=>$('file').click()],['Open saved job…','Ctrl+Shift+O',browse],0,['Save','Ctrl+S',()=>save()],['Save as…','Ctrl+Shift+S',()=>save(true)],0,['Export SVG','',()=>exportAs('svg')],['Export DXF','',()=>exportAs('dxf')]]],
+ ['Edit',[['Undo','Ctrl+Z',()=>undo(past,future)],['Redo','Ctrl+Y',()=>undo(future,past)],0,['Cut','Ctrl+X',()=>{if(sel.length){clip=picked(); edit(s=>s,[],()=>false)}}],['Copy','Ctrl+C',()=>{if(sel.length) clip=picked().map(s=>s)}],['Paste','Ctrl+V',paste],['Duplicate','Ctrl+D',()=>need(1)&&add(copies(picked()).map(s=>xf(s,G.move(5,5))))],['Delete','Delete',()=>{if(!(tool.id==='node'&&tool.del())&&sel.length) edit(s=>s,[],()=>false)}],0,['Select all','Ctrl+A',()=>pick(doc.shapes.filter(editable).map(s=>s.id))],['Select none','Ctrl+Shift+A',()=>pick([])],['Select the rest instead','Ctrl+I',()=>pick(doc.shapes.filter(s=>editable(s)&&!sel.includes(s.id)).map(s=>s.id))],['Select open lines','',()=>{pick(doc.shapes.filter(s=>editable(s)&&geoOf(s).paths.some(p=>!p.closed)).map(s=>s.id)); if(!sel.length) say('ok','Every shape is closed.')}],['Select everything on this layer','',()=>pick(doc.shapes.filter(s=>editable(s)&&s.layer===active).map(s=>s.id))],['Remove repeated shapes','',dropTwins]]],
+ ['Arrange',[['Group','Ctrl+G',()=>{if(need(2)){const g='g'+Date.now().toString(36); edit(s=>({...s,group:[g,...s.group]}))}}],['Ungroup','Ctrl+U',()=>edit(s=>({...s,group:s.group.slice(1)}))],0,['Align left','Alt+L',()=>align(0,null)],['Align centers across','Alt+C',()=>align(.5,null)],['Align right','Alt+R',()=>align(1,null)],['Align backs','Alt+B',()=>align(null,0)],['Align centers down','Alt+M',()=>align(null,.5)],['Align fronts','Alt+F',()=>align(null,1)],['Center on each other','Alt+X',()=>align(.5,.5)],0,['Space evenly across','',()=>spread(0)],['Space evenly down','',()=>spread(1)],['Same width','',()=>sameSize('w')],['Same height','',()=>sameSize('h')],0,['Flip left to right','H',aboutSel((x,y)=>G.about(x,y,-1,1))],['Flip back to front','Shift+V',aboutSel((x,y)=>G.about(x,y,1,-1))],['Turn 90° right','.',aboutSel((x,y)=>G.turn(90,x,y))],['Turn 90° left',',',aboutSel((x,y)=>G.turn(-90,x,y))],0,['Move to middle of bed','',()=>toCenter({x:0,y:0,w:BED,h:BED})],['Move to middle of stock','',()=>toCenter(stockBox())],['Grid of copies…','',gridArray],['Ring of copies…','',ringArray],['Fit on stock…','Ctrl+Shift+F',fitOnStock]]],
+ ['Shape',[['Weld into one','Ctrl+W',()=>boolean('union')],['Subtract the others from the first picked','Alt+S',()=>boolean('subtract')],['Keep only where they overlap','Alt+I',()=>boolean('intersect')],['Keep all but the overlap','',()=>boolean('exclude')],0,['Offset…','Alt+O',offsetShapes],['Round corners…','',roundCorners],['Stencil bridges…','',bridges],0,['Convert to path','Ctrl+Shift+C',()=>edit(toPath)],['Break apart','Alt+K',breakUp],['Make one shape of several','',()=>{if(need(2)){const p=picked(); swap(p,[pathShape(p.flatMap(s=>toPath(s).geo.paths),{layer:p[0].layer})])}}],['Join ends…','Alt+J',joinEnds],['Close open lines','',()=>edit(s=>({...toPath(s),geo:{paths:toPath(s).geo.paths.map(q=>q.n.length>2?{...q,closed:true}:q)}}))],['Smooth and simplify…','',smoothShape],['Forget chosen start points','',()=>edit(s=>({...s,start:undefined}))]]],
+ ['View',[['Whole bed','Ctrl+0',()=>wholeBed()],['Zoom to selection','Ctrl+Shift+E',()=>zoomSel()],['Zoom in','+',()=>zoom(1.3,...mid())],['Zoom out','-',()=>zoom(1/1.3,...mid())],0,['Bed photo','',togg('photo'),()=>show.photo],['Earlier cuts','',togg('cuts'),()=>show.cuts],['Grid','',togg('grid'),()=>show.grid],['Show the metal parts filled','Alt+Shift+W',togg('fill'),()=>show.fill],['Show the real cut path','Alt+Shift+P',togg('path'),()=>show.path],0,['Preview the job','Alt+P',preview]]],
+];
+const mid=()=>[view.x+canvas.clientWidth/view.k/2,view.y+canvas.clientHeight/view.k/2], keys=new Map(), menuTicks=[];
+let openMenu=null; const shut=()=>{if(openMenu){openMenu.hidden=true; openMenu.previousElementSibling.setAttribute('aria-expanded','false'); openMenu=null}};
+for(const [title,items] of CMD){
+  const box=el('div',{className:'menu',hidden:true},...items.map(i=>{if(!i) return el('hr'); const [label,key,f,on]=i; if(key) keys.set(key.toLowerCase(),f); const t=el('span',{textContent:label}); if(on) menuTicks.push([t,label,on]); return el('button',{onclick:()=>{shut(); canvas.focus({preventScroll:true}); f()}},t,el('kbd',{textContent:key}))}));
+  const top=el('button',{textContent:title,'aria-haspopup':'menu','aria-expanded':'false'}); const go=()=>{shut(); openMenu=box; box.hidden=false; top.setAttribute('aria-expanded','true'); menuState()}; top.onclick=()=>openMenu===box?shut():go(); top.onpointerenter=()=>{if(openMenu&&openMenu!==box) go()}; $('menus').append(el('div',{},top,box));
+}
+function menuState(){for(const [t,l,on] of menuTicks) t.textContent=(on()?'✓ ':'    ')+l}
+addEventListener('pointerdown',e=>{if(openMenu&&!e.target.closest('#menus')) shut()},true);
+const quick=(d,title,f)=>el('button',{className:'icon',title,'aria-label':title,innerHTML:svgIcon(d),onclick:f});
+$('arrange').append(quick('M4 3v18M8 6h10v4H8zM8 14h6v4H8z','Align left',()=>align(0,null)),quick('M12 3v18M6 6h12v4H6zM8 14h8v4H8z','Align centers across',()=>align(.5,null)),quick('M20 3v18M6 6h10v4H6zM10 14h6v4h-6z','Align right',()=>align(1,null)),quick('M3 4h18M6 8v10h4V8zM14 8v6h4V8z','Align backs',()=>align(null,0)),quick('M3 12h18M6 6v12h4V6zM14 8v8h4V8z','Align centers down',()=>align(null,.5)),quick('M3 20h18M6 6v10h4V6zM14 10v6h4v-6z','Align fronts',()=>align(null,1)),
+  quick('M12 3v18M9 7l-6 10h6zM15 7l6 10h-6z','Flip left to right',aboutSel((x,y)=>G.about(x,y,-1,1))),quick('M19 12a7 7 0 11-2-5M17 3v4h-4','Turn 90° right',aboutSel((x,y)=>G.turn(90,x,y))),quick('M4 4h9v9H4zM11 11h9v9h-9z','Weld into one',()=>boolean('union')),quick('M4 4h16v16H4zM8 8h8v8H8z','Offset',offsetShapes),quick('M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z','Grid of copies',gridArray));
+$('nest').onclick=fitOnStock; $('play').onclick=preview; $('save').onclick=()=>save(); $('addLayer').onclick=()=>{const l=newLayer(); commit({...doc,layers:[...doc.layers.slice(0,doc.layers.findIndex(l=>l.role!=='cut')),l,...doc.layers.filter(l=>l.role!=='cut')]}); active=l.id; panels()};
+$('file').onchange=async()=>{const f=[...$('file').files]; $('file').value=''; for(const x of f) await openFile(x)}; $('snap').onchange=()=>canvas.focus();
+
+// ------------------------------------------------ mouse and keys
+let panning=null;
+canvas.addEventListener('pointerdown',e=>{canvas.focus({preventScroll:true}); canvas.setPointerCapture(e.pointerId); if(e.button===1||space||(e.button===0&&player)){panning=[e.clientX,e.clientY,view.x,view.y]; e.preventDefault(); return} if(e.button===0) tool.down(mm(e),e)});
+canvas.addEventListener('pointermove',e=>{const p=mm(e); $('where').textContent=`X ${p[0].toFixed(1)}  Y ${p[1].toFixed(1)} mm`; if(panning){whole=false; view.x=panning[2]-(e.clientX-panning[0])/view.k; view.y=panning[3]-(e.clientY-panning[1])/view.k; draw(); return} if(!player) tool.move(p,e)});
+const release=e=>{if(panning){panning=null; return} if(e.button===0&&!player) tool.up(mm(e),e)}; canvas.addEventListener('pointerup',release); canvas.addEventListener('pointercancel',()=>{panning=null; tool.cancel?.()});
+canvas.addEventListener('dblclick',e=>{if(!player) tool.dbl?.(mm(e),e)}); canvas.addEventListener('contextmenu',e=>e.preventDefault()); canvas.addEventListener('auxclick',e=>e.preventDefault());
+canvas.addEventListener('wheel',e=>{e.preventDefault(); zoom(Math.exp(-e.deltaY*(e.ctrlKey?.008:.0015)),...mm(e))},{passive:false});
+addEventListener('keydown',e=>{
+  if($('dlg').open) return; const a=document.activeElement, typing=/^(INPUT|TEXTAREA|SELECT)$/.test(a?.tagName)&&!['checkbox','range','color'].includes(a.type), k=e.key.toLowerCase(), combo=(e.ctrlKey||e.metaKey?'ctrl+':'')+(e.altKey?'alt+':'')+(e.shiftKey?'shift+':'')+k;
+  if(k==='escape'){if(openMenu) shut(); else if(typing) a.blur(); else if(player) endPreview(); else if(!tool.cancel?.()&&tool.id!=='select') useTool('select'); return}
+  if(typing&&!['ctrl+s','ctrl+o','ctrl+shift+s'].includes(combo)) return;
+  if(k===' '&&a===canvas){space=true; canvas.style.cursor='grab'; e.preventDefault(); return}
+  if(k==='enter'&&tool.enter&&a===canvas){tool.enter(); return} if(k==='backspace'){e.preventDefault(); if(!tool.back?.()) keys.get('delete')(); return}
+  if(k.startsWith('arrow')&&(a===canvas||a===document.body)){e.preventDefault(); const n=e.shiftKey?10:e.ctrlKey?.1:1; nudge(k==='arrowright'?n:k==='arrowleft'?-n:0,k==='arrowdown'?n:k==='arrowup'?-n:0); return}
+  const f=keys.get(combo)||(combo==='ctrl+shift+z'&&keys.get('ctrl+y'))||(combo==='='&&keys.get('+'))||(combo==='shift++'&&keys.get('+')); if(f){e.preventDefault(); if(typing) a.blur(); f(); return}
+  if(!e.ctrlKey&&!e.altKey&&!e.metaKey&&!e.shiftKey) for(const t in TOOLS) if(TOOLS[t].key===k){useTool(t); return}
+});
+addEventListener('keyup',e=>{if(e.key===' '){space=false; canvas.style.cursor='default'}});
+addEventListener('dragover',e=>{e.preventDefault(); document.body.classList.add('over')}); addEventListener('dragleave',e=>{if(!e.relatedTarget) document.body.classList.remove('over')});
+addEventListener('drop',async e=>{e.preventDefault(); document.body.classList.remove('over'); for(const f of [...e.dataTransfer.files]) await openFile(f)});
+addEventListener('beforeunload',()=>{try{localStorage.setItem('metalfab-now',JSON.stringify({name:jobName,doc:pack()}))}catch{}});
+new ResizeObserver(()=>whole?wholeBed():draw()).observe(canvas);
+
+// ------------------------------------------------ start
+(async()=>{
+  try{S=await call('/state')}catch(e){return oops(e)}
+  blank(); tool=TOOLS.select; practicePanel(); photo.onload=draw; fetch('/bed.jpg',{headers:{'X-Token':TOKEN}}).then(r=>r.blob()).then(b=>photo.src=URL.createObjectURL(b)).catch(()=>{});
+  try{const k=JSON.parse(localStorage.getItem('metalfab-now')); if(k?.doc?.shapes?.some(s=>!['stock','guide'].includes(s.layer))){unpack(k.doc); jobName=k.name||''; savedAs=k.savedAs||null; saved=null}}catch{}
+  changed(); hint(); wholeBed(); call('/fonts').then(r=>{fontList=r.fonts; shapePanel()}).catch(oops); try{seenPractice(await call('/practice')); practiceCuts=(await call('/practice',{do:'cuts'})).cuts; draw()}catch{}
+})();

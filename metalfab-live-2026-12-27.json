@@ -1,0 +1,168 @@
+{
+  "read_at": "2026-12-27 14:28:20",
+  "status": {
+    "code": 0,
+    "data": {
+      "alarmInfo": {
+        "alarm": [],
+        "desc": "The system runs all the warnings that have occurred"
+      },
+      "cpuTemp": 31,
+      "curAlarmInfo": {
+        "alarm": [],
+        "desc": "Warnings that exist while the system is running"
+      },
+      "curMode": {
+        "desc": "",
+        "mode": "P_IDLE",
+        "subMode": "",
+        "taskId": "d711b47a-3f59-4b51-bd1c-c1fa01ed8106"
+      },
+      "devTime": "2026-12-28 05:28:20"
+    },
+    "message": "Success",
+    "transactionId": 2,
+    "type": "response"
+  },
+  "machine_info": {
+    "code": 0,
+    "data": {
+      "deviceCode": "HJ003",
+      "deviceId": "(hidden)",
+      "deviceName": "(hidden)",
+      "domain": "https://xcs-api.xtool.com",
+      "drawer_is_off": true,
+      "firmware": {
+        "accessories": {
+          "bluetooth_dongle_gr5513_app": "",
+          "purifier_gd303_v3_app": "",
+          "weld_machine_app": "40.71.002.2425.01.B03"
+        },
+        "build_time": "Jun 26 2026,19:25:12",
+        "package_version": "40.70.014.00.ht2",
+        "version": {
+          "fpga_plg12g_app": "40.70.006.233A.01.B05",
+          "master_rk3568_img": "40.70.014.2020.00.B2",
+          "master_rk3568_mainservice": "40.70.014.2020.01.B2",
+          "motion_gd470_app": "40.70.010.2125.01.B03",
+          "ui_gd330_app": "40.70.008.2822.01.B04",
+          "z_axis_gd470_app": "40.70.014.2225.01.B02"
+        }
+      },
+      "gap_is_open": false,
+      "hardware": {
+        "fpga_plg12g": "",
+        "motion_gd470": "1.0",
+        "rk3568": "V0",
+        "ui_gd330": "",
+        "weld_machine": "1.-1610612736",
+        "z_axis_gd470": ""
+      },
+      "hardwareVersion": 0.0,
+      "ip": "(hidden)",
+      "is_cap_calibration": false,
+      "is_cap_head": true,
+      "is_vibration": true,
+      "laserPower": [
+        800
+      ],
+      "laserType": [
+        "1080"
+      ],
+      "laser_is_busy": false,
+      "mac": "(hidden)",
+      "machineSubType": "4",
+      "machineType": "Xtool-HJ",
+      "sku": "",
+      "sn": "(hidden)",
+      "uuid": "(hidden)",
+      "weld_connect": true,
+      "wlan": {
+        "bssid": "(hidden)",
+        "ip": "(hidden)",
+        "ssid": "(hidden)"
+      }
+    },
+    "message": "Success",
+    "transactionId": 3,
+    "type": "response"
+  },
+  "configs": {
+    "code": 0,
+    "data": {
+      "beepEnable": true,
+      "flameAlarm": false,
+      "flameLevelHLSelect": 1,
+      "laserFocus": "0",
+      "purifierEnable": true,
+      "purifierTimeout": 30
+    },
+    "message": "Success",
+    "transactionId": 4,
+    "type": "response"
+  },
+  "statistics": {
+    "code": 0,
+    "data": {
+      "numOfflineWorking": 0,
+      "numOnlineWorking": 35,
+      "timeModeWorking": 2158,
+      "timeSystemWork": 93000
+    },
+    "message": "Success",
+    "transactionId": 5,
+    "type": "response"
+  },
+  "height_sensor_calibrated": {
+    "code": 0,
+    "data": {
+      "state": "no"
+    },
+    "message": "Success",
+    "transactionId": 6,
+    "type": "response"
+  },
+  "height_sensor_temp": {
+    "code": 0,
+    "data": {
+      "val": 17
+    },
+    "message": "Success",
+    "transactionId": 7,
+    "type": "response"
+  },
+  "weld_focus": {
+    "code": 0,
+    "data": {
+      "focus": 0.0,
+      "focus_factory": 1.0,
+      "focus_is_set": 1
+    },
+    "message": "Success",
+    "transactionId": 8,
+    "type": "response"
+  },
+  "red_dot_offset": {
+    "code": 0,
+    "data": {
+      "offset": "0.00"
+    },
+    "message": "Success",
+    "transactionId": 9,
+    "type": "response"
+  },
+  "head_position": {
+    "code": 0,
+    "data": {
+      "a": 0.0,
+      "u": 0.0,
+      "x": 610.0006103515625,
+      "y": 0.0,
+      "z": 0.020999999716877937
+    },
+    "message": "Success",
+    "transactionId": 10,
+    "type": "response"
+  },
+  "pushes": []
+}

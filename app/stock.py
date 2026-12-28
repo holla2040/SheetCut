@@ -1,0 +1,213 @@
+"""What metal is left, and where parts fit on it."""
+import math
+
+import numpy as np
+
+import clip
+
+STEP = 0.5              # mm per square of the placing grid
+N = 1220
+
+
+def fill(paths, x0, y0, w, h, step=STEP):
+    """Mask of grid squares whose middle is inside the outlines (even-odd)."""
+    m = np.zeros((h, w + 1), np.int32)
+    for p in paths:
+        a = np.asarray(p, float)
+        b = np.roll(a, -1, 0)
+        lo, hi = np.minimum(a[:, 1], b[:, 1]), np.maximum(a[:, 1], b[:, 1])
+        r0 = np.clip(np.ceil((lo - y0) / step - 0.5), 0, h).astype(int)
+        r1 = np.clip(np.ceil((hi - y0) / step - 0.5), 0, h).astype(int)
+        k = np.maximum(0, r1 - r0)
+        e = np.repeat(np.arange(len(a)), k)
+        if not len(e):
+            continue
+        r = np.repeat(r0, k) + np.arange(len(e)) - np.repeat(np.cumsum(k) - k, k)
+        y = y0 + (r + 0.5) * step
+        x = a[e, 0] + (y - a[e, 1]) / (b[e, 1] - a[e, 1]) * (b[e, 0] - a[e, 0])
+        c = np.clip(np.ceil((x - x0) / step - 0.5), 0, w).astype(int)
+        np.add.at(m, (r, c), 1)
+    return np.cumsum(m, 1)[:, :-1] % 2 == 1
+
+
+def edge(paths, x0, y0, w, h, step=STEP, closed=True):
+    """Mask of the squares the outlines pass through."""
+    m = np.zeros((h, w), bool)
+    for p in paths:
+        a = np.asarray(p, float)
+        a, b = (a, np.roll(a, -1, 0)) if closed else (a[:-1], a[1:])
+        k = np.maximum(1, np.ceil(np.hypot(*(b - a).T) / (step / 2))).astype(int)
+        e = np.repeat(np.arange(len(a)), k)
+        f = (np.arange(len(e)) - np.repeat(np.cumsum(k) - k, k)) / k[e]
+        q = a[e] + (b - a)[e] * f[:, None]
+        c, r = np.floor((q[:, 0] - x0) / step).astype(int), np.floor((q[:, 1] - y0) / step).astype(int)
+        ok = (c >= 0) & (c < w) & (r >= 0) & (r < h)
+        m[r[ok], c[ok]] = True
+    return m
+
+
+def fatten(m, r):
+    """Grow a mask by r squares in every direction."""
+    if r <= 0:
+        return m
+    n = int(math.ceil(r))
+    h, w = m.shape
+    out = np.zeros((h + 2 * n, w + 2 * n), np.int32)
+    run = np.cumsum(np.pad(m, ((0, 0), (n + 1, 2 * n + 1))).astype(np.int32), 1)     # quick row sums
+    for dy in range(-n, n + 1):
+        k = int(math.sqrt(max(0, r * r - dy * dy)))
+        c = np.arange(-n, w + n)
+        a, b = np.clip(c - k + n, 0, run.shape[1] - 1), np.clip(c + k + n + 1, 0, run.shape[1] - 1)
+        out[n + dy:n + dy + h] += run[:, b] - run[:, a]
+    return out > 0
+
+
+def used(cuts):
+    """Mask of the bed already cut away: everything inside earlier outer outlines, plus the cuts themselves."""
+    m = np.zeros((N, N), bool)
+    for ps in cuts:
+        m |= edge(ps, 0, 0, N, N, closed=False)
+        for p in ps:
+            if len(p) > 3 and math.dist(p[0], p[-1]) < 1.5 or len(p) > 4 and math.dist(p[1], p[-1]) < 0.05:
+                m |= fill([p], 0, 0, N, N)
+    return m
+
+
+def free(stock, cuts, margin):
+    """Mask of usable metal: inside the stock outlines, `margin` mm away from their edges and from earlier cuts."""
+    m = fill(stock, 0, 0, N, N)
+    bad = ~m | edge(stock, 0, 0, N, N) | used(cuts)
+    n = int(math.ceil(margin / STEP))
+    bad = fatten(bad, margin / STEP)[n:N + n, n:N + n] if n else bad
+    return ~bad
+
+
+def outer(paths):
+    """Only the outlines that aren't inside another."""
+    return [p for p, a in zip(paths, clip.nesting(paths)) if not a]
+
+
+def spin(paths, deg):
+    c, s = math.cos(math.radians(deg)), math.sin(math.radians(deg))
+    return [[(x * c - y * s, x * s + y * c) for x, y in p] for p in paths]
+
+
+def nest(parts, ok, gap=2.0, turns=(0, 90, 180, 270), corner="back-left", progress=None):
+    """Pack parts onto the usable metal, biggest first.
+
+    parts: list of outline lists (flat points). ok: mask from free().
+    Returns one (turn, dx, dy) per part, or None where it didn't fit. Turn about 0,0 first, then move.
+    """
+    parts = [outer(p) for p in parts]
+    low = lambda ps: np.min(np.concatenate([np.asarray(p) for p in ps]), 0)
+    kinds, which, known = [], [], {}
+    for ps in parts:                        # copies share all the heavy work
+        flat = np.concatenate([np.asarray(p) for p in ps])
+        key = np.round(flat - flat.min(0), 2).tobytes()
+        if key not in known:
+            known[key] = len(kinds)
+            kinds.append((ps, sum(abs(clip.area(p)) for p in ps)))
+        which.append(known[key])
+    step = STEP if len(kinds) <= 6 else 2 * STEP        # many different parts: a coarser grid is plenty
+    if step > STEP:
+        ok = ok[:N // 2 * 2, :N // 2 * 2].reshape(N // 2, 2, N // 2, 2).all((1, 3))
+    n = len(ok)
+    masks = []
+    for ps, _ in kinds:
+        ms = []
+        for t in turns:
+            q = spin(ps, t)
+            lo = low(q)
+            hi = np.max(np.concatenate([np.asarray(p) for p in q]), 0)
+            w, h = (int(v) + 1 for v in np.ceil((hi - lo) / step + 1e-6))
+            m = fill(q, *lo, w, h, step) | edge(q, *lo, w, h, step)
+            if h <= n and w <= n and not any(m.shape == o[0].shape and (m == o[0]).all() for o in ms):
+                r = gap / step + 1
+                ms.append((m, fatten(m, r), int(math.ceil(r)), t))
+        masks.append(ms)
+    big = next(k for k in range(n, 4 * n) if _smooth(k))
+    sx, sy = "right" not in corner, "front" not in corner
+    F, blocked, first, pair = None, {}, {}, {}
+
+    def clash(m):
+        """For each position of the mask's corner: how many of its squares are blocked."""
+        nonlocal F
+        if F is None:
+            F = np.fft.rfft2((~ok).astype(np.float32), (big, big))
+        c = np.fft.irfft2(F * np.conj(np.fft.rfft2(m.astype(np.float32), (big, big))), (big, big))
+        return np.rint(c[:n - m.shape[0] + 1, :n - m.shape[1] + 1]).astype(np.int32)
+
+    def overlap(small, large):
+        """How many squares collide at each relative position of two masks."""
+        H, W = small.shape[0] + large.shape[0] - 1, small.shape[1] + large.shape[1] - 1
+        a = np.fft.rfft2(large.astype(np.float32), (H, W)) * np.fft.rfft2(small[::-1, ::-1].astype(np.float32), (H, W))
+        return np.rint(np.fft.irfft2(a, (H, W))).astype(np.int32)
+
+    def spot(key, shape, limit):
+        """Cheapest free position: near the chosen corner, judged by the part's far edge."""
+        c, best = blocked[key], None
+        v = c if sy else c[::-1]
+        v = v if sx else v[:, ::-1]
+        x = (np.arange(v.shape[1]) + shape[1]) * 0.35
+        r, start = first.get(key, 0), None
+        while r < len(v) and r + shape[0] + x[0] < limit:
+            free = v[r:r + 32] == 0
+            if free.any():
+                start = r if start is None else start
+                cost = np.where(free, (np.arange(r, r + len(free)) + shape[0])[:, None] + x, np.inf)
+                i, j = np.unravel_index(int(np.argmin(cost)), cost.shape)
+                if cost[i, j] < limit:
+                    limit, best = cost[i, j], (r + int(i), int(j))
+            elif start is None:
+                first[key] = r + 32         # used-up rows never free up again
+            r += 32
+        if best:
+            best = best[0] if sy else len(v) - 1 - best[0], best[1] if sx else v.shape[1] - 1 - best[1]
+        return limit, best
+
+    out, full = [None] * len(parts), set()
+    waiting = np.bincount(which, minlength=len(kinds)).tolist() if which else []
+    for done, i in enumerate(sorted(range(len(parts)), key=lambda i: (-kinds[which[i]][1], which[i]))):
+        k = which[i]
+        waiting[k] -= 1
+        if k in full:
+            continue
+        limit, best = np.inf, None
+        for v, (m, *_) in enumerate(masks[k]):
+            if (k, v) not in blocked:
+                blocked[k, v] = clash(m)
+            limit, got = spot((k, v), m.shape, limit)
+            best = (v, *got) if got else best
+        if best is None:
+            full.add(k)
+            continue
+        v, r, q = best
+        m, fat, pad, t = masks[k][v]
+        lo = low(spin(parts[i], t))
+        out[i] = (t, float(q * step - lo[0]), float(r * step - lo[1]))
+        H, W = fat.shape
+        a, b, e, f = max(0, r - pad), max(0, q - pad), min(n, r - pad + H), min(n, q - pad + W)
+        ok[a:e, b:f] &= ~fat[a - r + pad:e - r + pad, b - q + pad:f - q + pad]
+        F = None
+        for key in [key for key in blocked if not waiting[key[0]] or key[0] in full]:
+            del blocked[key]
+        for (kk, vv), c in blocked.items():             # tell everything still waiting about the new part
+            other = masks[kk][vv][0]
+            if (k, v, kk, vv) not in pair:
+                pair[k, v, kk, vv] = overlap(other, fat)
+            o = pair[k, v, kk, vv]
+            r0, q0 = r - pad - (other.shape[0] - 1), q - pad - (other.shape[1] - 1)
+            a, b = max(0, r0), max(0, q0)
+            e, f = min(c.shape[0], r0 + o.shape[0]), min(c.shape[1], q0 + o.shape[1])
+            if e > a and f > b:
+                c[a:e, b:f] += o[a - r0:e - r0, b - q0:f - q0]
+        if progress:
+            progress(done + 1, len(parts))
+    return out
+
+
+def _smooth(k):
+    for p in (2, 3, 5):
+        while k % p == 0:
+            k //= p
+    return k == 1

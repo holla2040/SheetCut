@@ -1,0 +1,109 @@
+# MetalFab software: plan
+
+Draft, 2026-12-27.
+
+**Built the same evening:** steps 1 and 2, the "part fits between old cuts" half of step 5, and from the "later" list: automatic nesting and text.
+The app is `SheetCut.cmd` on Windows, or `app/server.py` on Linux; see `START HERE.md`. It has a pretend cutter for practice and **cannot reach the real one**.
+**Added later that evening:** the laser path and lead-ins drawn over the drawing, cloned layers, locked materials, and use from other PCs on the network.
+**Not built:** steps 3 and 4 (connect and load), new photos, history of real cuts, test-piece sets. No file saved by the app has been cut yet.
+
+## Goal
+
+One screen that takes a drawing to a loaded job on the MetalFab cutter, without xTool Studio: open, place, pick the material, check, load.
+**You always start the cut with the button on the machine.**
+
+## What already works
+
+All proven on your cutter on 2026-12-27 (details in `MetalFab-characterization.md`).
+
+| Piece | Tool | State |
+|---|---|---|
+| Read DXF and SVG, make G-code | `metalfab_gcode.py` | 13 parts cut, up to 147 outlines |
+| 22 ga settings | `22ga` preset | clean on straight sides, a 1/4 in hole and fine detail |
+| Check, load, watch, cancel | `metalfab_load.py` | every cut today, plus one load-and-cancel |
+| Photos from both cameras | `metalfab_snap.py` | works; the head has to be where the camera can see |
+| Close-up photo in bed mm | `metalfab_overlay.py` | about 0.2 mm on one square |
+| Whole-bed photo in bed mm | one-off script | good to a few mm at best; not checked properly |
+
+So the app is mostly a screen on top of parts that exist.
+
+## The main screen
+
+- **Middle: the bed.** The latest whole-bed photo, straightened, with a mm grid. Your parts are drawn on top in place, and past cuts are greyed.
+- **Left: parts.** Open a DXF or SVG, then drag, rotate, scale to a width, or make copies.
+- **Right: material.** Pick "22 ga steel, air" and the settings fill in. Focus, air pressure and nozzle show as **set by hand**.
+- **Bottom: checks and one button, Load.** The button stays off until the checks pass. Beside it: cutter status, live air pressure, Cancel.
+
+### Checks before Load
+
+| Stops you | Warns you |
+|---|---|
+| Part off the bed, or on top of a past cut | Metal between cuts thinner than a set width |
+| Outlines that cross or don't close | Cutouts small enough to tip up |
+| Cutter busy or in alarm | Fine detail that will cut well below the set speed |
+| Air more than 5 PSI off | Kerf correction or lead-ins that don't fit |
+| Studio still connected | Freed part likely to tip on a slat |
+
+You also tick off focus, nozzle, clear sheet and closed lid each time. The app can't see those.
+
+### Sheets and history
+
+- Each sheet keeps a record of what was cut where, so you can use up the leftovers.
+- If the sheet moves, you line it up again on two known edges or holes.
+- Each cut is saved with its file, settings and air reading, and a note from you: clean, ridge, dross. That builds your materials list.
+
+## How it would be built
+
+- **Python on this PC, with the screen in your browser.** It reuses today's code and needs nothing new installed: Python, numpy and Pillow are
+  already here. A double-click starts it.
+- **It answers only this PC unless started with `--host 0.0.0.0`.** Then anyone on the network can open it, with no login.
+  It always refuses requests from other websites open in the same browser. Otherwise a web page could try to load a job.
+  **Decide who may load the real cutter before building step 4.**
+- **One part talks to the cutter:** the existing loader, with its fixed list of allowed requests. The screen can't send anything else.
+- **Tests run against the fake cutter** we already have. The real one is only used when you say so.
+
+## Settings: what belongs where
+
+- **Material:** speed, power, height, kerf, focus, air, nozzle. Once tested on the machine it is locked, and the app can't change or delete it.
+  22 ga steel with air is locked. To experiment, copy it.
+- **Layer:** the material, plus lead-in, overcut, start, tabs and cut side. For different values, clone the layer and move shapes to it.
+- **Shape:** cut side and start point only.
+
+## Safety rules
+
+1. No start command, ever, and no `autoStart`.
+2. The lid, key, emergency stop and alarms stay with the machine. The app never bypasses or changes them.
+3. The Cancel button is not an emergency stop, and says so.
+4. Moving the head from the app is left out of the first version. It would need its own careful test.
+5. No firmware changes. If the firmware version isn't 40.70.014.00.ht2, the app warns before loading, because the protocol may have changed.
+
+## Build order
+
+Each step is useful by itself, and you try it before the next one starts.
+
+| | Step | Done when | Uses the cutter? |
+|---|---|---|---|
+| 1 | **See and place.** Bed view, open a drawing, drag, scale, rotate, copies, pick material, save the G-code | The skull and the coupon come out the same as today's files | No; uses saved photos |
+| 2 | **Checks.** Everything in the table above that needs only the drawing | Each check catches a drawing made to trip it | No |
+| 3 | **Connect.** Status, live air pressure, new photos | Matches what the machine shows | Reads and photos |
+| 4 | **Load.** Checklist, Load, watch, Cancel | One load-and-cancel, then one coupon cut by you | Yes, with your OK each time |
+| 5 | **Sheets and history** | A part fits between old cuts on a used sheet | Yes |
+| 6 | **Materials.** Built-in test-piece sets, like today's, for new gauges | A second gauge tuned from start to finish | Yes |
+
+Later, if you want them: automatic nesting, shared cut lines, text, power that drops at slow speeds, moving the head from the app.
+
+## What could go wrong
+
+| Risk | Plan |
+|---|---|
+| The whole-bed photo isn't accurate enough to place parts tightly | Measure it first against today's holes. Keep a margin, and use the close-up camera for tight spots |
+| The gantry hides part of the bed | Move it by hand before a photo, or combine two photos |
+| A firmware update changes the protocol | Hold off on updates, or repeat the load-and-cancel test after each one |
+| A network drop cancels a cut partway | Retry for a few seconds before giving up. Today's loader gives up at once |
+| The real motion limits differ from Studio's time estimate | Treat times and speeds as estimates until measured |
+
+## Decisions for you
+
+1. **Decided: browser screen.**
+2. **Is anything missing from step 1** that you use in LightBurn every day?
+3. **Which drawing programs** do your files come from? I'd test with real files from each.

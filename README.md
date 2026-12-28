@@ -1,0 +1,38 @@
+# SheetCut
+
+A drawing and job-planning app for the xTool MetalFab 800 W laser cutter, with the command-line tools and measurements behind it.
+Unofficial, and not supported by xTool.
+
+**The app can't reach the real cutter.** It loads jobs onto a practice cutter that runs on the same PC. The scripts in `tools` do talk to
+the real one, but none of them can start a cut: that takes the button on the machine.
+
+## Run it
+
+Needs Python 3.10 or newer and numpy.
+
+    python3 app/server.py                               # this PC only
+    python3 app/server.py --host 0.0.0.0 --no-browser   # any PC on the network, no login
+
+On Windows, double-click `SheetCut.cmd`.
+
+## Documents
+
+| | |
+|---|---|
+| [START HERE.md](START%20HERE.md) | How to use the app |
+| [MetalFab-software-plan.md](MetalFab-software-plan.md) | What's built, what's next, safety rules |
+| [MetalFab-characterization.md](MetalFab-characterization.md) | Everything measured about the machine: G-code, network, cameras, test cuts |
+| [MetalFab-software-research.md](MetalFab-software-research.md) | Other software and projects |
+
+## Tests
+
+    for t in app/test_*.py tools/test_*.py; do python3 -B "$t"; done
+
+They use a fake cutter. `app/web/screen_test.js` tests the screen: its first line says how to run it.
+
+## License
+
+MIT, see [LICENSE](LICENSE). xTool and MetalFab are trademarks of their owner. Two things are left out because they belong to others:
+xTool's settings spreadsheet and the skull artwork. The skull is a free download from
+[free-dxf.com](https://free-dxf.com/design-skull-with-rose-wall-decorskull/free-download-dxf-cdr-ai-svg/3rmzr), whose terms don't allow
+republishing it. Without it, the tests that need it are skipped and the bed map leaves those two cuts out.

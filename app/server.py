@@ -1,0 +1,462 @@
+"""SheetCut: draw, place, plan and practise cutting jobs in the browser.
+
+    python app/server.py            opens the screen in your browser; close this window to quit
+
+It answers only this PC, on 127.0.0.1, unless started with --host 0.0.0.0. It has no code that can reach the real cutter: "Load" goes
+to the pretend one in emulator.py. Needs Python 3.10 or newer and numpy.
+"""
+import argparse
+import json
+import math
+import re
+import secrets
+import socket
+import sys
+import threading
+import time
+import webbrowser
+from dataclasses import asdict
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parent
+sys.path[:0] = [str(HERE), str(ROOT / "tools")]
+import clip  # noqa: E402
+import drawio  # noqa: E402
+import fonts  # noqa: E402
+import planner  # noqa: E402
+import practice  # noqa: E402
+import stock  # noqa: E402
+
+g = drawio.g
+JOBS = ROOT / "jobs"
+TOKEN = secrets.token_urlsafe(24)
+MAX_BODY = 120_000_000
+NAMES = {"22ga": "22 ga steel, air", "22ga-studio": "22 ga steel, Studio's settings"}
+WEB = {"/screen_test.js": "text/javascript", "/style.css": "text/css", "/geom.js": "text/javascript", "/tools.js": "text/javascript", "/app.js": "text/javascript"}
+
+
+# ------------------------------------------------------------ what the screen sends
+
+def path_in(p, m=(1, 0, 0, 1, 0, 0)):
+    """Check one path from the screen and put it on the bed."""
+    n = p["n"]
+    if not isinstance(n, list) or len(n) > 200_000:
+        raise g.JobError("a shape has too many points")
+    a, b, c, d, e, f = m
+    out = []
+    for q in n:
+        x, y, u, v, w, z = q
+        out.append([a * x + c * y + e, b * x + d * y + f, a * u + c * v + e, b * u + d * v + f, a * w + c * z + e, b * w + d * z + f])
+    if not all(-1e5 < v < 1e5 for q in out for v in q):
+        raise g.JobError("a shape is far off the bed or has a bad position")
+    return {"closed": bool(p["closed"]), "n": out}
+
+
+def shapes_in(q):
+    """[{"geo": key, "m": matrix, "layer", ...}] plus the shared outlines in q["geos"] -> shapes in bed mm."""
+    if len(q["shapes"]) > 20_000:
+        raise g.JobError("there are too many shapes")
+    out = []
+    for s in q["shapes"]:
+        m = [planner.number(v, "a position", -1e6, 1e6) for v in s.get("m") or (1, 0, 0, 1, 0, 0)]
+        o = dict(paths=[path_in(p, m) for p in q["geos"][str(s["geo"])] if len(p["n"]) > 1], layer=str(s.get("layer", "")))
+        for k in ("side", "color", "name"):
+            if s.get(k):
+                o[k] = str(s[k])
+        if s.get("start"):
+            x, y = s["start"]
+            o["start"] = [float(m[0] * x + m[2] * y + m[4]), float(m[1] * x + m[3] * y + m[5])]
+        out.append(o)
+    return out
+
+
+def flat(shapes, tol=0.002):
+    """Closed outlines of each shape as plain points."""
+    out = []
+    for s in shapes:
+        ps = [drawio.flatten(p, tol) for p in s["paths"]]
+        out.append([p for p, q in zip(ps, s["paths"]) if len(p) > 2 and (q["closed"] or math.dist(p[0], p[-1]) < g.JOIN)])
+    return out
+
+
+def point_paths(ps):
+    return [[[round(x, 5), round(y, 5)] for x, y in p] for p in ps]
+
+
+def do_combine(q):
+    shapes = [s for s in flat(shapes_in(q)) if s]
+    if len(shapes) < 1 or q["op"] not in clip.KEEP:
+        raise g.JobError("pick closed shapes to combine")
+    return dict(paths=point_paths(clip.combine(shapes, q["op"])))
+
+
+def do_offset(q):
+    d = planner.number(q["d"], "distance", -300, 300)
+    ps = [p for s in flat(shapes_in(q)) for p in s]
+    if not ps:
+        raise g.JobError("offsetting needs closed shapes")
+    if clip.crossings(ps):
+        ps = clip.region(ps, [0] * len(ps), clip.KEEP["union"])
+    return dict(paths=point_paths(clip.offset(ps, d, "round" if q.get("join") == "round" else "miter")))
+
+
+def do_text(q):
+    words = str(q["text"])[:2000]
+    if q.get("align") not in ("left", "center", "right"):
+        raise g.JobError("unknown alignment")
+    letters, missing = fonts.text(words, q["font"], planner.number(q["size"], "letter height", 0.5, 600), planner.number(q.get("spacing", 0), "spacing", -50, 200),
+                                  planner.number(q.get("line", 1.2), "line spacing", 0.3, 10), q["align"], planner.number(q.get("bend", 0), "bend", -350, 350))
+    pts, out = [[drawio.flatten(p, 0.002) for p in s] for s in letters], []
+    # letters that run into each other, as in script fonts, become one shape
+    hits = clip.crossings([p for s in pts for p in s])
+    if hits:
+        own = [i for i, s in enumerate(pts) for _ in s]
+        join = list(range(len(pts)))
+
+        def root(i):
+            while join[i] != i:
+                i = join[i]
+            return i
+        for a, b, _ in hits:
+            join[root(own[a])] = root(own[b])
+        again = {root(own[a]) for a, _, _ in hits}
+        for r in sorted({root(i) for i in range(len(pts))}):
+            mine = [i for i in range(len(pts)) if root(i) == r]
+            if r in again:
+                ps = [p for i in mine for p in pts[i]]
+                out.append(dict(points=point_paths(clip.region(ps, [k for k, i in enumerate(mine) for _ in pts[i]], lambda w: (w != 0).any(1)))))
+            else:
+                out += [dict(paths=letters[i]) for i in mine]
+    else:
+        out = [dict(paths=s) for s in letters]
+    return dict(letters=out, missing=missing)
+
+
+def do_bridge(q):
+    """Stencil bridges: strips of metal that hold the loose islands of letters like O and A."""
+    w = planner.number(q["width"], "bridge width", 0.2, 20)
+    count = 2 if q.get("two") else 1
+    out = []
+    for ps in flat(shapes_in(q)):
+        around = clip.nesting(ps)
+        bars = []
+        for p, a in zip(ps, around):
+            if len(a) % 2 == 0:
+                continue
+            P = [ps[j] for j in a]
+            x0, y0, x1, y1 = *map(min, zip(*p)), *map(max, zip(*p))
+            top, bottom = min(y for r in P for _, y in r) - 1, max(y for r in P for _, y in r) + 1
+            cx = (x0 + x1) / 2
+            bars += [[(cx - w / 2, a), (cx + w / 2, a), (cx + w / 2, b), (cx - w / 2, b)]
+                     for a, b in ([(top, (y0 + y1) / 2), ((y0 + y1) / 2, bottom)] if count == 2 else [((y0 + y1) / 2, bottom)])]
+        # the bars only cut through the letter; the island itself is metal already
+        out.append(point_paths(clip.region(ps + bars, [0] * len(ps) + [1] * len(bars),
+                                           lambda m: (m[:, 0] % 2 != 0) & (m[:, 1] == 0 if m.shape[1] > 1 else True)) if bars else ps))
+    return dict(shapes=out)
+
+
+def do_nest(q, bed):
+    parts = flat(shapes_in(q), 0.05)
+    if not parts or any(not p for p in parts):
+        raise g.JobError("automatic placing needs closed shapes")
+    if len(parts) > 3000:
+        raise g.JobError("that's more than 3000 parts; place fewer at a time")
+    sheet = [p for s in flat(shapes_in(dict(geos=q["geos"], shapes=q["stock"])), 0.05) for p in s]
+    if not sheet:
+        raise g.JobError("there is no stock outline to place on")
+    fixed = [p + [p[0]] for s in flat(shapes_in(dict(geos=q["geos"], shapes=q["avoid"])), 0.05) for p in s]
+    gap, margin = planner.number(q["gap"], "gap", 0, 100), planner.number(q["margin"], "margin", 0, 100)
+    ok = stock.free(sheet, bed.used_lines() if q.get("used", True) else [], margin)
+    if fixed:
+        ok &= ~near(stock.used([[p] for p in fixed]), gap)
+    turns = {"none": (0,), "half": (0, 180), "quarter": (0, 90, 180, 270), "any": tuple(range(0, 360, 30))}[q.get("turns", "quarter")]
+    got = stock.nest(parts, ok, gap, turns, q.get("corner", "back-left"))
+    return dict(places=got)
+
+
+def near(mask, gap):
+    r = gap / stock.STEP + 1
+    n = int(math.ceil(r))
+    return stock.fatten(mask, r)[n:n + stock.N, n:n + stock.N]
+
+
+# ------------------------------------------------------------ saving
+
+def job_name(name):
+    name = re.sub(r"[^\w .()+-]", "", str(name)).strip(" .")[:80]
+    if not name or re.fullmatch(r"(?i)con|prn|aux|nul|com\d|lpt\d", name.split(".")[0]):
+        raise g.JobError("give the job a name")
+    return name
+
+
+def save(q):
+    """The drawing always; the G-code too when the job can be cut."""
+    name = job_name(q["name"])
+    code, doc = JOBS / f"{name}.gcode.txt", JOBS / f"{name}.mfab.json"
+    if q.get("overwrite") is not True and (code.exists() or doc.exists()):
+        return dict(exists=True, name=name)
+    if q["doc"].get("metalfab") != 2:
+        raise g.JobError("that isn't a drawing from this program")
+    out = dict(name=name, doc=str(doc.relative_to(ROOT)))
+    data = None
+    try:
+        data, info = planner.make(shapes_in(q), q["layers"])
+        out["info"] = info
+    except g.JobError as e:
+        out["why"] = str(e)
+    JOBS.mkdir(exist_ok=True)
+    tmp = doc.with_suffix(".tmp")
+    tmp.write_text(json.dumps(q["doc"], separators=(",", ":")), encoding="utf8")
+    tmp.replace(doc)
+    if data:
+        code.write_bytes(data)
+        out["gcode"] = str(code.relative_to(ROOT))
+    elif code.exists():         # don't leave an old cutting file beside a newer drawing
+        code.replace(code.with_name(f"{name}.old-gcode.txt"))
+    return out
+
+
+def saved_jobs():
+    fs = sorted(JOBS.glob("*.mfab.json"), key=lambda f: -f.stat().st_mtime) if JOBS.is_dir() else []
+    return [dict(name=f.name.removesuffix(".mfab.json"), time=int(f.stat().st_mtime), gcode=(JOBS / f"{f.name.removesuffix('.mfab.json')}.gcode.txt").exists()) for f in fs[:200]]
+
+
+class Bed:
+    """The photo, the sheet, and what has been cut out of it, for real and in practice."""
+
+    def __init__(self, conf=HERE / "bed.json"):
+        self.conf = json.loads(Path(conf).read_text(encoding="utf8"))
+        self.real, self.practice = self.read_cuts(), []
+
+    def image(self):
+        return (ROOT / self.conf["photo"]).read_bytes()
+
+    def read_cuts(self):
+        out = []
+        for c in self.conf["cuts"]:
+            if "rect" in c:
+                x, y, w, h = c["rect"]
+                out.append(dict(name=c["name"], lines=[[x, y, x + w, y, x + w, y + h, x, y + h, x, y]]))
+                continue
+            f, (dx, dy) = ROOT / c["file"], c.get("move", (0, 0))
+            try:
+                moves, _ = g.check(f.read_bytes())
+            except (OSError, g.JobError, UnicodeDecodeError) as e:
+                out.append(dict(name=f"{f.name}: can't be shown ({e})", lines=[]))
+                continue
+            out.append(dict(name=c.get("name", f.name), lines=[[round(v + (dy if i % 2 else dx), 3) for i, v in enumerate(m[2:])] for m in planner.lines(moves) if m[0] == "cut"]))
+        return out
+
+    def practise(self, jobs):
+        self.practice = [dict(name=f"Practice cut {i + 1}", lines=[m[2:] for m in planner.lines(j) if m[0] == "cut"]) for i, j in enumerate(jobs)]
+        return self.practice
+
+    def used_lines(self):
+        return [[list(zip(x[::2], x[1::2]))] for c in self.real + self.practice for x in c["lines"]]
+
+
+def materials():
+    own = {}
+    f = JOBS / "materials.json"
+    if f.exists():
+        try:
+            own = json.loads(f.read_text(encoding="utf8"))
+        except ValueError:
+            pass
+    out = {k: dict(title=NAMES.get(k, k), manual=m, source=src, builtin=True, tested=k == "22ga",
+                   **{x: asdict(s)[x] for x in ("speed", "power", "height")}, **p) for k, (s, m, src, p) in g.PRESETS.items()}
+    return {**out, **{k: {**v, "builtin": False} for k, v in own.items() if k not in out}}
+
+
+def save_material(q):
+    """Keep, lock or delete one of your own materials. A locked one is read-only from then on."""
+    f = JOBS / "materials.json"
+    if f.exists():
+        try:
+            json.loads(f.read_text(encoding="utf8"))
+        except ValueError:
+            raise g.JobError("jobs/materials.json is damaged, so nothing was saved over it. Restore an older copy from Dropbox")
+    now = materials()
+    own = {k: v for k, v in now.items() if not v.get("builtin")}
+    if q.get("delete"):
+        if now.get(q["delete"], {}).get("tested"):
+            raise g.JobError("that material is locked, so it can't be deleted")
+        own.pop(q["delete"], None)
+    else:
+        title = str(q["title"]).strip()[:60]
+        key = "own-" + (re.sub(r"\W+", "-", title.lower()).strip("-") or "material")
+        if any(v.get("tested") and (k == key or v["title"].lower() == title.lower()) for k, v in now.items()):
+            raise g.JobError(f"'{title}' is locked, so it can't be changed. Use another name")
+        s = q["settings"]
+        planner.layer_settings({**s, "tabs": 0, "tab_size": 0.5, "overcut": 0, "name": title})
+        own[key] = dict(title=title, tested=q.get("lock") is True, source=time.strftime("your test cuts, locked on %Y-%m-%d") if q.get("lock") is True else "your own settings", manual=dict(gas="air", psi=planner.number(q["psi"], "air", 0, 150), focus=planner.number(q["focus"], "focus", -20, 20), nozzle=str(q.get("nozzle") or "ordinary 2 mm")[:40]),
+                        **{k: s[k] for k in ("speed", "power", "height", "kerf", "lead", "start")})
+    JOBS.mkdir(exist_ok=True)
+    tmp = f.with_suffix(".tmp")
+    tmp.write_text(json.dumps(own, indent=1), encoding="utf8")
+    tmp.replace(f)
+    return dict(materials=materials())
+
+
+# ------------------------------------------------------------ the web part
+
+class Handler(BaseHTTPRequestHandler):
+    bed, port, run = None, 0, None
+
+    def log_message(self, *a):
+        pass
+
+    def reply(self, code, body, kind="application/json"):
+        if not isinstance(body, bytes):
+            body = json.dumps(body, separators=(",", ":")).encode()
+        self.send_response(code)
+        self.send_header("Content-Type", kind)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; frame-ancestors 'none'")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def mine(self, host):
+        """Is this one of this PC's own addresses? Other names are refused, so a website can't point its name here."""
+        name, _, port = host.lower().rpartition(":")
+        if port != str(self.port):
+            return False
+        if name in ("127.0.0.1", "localhost"):
+            return True
+        me = socket.gethostname().lower()
+        return self.shared and (bool(re.fullmatch(r"\d+(\.\d+){3}", name)) or name in (me, me + ".local")
+                                or name.startswith(me + ".") and name.endswith(".ts.net"))
+
+    def allowed(self, token):
+        """Only this program's own page may ask for anything."""
+        host, origin = self.headers.get("Host", ""), self.headers.get("Origin")
+        return (self.mine(host) and (origin is None or origin == "http://" + host)
+                and (not token or secrets.compare_digest(self.headers.get("X-Token", "").encode(), TOKEN.encode())))
+
+    def do_GET(self):
+        path = self.path.split("?")[0]
+        if not self.allowed(token=path != "/" and path not in WEB):
+            return self.reply(403, dict(error="not allowed"))
+        try:
+            if path == "/":
+                page = (HERE / "web/index.html").read_text(encoding="utf8").replace("%TOKEN%", TOKEN)
+                return self.reply(200, page.encode(), "text/html; charset=utf-8")
+            if path in WEB:
+                return self.reply(200, (HERE / "web" / path[1:]).read_bytes(), WEB[path] + "; charset=utf-8")
+            if path == "/bed.jpg":
+                return self.reply(200, self.bed.image(), "image/jpeg")
+            if path == "/state":
+                c = self.bed.conf
+                return self.reply(200, dict(materials=materials(), cuts=self.bed.real, taken=c["taken"], stock=c["stock"], stock_note=c["stock_note"],
+                                            bed=g.BED, max_psi=g.MAX_PSI))
+            if path == "/fonts":
+                return self.reply(200, dict(fonts=fonts.names()))
+            if path == "/jobs":
+                return self.reply(200, dict(jobs=saved_jobs()))
+            if path == "/practice":
+                return self.reply(200, self.run.info())
+            self.reply(404, dict(error="no such page"))
+        except (g.JobError, OSError) as e:
+            self.reply(400, dict(error=str(e)))
+
+    def practise(self, q):
+        do, emu = q["do"], self.run.emu
+        if do == "load":
+            data, _ = planner.make(shapes_in(q), q["layers"])
+            self.run.load(data, planner.number(q["psi"], "air", 0, 150))
+        elif do == "press":
+            if not emu.press():
+                raise g.JobError("nothing is loaded and ready, so the button does nothing")
+        elif do == "stop":
+            emu.stop()
+        elif do == "cancel":
+            self.run.cancel()
+        elif do == "set":
+            emu.set(**{k: v for k, v in q["values"].items() if k in ("psi", "rate", "alarm", "reject", "offline")})
+        elif do == "cuts":
+            return dict(cuts=self.bed.practise(emu.done_jobs))
+        elif do == "clear":
+            emu.done_jobs.clear()
+            return dict(cuts=self.bed.practise([]))
+        else:
+            raise g.JobError("unknown practice step")
+        return self.run.info()
+
+    def do_POST(self):
+        if not self.allowed(token=True):
+            return self.reply(403, dict(error="not allowed"))
+        try:
+            n = int(self.headers.get("Content-Length", 0))
+            if not 0 < n <= MAX_BODY:
+                raise g.JobError("the file is too big")
+            q = json.loads(self.rfile.read(n))
+            if self.path == "/import":
+                shapes, notes = drawio.read(q["name"], q["text"], q.get("units"))
+                r = dict(shapes=shapes, notes=notes)
+            elif self.path == "/export":
+                r = dict(text={"svg": drawio.write_svg, "dxf": drawio.write_dxf}[q["format"]](shapes_in(q)))
+            elif self.path == "/make":
+                r = planner.make(shapes_in(q), q["layers"])[1]
+            elif self.path == "/save":
+                r = save(q)
+            elif self.path == "/job":
+                f = JOBS / f"{job_name(q['name'])}.mfab.json"
+                if not f.exists():
+                    raise g.JobError("that job isn't there any more")
+                r = dict(doc=json.loads(f.read_text(encoding="utf8")))
+            elif self.path == "/nest":
+                r = do_nest(q, self.bed)
+            elif self.path == "/practice":
+                r = self.practise(q)
+            elif self.path in ("/combine", "/offset", "/text", "/bridge", "/material"):
+                r = {"/combine": do_combine, "/offset": do_offset, "/text": do_text, "/bridge": do_bridge, "/material": save_material}[self.path](q)
+            else:
+                return self.reply(404, dict(error="no such request"))
+            self.reply(200, r)
+        except planner.Problem as e:
+            self.reply(400, dict(error=str(e), at=e.at, shapes=e.shapes))
+        except g.JobError as e:
+            self.reply(400, dict(error=str(e), units="--units" in str(e)))
+        except (KeyError, TypeError, ValueError, AttributeError, IndexError, OSError) as e:
+            self.reply(400, dict(error=str(e) if type(e) is ValueError else f"that couldn't be read ({type(e).__name__}: {e})"))
+
+
+class Server(ThreadingHTTPServer):
+    daemon_threads = True
+    allow_reuse_address = False
+
+
+def start(port=8610, tries=10, host="127.0.0.1"):
+    for p in [0] if port == 0 else range(port, port + tries):
+        try:
+            srv = Server((host, p), Handler)
+            break
+        except OSError:
+            continue
+    else:
+        sys.exit(f"ports {port} to {port + tries - 1} are all in use")
+    Handler.shared = host != "127.0.0.1"
+    Handler.port, Handler.bed, Handler.run = srv.server_address[1], Bed(), practice.Practice()
+    return srv
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--port", type=int, default=8610)
+    ap.add_argument("--host", default="127.0.0.1", help="0.0.0.0 lets other computers on the network use it")
+    ap.add_argument("--no-browser", action="store_true")
+    a = ap.parse_args()
+    srv = start(a.port, host=a.host)
+    url = f"http://127.0.0.1:{Handler.port}/"
+    print(f"SheetCut is running at {url}\nClose this window to quit.", flush=True)
+    if not a.no_browser:
+        webbrowser.open(url)
+    try:
+        srv.serve_forever()
+    except KeyboardInterrupt:
+        pass

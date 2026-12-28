@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<meta name="token" content="%TOKEN%">
+<title>SheetCut</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header>
+  <div id="menus" role="menubar"></div>
+  <span id="docname"></span>
+  <span class="grow"></span>
+  <button id="nest" title="Fit the selected parts onto the metal that's left">Fit on stock</button>
+  <button id="play" title="Watch the job being cut (Alt+P)">Preview</button>
+  <button id="save" class="main" title="Save the drawing and its G-code (Ctrl+S)">Save</button>
+</header>
+<div id="bar">
+  <div id="anchor" role="radiogroup" aria-label="Reference point for X and Y"></div>
+  <label>X<input id="fx" inputmode="decimal"></label><label>Y<input id="fy" inputmode="decimal"></label>
+  <label>W<input id="fw" inputmode="decimal"></label>
+  <button id="lock" aria-pressed="true" title="Keep proportions" class="icon"></button>
+  <label>H<input id="fh" inputmode="decimal"></label>
+  <label>Scale&nbsp;%<input id="fs" inputmode="decimal"></label><label>Turn&nbsp;°<input id="fr" inputmode="decimal"></label>
+  <span class="sep"></span><span id="arrange"></span><span class="sep"></span>
+  <label>Snap<select id="snap"><option value="0">objects only</option><option value="1">1 mm</option><option value="5">5 mm</option><option value="10">10 mm</option><option value="-1">off</option></select></label>
+</div>
+<nav id="tools" aria-label="Tools"></nav>
+<main id="mid">
+  <canvas id="c" tabindex="0" aria-label="Cutting bed"></canvas>
+  <div id="hint"></div>
+  <div id="timeline" hidden>
+    <button id="tplay">Pause</button><input id="tpos" type="range" min="0" max="1000" value="0" aria-label="Time">
+    <span id="tnow"></span>
+    <select id="trate" aria-label="Speed"><option value="1">1×</option><option value="5">5×</option><option value="20" selected>20×</option><option value="100">100×</option></select>
+    <button id="tend">Close</button>
+  </div>
+  <div id="drop">Drop a drawing, a picture to trace, or a saved job</div>
+</main>
+<aside id="side">
+  <details open id="pShape" hidden><summary id="shapeTitle">Shape</summary><div id="shapeBody"></div></details>
+  <details open><summary>Layers</summary><div id="layers"></div><button id="addLayer">Add layer</button></details>
+  <details open><summary>Cut settings: <span id="layerName"></span></summary><div id="settings"></div></details>
+  <details open><summary>Set by hand at the machine</summary><dl id="manual"></dl></details>
+  <details open id="pPractice"><summary>Practice cutter</summary><div id="practice"></div></details>
+</aside>
+<footer><div id="say" role="status"></div><div id="where"></div></footer>
+<dialog id="dlg"><form method="dialog"><h2 id="dt"></h2><p id="dp"></p><div id="df"></div><div id="db" class="row"></div></form></dialog>
+<input id="file" type="file" accept=".svg,.dxf,.json,.png,.jpg,.jpeg,.webp,.bmp" multiple hidden>
+<script src="/geom.js"></script><script src="/app.js"></script><script src="/tools.js"></script>
+</body>
+</html>

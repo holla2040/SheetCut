@@ -1,0 +1,2 @@
+# G-code and captures are compared byte for byte, so git must not change line endings
+* -text

@@ -1,0 +1,96 @@
+{
+ "photo": "app/data/bed-2026-12-27.jpg",
+ "taken": "2026-12-27 15:30, before that day's cuts",
+ "stock": [
+  [
+   238,
+   197
+  ],
+  [
+   608,
+   197
+  ],
+  [
+   608,
+   405
+  ],
+  [
+   495,
+   405
+  ],
+  [
+   495,
+   478
+  ],
+  [
+   408,
+   537
+  ],
+  [
+   238,
+   537
+  ]
+ ],
+ "stock_note": "The part of the 22 ga sheet seen in the photo or already cut into. The front right corner was hidden behind the machine's arm, so it's left out until you check it.",
+ "cuts": [
+  {
+   "name": "First skull and roses, cut 2026-12-26 (fitted to the photo, within about 1 mm)",
+   "file": "parts/skull-roses-100mm.gcode.txt",
+   "move": [
+    69.39,
+    -203.08
+   ]
+  },
+  {
+   "name": "First 30 mm square (position from the photo, approximate)",
+   "rect": [
+    457.9,
+    216.6,
+    29.6,
+    30.2
+   ]
+  },
+  {
+   "file": "captures/2026-12-27-square/job2-gcode-verified.txt"
+  },
+  {
+   "file": "examples/22ga-coupon.gcode.txt"
+  },
+  {
+   "file": "examples/22ga-coupon-110mms.gcode.txt"
+  },
+  {
+   "file": "examples/22ga-square40-70mms.gcode.txt"
+  },
+  {
+   "file": "examples/22ga-rect-50mms.gcode.txt"
+  },
+  {
+   "file": "examples/22ga-focus-test-1.gcode.txt"
+  },
+  {
+   "file": "examples/22ga-focus-test-2.gcode.txt"
+  },
+  {
+   "file": "examples/22ga-air-test.gcode.txt"
+  },
+  {
+   "file": "examples/22ga-speed-test.gcode.txt"
+  },
+  {
+   "file": "examples/22ga-rect40x50-100mms.gcode.txt"
+  },
+  {
+   "file": "examples/22ga-rect45x60-120mms.gcode.txt"
+  },
+  {
+   "file": "examples/22ga-corner-start.gcode.txt"
+  },
+  {
+   "file": "examples/22ga-coupon-new-preset.gcode.txt"
+  },
+  {
+   "file": "parts/skull-roses-100mm.gcode.txt"
+  }
+ ]
+}

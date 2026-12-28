@@ -1,0 +1,12 @@
+__pycache__/
+*.tmp
+*.mkv
+.claude/settings.local.json
+# has the machine's serial number, network addresses and an email address
+captures/2026-12-27-square/studio-main.log
+# other people's work, so not ours to license
+xTool-recommended materials*.xlsx
+parts/skull-roses-*
+jobs/Example skull and name tag.*
+# old screen, no longer used
+app/index.html
