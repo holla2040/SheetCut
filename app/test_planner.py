@@ -115,6 +115,29 @@ class Rules(unittest.TestCase):
             p = cut_paths(make(square(100, 100, 40, start=list(c)))[0])[0]
             self.assertLess(math.dist(p[1], c), 0.1)
 
+    def test_curved_lead_in(self):
+        for shapes, k in (([square(100, 100, 80), disc(140, 140, 20)], 0), ([disc(140, 140, 20)], 0)):      # a hole; a round part
+            for lead in (1, 3):
+                old, new = (make(*shapes, lead=lead, lead_shape=x) for x in ("straight", "curved"))
+                a, b = cut_paths(old[0])[k], cut_paths(new[0])[k]
+                self.assertLess(far([a[1:]], [b[8:]]), 0.01)                                                # the same outline
+                self.assertLess(far([b[8:]], [a[1:]]), 0.01)
+                way = [math.atan2(q[1] - p[1], q[0] - p[0]) for p, q in zip(b[:10], b[1:10])]
+                turn = [abs((v - u + math.pi) % (2 * math.pi) - math.pi) for u, v in zip(way, way[1:])]
+                self.assertLess(max(turn), math.radians(8))                                                 # no corner where it joins
+                self.assertAlmostEqual(sum(math.dist(p, q) for p, q in zip(b[:8], b[1:9])), lead, delta=0.01)
+                r = [math.dist(p, (140, 140)) for p in b[:8]]
+                self.assertTrue(all(v < 19.96 for v in r) if len(shapes) == 2 else all(v > 20.04 for v in r))   # all in the scrap
+        for r, lead, why in ((8, 3, []), (3.175, 1, []), (3.175, 3, ["shortened"]), (0.8, 1, ["straight"])):     # how it gives way as holes get smaller
+            notes = make(disc(140, 140, r, side="inside"), lead=lead, lead_shape="curved")[1]["notes"]
+            self.assertEqual([w for w in ("shortened", "straight") if any(w in n for n in notes)], why, (r, lead, notes))
+        same = [cut_paths(make(square(100, 100, 80), lead_shape=x)[0]) for x in ("straight", "curved")]
+        self.assertEqual(*same)                                                                             # a corner start is left alone
+        data, info = make(square(100, 100, 40), disc(120, 120, 0.8), lead_shape="curved", tabs=2, overcut=0.5)
+        self.assertEqual(data.count(b"breakPointStart"), 2)
+        with self.assertRaisesRegex(g.JobError, "lead-in shape"):
+            make(square(10, 10, 20), lead_shape="wavy")
+
     def test_refusals_say_where(self):
         for shapes, why in (((square(10, 10, 20), square(20, 20, 20)), "touch or cross"), ((square(600, 10, 20),), "off the bed"),
                             ((square(10, 10, 20), square(30.05, 10, 20)), "thinner than the kerf"), ((), "nothing to cut"),

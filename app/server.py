@@ -10,6 +10,7 @@ import json
 import math
 import re
 import secrets
+import select
 import socket
 import sys
 import threading
@@ -22,6 +23,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 sys.path[:0] = [str(HERE), str(ROOT / "tools")]
+import assistant  # noqa: E402
 import clip  # noqa: E402
 import drawio  # noqa: E402
 import fonts  # noqa: E402
@@ -34,7 +36,7 @@ JOBS = ROOT / "jobs"
 TOKEN = secrets.token_urlsafe(24)
 MAX_BODY = 120_000_000
 NAMES = {"22ga": "22 ga steel, air", "22ga-studio": "22 ga steel, Studio's settings"}
-WEB = {"/screen_test.js": "text/javascript", "/style.css": "text/css", "/geom.js": "text/javascript", "/tools.js": "text/javascript", "/app.js": "text/javascript"}
+WEB = {"/screen_test.js": "text/javascript", "/style.css": "text/css", "/geom.js": "text/javascript", "/tools.js": "text/javascript", "/app.js": "text/javascript", "/assistant.js": "text/javascript"}
 
 
 # ------------------------------------------------------------ what the screen sends
@@ -303,7 +305,7 @@ def save_material(q):
 # ------------------------------------------------------------ the web part
 
 class Handler(BaseHTTPRequestHandler):
-    bed, port, run = None, 0, None
+    bed, port, run, window = None, 0, None, None
 
     def log_message(self, *a):
         pass
@@ -318,8 +320,11 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("X-Frame-Options", "DENY")
         self.send_header("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; frame-ancestors 'none'")
-        self.end_headers()
-        self.wfile.write(body)
+        try:
+            self.end_headers()
+            self.wfile.write(body)
+        except ConnectionError:         # the page was closed or reloaded before its answer came
+            self.close_connection = True
 
     def mine(self, host):
         """Is this one of this PC's own addresses? Other names are refused, so a website can't point its name here."""
@@ -338,8 +343,33 @@ class Handler(BaseHTTPRequestHandler):
         return (self.mine(host) and (origin is None or origin == "http://" + host)
                 and (not token or secrets.compare_digest(self.headers.get("X-Token", "").encode(), TOKEN.encode())))
 
+    def still_there(self):
+        """Is the page that asked still open? It sends nothing more, so anything to read means it hung up."""
+        try:
+            return not select.select([self.connection], [], [], 0)[0]
+        except (OSError, ValueError):
+            return False
+
+    def mcp(self):
+        """For AI assistants on this PC. They have no token, so other computers and web pages are refused."""
+        name = self.headers.get("Host", "").lower().rpartition(":")
+        if not self.client_address[0].startswith("127.") or name[0] not in ("127.0.0.1", "localhost") or name[2] != str(self.port) or self.headers.get("Origin") is not None:
+            return self.reply(403, dict(error="only an assistant on the computer that runs SheetCut can connect"))
+        if self.command != "POST":
+            return self.reply(405, dict(error="use POST"))
+        n = self.headers.get("Content-Length", "")
+        if not n.isdecimal() or not 0 < int(n) <= MAX_BODY:
+            return self.reply(400, assistant.error(None, -32600, "the message has no length, or is too big"))
+        code, r = assistant.reply(self.window, self.rfile.read(int(n)), self.headers.get("MCP-Protocol-Version"))
+        self.reply(code, b"" if r is None else r)
+
+    def do_DELETE(self):
+        self.mcp() if self.path == "/mcp" else self.reply(404, dict(error="no such page"))
+
     def do_GET(self):
         path = self.path.split("?")[0]
+        if path == "/mcp":
+            return self.mcp()
         if not self.allowed(token=path != "/" and path not in WEB):
             return self.reply(403, dict(error="not allowed"))
         try:
@@ -388,6 +418,8 @@ class Handler(BaseHTTPRequestHandler):
         return self.run.info()
 
     def do_POST(self):
+        if self.path == "/mcp":
+            return self.mcp()
         if not self.allowed(token=True):
             return self.reply(403, dict(error="not allowed"))
         try:
@@ -413,6 +445,8 @@ class Handler(BaseHTTPRequestHandler):
                 r = do_nest(q, self.bed)
             elif self.path == "/practice":
                 r = self.practise(q)
+            elif self.path == "/assistant":
+                r = self.window.listen(q, self.still_there)
             elif self.path in ("/combine", "/offset", "/text", "/bridge", "/material"):
                 r = {"/combine": do_combine, "/offset": do_offset, "/text": do_text, "/bridge": do_bridge, "/material": save_material}[self.path](q)
             else:
@@ -441,7 +475,7 @@ def start(port=8610, tries=10, host="127.0.0.1"):
     else:
         sys.exit(f"ports {port} to {port + tries - 1} are all in use")
     Handler.shared = host != "127.0.0.1"
-    Handler.port, Handler.bed, Handler.run = srv.server_address[1], Bed(), practice.Practice()
+    Handler.port, Handler.bed, Handler.run, Handler.window = srv.server_address[1], Bed(), practice.Practice(), assistant.Window()
     return srv
 
 

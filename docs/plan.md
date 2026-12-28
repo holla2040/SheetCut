@@ -5,6 +5,7 @@ Draft, 2026-12-27.
 **Built the same evening:** steps 1 and 2, the "part fits between old cuts" half of step 5, and from the "later" list: automatic nesting and text.
 The app is `SheetCut.cmd` on Windows, or `app/server.py` on Linux; see `docs/user-guide.md`. It has a pretend cutter for practice and **cannot reach the real one**.
 **Added later that evening:** the laser path and lead-ins drawn over the drawing, cloned layers, locked materials, and use from other PCs on the network.
+**Added after LightBurn's:** an MCP server, so an AI assistant can work on the open drawing. If step 4 is built, it must not get a Load tool.
 **Not built:** steps 3 and 4 (connect and load), new photos, history of real cuts, test-piece sets. No file saved by the app has been cut yet.
 
 ## Goal

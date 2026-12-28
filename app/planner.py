@@ -36,7 +36,9 @@ def layer_settings(d):
     side = d.get("side", "auto")
     if side not in SIDES:
         raise g.JobError("unknown kerf side")
-    return s, dict(kerf=n("kerf", 0, 2), lead=n("lead", 0, 20), tabs=int(n("tabs", 0, 50)), tab_size=n("tab_size", 0.05, 20),
+    if d.get("lead_shape", "straight") not in ("straight", "curved"):
+        raise g.JobError("unknown lead-in shape")
+    return s, dict(curved=d.get("lead_shape") == "curved", kerf=n("kerf", 0, 2), lead=n("lead", 0, 20), tabs=int(n("tabs", 0, 50)), tab_size=n("tab_size", 0.05, 20),
                    overcut=n("overcut", 0, 20), corner=d.get("start") == "corner", side=side)
 
 
@@ -108,8 +110,11 @@ def kerf_line(c, kerf):
     return clip.offset([p], d, "miter"), True
 
 
-def lead(c, own, near, length, corner):
-    """Points with a lead-in on the scrap side, and its length; None if there is no room.
+def lead(c, own, near, length, corner, curved=False):
+    """Points with a lead-in on the scrap side, its length, and how many points it has; None if there is no room.
+
+    A corner start runs straight into the first side. Any other start turns 90 degrees onto the line, or with
+    `curved` runs onto it along an eighth of a circle, so the head needn't slow for a turn.
 
     near = (A, B) sides of every finished edge close by, this contour's own included.
     """
@@ -153,9 +158,28 @@ def lead(c, own, near, length, corner):
             s, by = a - u * length, a - u * 1e-3
             if (s >= 0).all() and (s <= g.BED).all() and not within(s) and clear(s, min(length, 0.5) * 0.6) and free(by, s):
                 k = int(i)
-                return [tuple(s)] + own[k:] + own[:k] + [own[k]], length
+                return [tuple(s)] + own[k:] + own[:k] + [own[k]], length, 1
     if c.start:
         order = np.argsort(np.hypot(*(P + e / 2 - c.start).T), kind="stable")
+    for k in (length, length / 2, length / 3) if curved else ():
+        if k < 0.7:             # a shorter curve would start almost on the finished edge; straight is better
+            break
+        for i in order[:60]:
+            if L[i] < 1e-6:
+                continue
+            m = P[i] + e[i] / 2
+            v = np.array([e[i][1], -e[i][0]]) / L[i] * sgn * (-1 if c.hole else 1)
+            t = math.pi / 4 * np.arange(8, -1, -1) / 8          # angle still to go, down to 0 where it joins
+            R = k / (math.pi / 4)
+            off = R * (1 - np.cos(t))
+            arc = m + v * off[:, None] - e[i] / L[i] * (R * np.sin(t))[:, None]
+            arc[-1] = m + v * 1e-3
+            if ((arc >= 0).all() and (arc <= g.BED).all() and within(arc[0]) == c.hole
+                    # a round hole curves toward the arc, so close to the join the gap is less than on a straight side
+                    and clear(arc[0], min(off[0], 0.5) * 0.6) and all(clear(q, min(o, 0.5) * 0.25) for q, o in zip(arc[1:-1], off[1:]))
+                    and all(free(a, b) for a, b in zip(arc, arc[1:]))):
+                i, m = int(i), (float(m[0]), float(m[1]))
+                return [(float(x), float(y)) for x, y in arc[:-1]] + g.clean([m] + own[i + 1:] + own[:i + 1] + [m]), k, 8
     for k in (length, length / 2, length / 4):
         if k < 0.25:
             break
@@ -170,7 +194,7 @@ def lead(c, own, near, length, corner):
             if clear(s, min(k, 0.5) * 0.9) and free(m + v * 1e-3, s):
                 i = int(i)
                 m = (float(m[0]), float(m[1]))
-                return [tuple(s)] + g.clean([m] + own[i + 1:] + own[:i + 1] + [m]), k
+                return [tuple(s)] + g.clean([m] + own[i + 1:] + own[:i + 1] + [m]), k, 1
     return None
 
 
@@ -242,20 +266,22 @@ def plan(shapes, layers):
 
     box = np.array([[*np.min(p, 0), *np.max(p, 0)] for p in cut]).reshape(-1, 4)
     E = [(np.asarray(p), np.roll(np.asarray(p), -1, 0)) for p in cut]
-    ready, short, bare, nocorner, leads = [], [], [], 0, {}
+    ready, short, bare, nocorner, tight, leads = [], [], [], 0, 0, {}
     for k, (p, i) in enumerate(zip(cut, owner)):
         c = C[i]
         s, r = rules[c.layer]
-        pts, used = None, 0.0
+        pts, used, n = None, 0.0, 1        # n: points before the lead-in meets the outline
         if r["lead"] and not c.bare:
             m, b = r["lead"] + 1, box[k]
             nb = np.flatnonzero((box[:, 0] <= b[2] + m) & (box[:, 2] >= b[0] - m) & (box[:, 1] <= b[3] + m) & (box[:, 3] >= b[1] - m))
             A, B = np.concatenate([E[j][0] for j in nb]), np.concatenate([E[j][1] for j in nb])
             ok = ((np.minimum(A, B) <= b[2:] + m) & (np.maximum(A, B) >= b[:2] - m)).all(1)
-            got = lead(c, p, (A[ok], B[ok]), r["lead"], r["corner"])
+            got = lead(c, p, (A[ok], B[ok]), r["lead"], r["corner"], r["curved"])
             if got:
-                pts, used = got
-                nocorner += r["corner"] and not c.hole and not any(math.dist(pts[1], q) < 1e-9 for q in p)
+                pts, used, n = got
+                cornered = any(math.dist(pts[n], q) < 1e-9 for q in p)
+                nocorner += r["corner"] and not c.hole and not cornered
+                tight += r["curved"] and n == 1 and not cornered
             elif not c.hole:
                 raise Problem(f"no room for a {r['lead']:g} mm lead-in near X{p[0][0]:.1f} Y{p[0][1]:.1f}; use a shorter one or move parts apart",
                               p[0], [c.shape])
@@ -269,7 +295,7 @@ def plan(shapes, layers):
         if r["tabs"] and not c.hole:
             t = g.place_tabs(pts, used, r["tabs"], r["tab_size"], max(1.0, r["overcut"] + 0.5))
         if r["overcut"]:
-            loop = pts[1:] if used else pts
+            loop = pts[n:] if used else pts
             ext, d = g.along(loop, ())
             if r["overcut"] >= d[-1]:
                 raise Problem("the overcut is longer than one of the outlines", p[0], [c.shape])
@@ -277,9 +303,11 @@ def plan(shapes, layers):
             pts = pts + [q for q, v in zip(ext, d) if 1e-5 < v <= r["overcut"] + 1e-5]
         ready.append(g.Path_([(float(x), float(y)) for x, y in pts], t, s))
         if used:                # for the screen: start, where it meets the outline, and the outline's narrow width
-            leads[id(ready[-1])] = [round(float(v), 3) for v in (*pts[0], *pts[1], min(box[k][2] - box[k][0], box[k][3] - box[k][1]))]
+            leads[id(ready[-1])] = [round(float(v), 3) for v in (*pts[0], *pts[n], min(box[k][2] - box[k][0], box[k][3] - box[k][1]))]
     if nocorner:
         notes.append(f"{nocorner} outline(s) have no square corner to start from, so they start partway along")
+    if tight:
+        notes.append(f"{tight} outline(s) have no room for a curved lead-in, so theirs is straight")
     if short:
         notes.append(f"lead-in shortened on {len(short)} narrow cutout(s), to {min(short):g} mm at the least")
     if bare:

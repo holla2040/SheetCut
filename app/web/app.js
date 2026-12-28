@@ -62,13 +62,14 @@ const pathShape=(paths,more={})=>newShape('path',{geo:{paths},...more});
 const selBox=()=>G.joinBox(picked().map(boxOf));
 const family=s=>s.group.length?doc.shapes.filter(o=>o.group[0]===s.group[0]&&editable(o)).map(o=>o.id):[s.id];
 
-const DEFAULTS={role:'cut',on:true,show:true,lock:false,side:'auto',tabs:0,tab_size:0.5,overcut:0};
+const DEFAULTS={role:'cut',on:true,show:true,lock:false,side:'auto',tabs:0,tab_size:0.5,overcut:0,lead_shape:'straight'};
+const GUIDE='#ffffff', OLDGUIDE='#8b95a1';        // the old grey was too hard to see on the photo
 const COLORS=['#ff4d1a','#2f9bff','#9aa7ff','#ffb300','#c061ff','#00c8c8','#ff5fa2','#b08968'];
 function newLayer(name,more={}){let n=1; while(doc.layers.some(l=>l.id==='L'+n)) n++; const k=Object.keys(S.materials)[0]; return {id:'L'+n,name:name||'Cut '+n,color:COLORS[(n-1)%COLORS.length],...DEFAULTS,material:k,...cutOf(S.materials[k]),...more}}
 const cutOf=m=>({speed:m.speed,power:m.power,height:m.height,kerf:m.kerf,lead:m.lead,start:m.start});
 function blank(){
   doc={shapes:[],layers:[]}; doc.layers=[newLayer('Cut')]; active='L1';
-  doc.layers.push({id:'guide',name:'Guides (not cut)',color:'#8b95a1',...DEFAULTS,role:'guide'},{id:'stock',name:'Stock (the sheet)',color:'#39d0ff',...DEFAULTS,role:'stock',lock:true});
+  doc.layers.push({id:'guide',name:'Guides (not cut)',color:GUIDE,...DEFAULTS,role:'guide'},{id:'stock',name:'Stock (the sheet)',color:'#39d0ff',...DEFAULTS,role:'stock',lock:true});
   doc.shapes=[pathShape([G.line(S.stock,true)],{layer:'stock',name:'22 ga sheet'})]; sel=[]; past=[]; future=[]; jobName=''; savedAs=null; saved=doc;
 }
 function commit(next,why){                          // every edit goes through here
@@ -79,7 +80,7 @@ function add(shapes,select=true){commit({...doc,shapes:[...doc.shapes,...shapes]
 function swap(list,shapes){const off=new Set(list.map(s=>s.id)); let i=doc.shapes.findIndex(s=>off.has(s.id)); const rest=doc.shapes.filter(s=>!off.has(s.id)); if(i<0) i=rest.length; commit({...doc,shapes:[...rest.slice(0,i),...shapes,...rest.slice(i)]}); pick(shapes.map(s=>s.id))}
 function undo(from,to){if(!from.length) return; to.push([doc,sel]); [doc,sel]=from.pop(); changed()}
 function pick(list){const have=new Set(doc.shapes.map(s=>s.id)); sel=[...new Set(list)].filter(i=>have.has(i)); const s=shape(sel[sel.length-1]); if(s&&layerOf(s).role==='cut') active=s.layer; panels(); draw()}
-function changed(){const have=new Set(doc.shapes.map(s=>s.id)); sel=sel.filter(i=>have.has(i)); if(!doc.layers.some(l=>l.id===active)) active=doc.layers[0].id; tool?.changed?.(); panels(); draw(); check(); keepSafe()}
+function changed(){const have=new Set(doc.shapes.map(s=>s.id)); sel=sel.filter(i=>have.has(i)); if(!doc.layers.some(l=>l.id===active&&l.role!=='stock')) active=doc.layers.find(l=>l.role==='cut').id; tool?.changed?.(); panels(); draw(); check(); keepSafe()}
 const xf=(s,M)=>{                                    // move, scale or turn a shape; plain rectangles keep their corner radius
   const m=G.mul(M,s.m); if(s.t==='rect'&&!m[1]&&!m[2]&&(Math.abs(m[0])!==1||Math.abs(m[3])!==1)) return {...s,m:[Math.sign(m[0]),0,0,Math.sign(m[3]),m[4],m[5]],p:{...s.p,w:s.p.w*Math.abs(m[0]),h:s.p.h*Math.abs(m[3])}}; return {...s,m}};
 const transform=M=>edit(s=>xf(s,M));
@@ -89,7 +90,7 @@ function pack(d=doc){const geos={}; return {metalfab:2,layers:d.layers,active,sh
 function unpack(d){
   if(d.metalfab!==2||!Array.isArray(d.shapes)||!Array.isArray(d.layers)) throw Error("that isn't a job saved by this program");
   const g={}; for(const k in d.geos) g[k]={paths:d.geos[k]}; const base=newLayer('x');
-  past=[]; future=[]; sel=[]; doc={layers:d.layers.map(l=>({...base,...l})),shapes:d.shapes.map(s=>({...s,m:s.m||[1,0,0,1,0,0],group:s.group||[],...(s.geo?{geo:g[s.geo]}:{})})).filter(s=>s.geo||s.p)}; ids=Math.max(0,...doc.shapes.map(s=>s.id))+1; active=d.active||doc.layers[0].id; saved=doc;
+  past=[]; future=[]; sel=[]; doc={layers:d.layers.map(l=>({...base,...l,...(l.role==='guide'&&l.color===OLDGUIDE?{color:GUIDE}:{})})),shapes:d.shapes.map(s=>({...s,m:s.m||[1,0,0,1,0,0],group:s.group||[],...(s.geo?{geo:g[s.geo]}:{})})).filter(s=>s.geo||s.p)}; ids=Math.max(0,...doc.shapes.map(s=>s.id))+1; active=d.active||doc.layers[0].id; saved=doc;
 }
 let safe; function keepSafe(){clearTimeout(safe); safe=setTimeout(()=>{try{localStorage.setItem('metalfab-now',JSON.stringify({name:jobName,savedAs,doc:pack()}))}catch{}},800)}
 function outgoing(shapes,more={}){const geos={}; return {geos,shapes:shapes.map(s=>{const g=geoOf(s),k=geoId(g); geos[k]=g.paths; const l=layerOf(s); return {geo:k,m:s.m,layer:s.layer,...(s.side&&s.side!=='auto'?{side:s.side}:{}),...(s.start?{start:s.start}:{}),color:l.color,name:l.name}}),...more}}
@@ -179,7 +180,7 @@ function paint(){
   const on=new Set(sel), live=player||run?.live, list=doc.shapes.filter(s=>visible(s)&&seen(boxOf(s)));
   if(show.fill){const f=new Path2D(); for(const s of list) if(layerOf(s).role==='cut') f.addPath(pathOf(s)); ctx.fillStyle='#c9d2da66'; ctx.fill(f,'evenodd')}
   ctx.globalAlpha=live?.3:1; const real=!live&&show.path&&made, close=real&&nearLine();
-  for(const s of list){const l=layerOf(s), bad=trouble?.ids.has(s.id); ctx.strokeStyle=bad?(Math.floor(Date.now()/400)%2&&!trouble.warn?'#fff':'#ff2d2d'):l.color; ctx.lineWidth=(close&&l.role==='cut'&&l.on?4.5:on.has(s.id)?1.7:bad?2.5:1.4)*px; ctx.setLineDash(l.role==='stock'?[7*px,4*px]:l.role==='guide'?[3*px,3*px]:l.on?[]:[1.5*px,4*px]); if(on.has(s.id)){ctx.save(); ctx.strokeStyle='#fff'; ctx.lineWidth=(close?7:3.4)*px; ctx.globalAlpha*=.3; ctx.stroke(pathOf(s)); ctx.restore()} ctx.stroke(pathOf(s))}
+  for(const s of list){const l=layerOf(s), bad=trouble?.ids.has(s.id); ctx.strokeStyle=bad?(Math.floor(Date.now()/400)%2&&!trouble.warn?'#fff':'#ff2d2d'):l.color; ctx.lineWidth=(close&&l.role==='cut'&&l.on?4.5:on.has(s.id)?1.7:bad?2.5:1.4)*px; if(l.role==='guide'){ctx.save(); ctx.setLineDash([]); ctx.strokeStyle='#000c'; ctx.lineWidth=4.5*px; ctx.stroke(pathOf(s)); ctx.restore(); ctx.lineWidth=2.2*px} ctx.setLineDash(l.role==='stock'?[7*px,4*px]:l.role==='guide'?[8*px,4*px]:l.on?[]:[1.5*px,4*px]); if(on.has(s.id)){ctx.save(); ctx.strokeStyle='#fff'; ctx.lineWidth=(close?7:3.4)*px; ctx.globalAlpha*=.3; ctx.stroke(pathOf(s)); ctx.restore()} ctx.stroke(pathOf(s))}
   ctx.setLineDash([]); ctx.globalAlpha=1;
   if(trouble?.at){const [x,y]=trouble.at; ctx.strokeStyle='#ff2d2d'; ctx.lineWidth=2.5*px; ctx.beginPath(); ctx.arc(x,y,14*px,0,7); ctx.stroke()}
   if(player) timeDraw(player.moves,player.t,px); else if(run?.live) timeDraw(run.moves,run.at,px); else if(real) realCut(made,px,close);
@@ -195,15 +196,22 @@ function grid(r,px){
   ctx.save(); const d=devicePixelRatio||1; ctx.setTransform(d,0,0,d,0,0); ctx.font='11px Segoe UI, sans-serif'; ctx.fillStyle='#9bd8f7'; const e=step===50?50:big;
   for(let v=0;v<=BED;v+=e){const [x]=toScreen(v,0), [,y]=toScreen(0,v), ox=Math.max(2,toScreen(0,0)[0]+3), oy=Math.max(11,toScreen(0,0)[1]+11); if(x>18&&x<r.width) ctx.fillText(v,x+3,oy); if(y>18&&y<r.height&&v) ctx.fillText(v,ox,y-3)} ctx.restore();
 }
+const JOG='#ff4dff';
+function jogs(j,px){                                // the moves between cuts, laser off, with an arrow for the direction
+  const a=new Path2D(), h=new Path2D(); for(const m of j.moves) if(m[0]==='rapid') for(let i=2;i+3<m.length;i+=2){const [x,y,u,v]=m.slice(i,i+4), d=Math.hypot(u-x,v-y); if(!d) continue; a.moveTo(x,y); a.lineTo(u,v);
+    if(d*view.k>26){const ex=(u-x)/d, ey=(v-y)/d, c=(x+u)/2+ex*5*px, e=(y+v)/2+ey*5*px, L=11*px, s=4.5*px; h.moveTo(c,e); h.lineTo(c-ex*L-ey*s,e-ey*L+ex*s); h.lineTo(c-ex*L+ey*s,e-ey*L-ex*s); h.closePath()}}
+  ctx.setLineDash([]); ctx.strokeStyle='#0009'; ctx.lineWidth=3.4*px; ctx.stroke(a); ctx.setLineDash([6*px,4*px]); ctx.strokeStyle=JOG; ctx.lineWidth=1.6*px; ctx.stroke(a); ctx.setLineDash([]); ctx.strokeStyle='#000'; ctx.lineWidth=px; ctx.fillStyle=JOG; ctx.fill(h); ctx.stroke(h);
+  const f=j.moves.find(m=>m[0]!=='rapid'); if(f){ctx.beginPath(); ctx.arc(f[2],f[3],6*px,0,7); ctx.fillStyle='#fff'; ctx.fill(); ctx.stroke(); ctx.beginPath(); ctx.arc(f[2],f[3],3*px,0,7); ctx.fillStyle=JOG; ctx.fill()}
+}
 const CUTLINE='#39ff14', nearLine=()=>Math.max(0,...doc.layers.filter(l=>l.role==='cut'&&l.on).map(l=>l.side==='line'?0:l.kerf))/2*view.k<4;
 function realCut(j,px,close){                       // where the laser really goes, lead-ins included, over the drawn line
   const a=j.p2d??=(()=>{const a=new Path2D(); for(const m of j.moves) if(m[0]!=='rapid'){a.moveTo(m[2],m[3]); for(let i=4;i<m.length;i+=2) a.lineTo(m[i],m[i+1])} return a})();
-  if(!close){ctx.strokeStyle='#000a'; ctx.lineWidth=3.6*px; ctx.stroke(a)} ctx.strokeStyle=CUTLINE; ctx.lineWidth=(close?1.5:1.8)*px; ctx.stroke(a);
+  jogs(j,px); if(!close){ctx.strokeStyle='#000a'; ctx.lineWidth=3.6*px; ctx.stroke(a)} ctx.strokeStyle=CUTLINE; ctx.lineWidth=(close?1.5:1.8)*px; ctx.stroke(a);
   ctx.fillStyle=CUTLINE; ctx.strokeStyle='#000'; ctx.lineWidth=px;
   for(const [x,y,u,v,w] of j.leads||[]){const d=Math.hypot(x-u,y-v); if(!d) continue; const ex=(x-u)/d, ey=(y-v)/d; ctx.beginPath();
     if(d*view.k>=9) ctx.arc(x,y,3*px,0,7); else if(w*view.k>30){const h=10*px, s=4*px; ctx.moveTo(u,v); ctx.lineTo(u+ex*h-ey*s,v+ey*h+ex*s); ctx.lineTo(u+ex*h+ey*s,v+ey*h-ex*s); ctx.closePath()} else continue; ctx.fill(); ctx.stroke()}
-  const r=canvas.getBoundingClientRect(), k=devicePixelRatio||1, y=r.height-40; ctx.save(); ctx.setTransform(k,0,0,k,(r.width-238)*k,0); ctx.fillStyle='#000c'; ctx.fillRect(8,y-8,222,40); ctx.font='12px Segoe UI, sans-serif'; ctx.textBaseline='middle';
-  for(const [i,c,t] of [[0,doc.layers.find(l=>l.role==='cut'&&l.on)?.color,'Your drawing (layer color)'],[1,CUTLINE,'Laser path and lead-in']]){ctx.strokeStyle=c; ctx.lineWidth=i?2:4; ctx.beginPath(); ctx.moveTo(16,y+3+i*18); ctx.lineTo(44,y+3+i*18); ctx.stroke(); ctx.fillStyle='#fff'; ctx.fillText(t,52,y+3+i*18)} ctx.restore();
+  const r=canvas.getBoundingClientRect(), k=devicePixelRatio||1, y=r.height-76; ctx.save(); ctx.setTransform(k,0,0,k,(r.width-238)*k,0); ctx.fillStyle='#000c'; ctx.fillRect(8,y-8,222,76); ctx.font='12px Segoe UI, sans-serif'; ctx.textBaseline='middle';
+  for(const [i,c,t] of [[0,doc.layers.find(l=>l.role==='cut'&&l.on)?.color,'Your drawing (layer color)'],[1,CUTLINE,'Laser path and lead-in'],[2,JOG,'Jog, laser off'],[3,JOG,'First cut starts here']]){ctx.strokeStyle=c; ctx.lineWidth=i?2:4; ctx.setLineDash(i===2?[6,4]:[]); ctx.beginPath(); if(i<3){ctx.moveTo(16,y+3+i*18); ctx.lineTo(44,y+3+i*18); ctx.stroke()} else {ctx.arc(30,y+3+i*18,6,0,7); ctx.fillStyle='#fff'; ctx.fill(); ctx.beginPath(); ctx.arc(30,y+3+i*18,3,0,7); ctx.fillStyle=c; ctx.fill()} ctx.fillStyle='#fff'; ctx.fillText(t,52,y+3+i*18)} ctx.restore();
 }
 function timeDraw(moves,t,px){                  // the job as cut up to time t
   let now=0, head=null; const cut=new Path2D(), go=new Path2D(), todo=new Path2D(), starts=[];
@@ -236,28 +244,39 @@ const EYE='M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 100 6 3 3 0 0
 let busyText=0;
 function panels(){
   $('docname').textContent=(jobName||'Untitled')+(doc===saved?'':' (not saved)'); document.title=(jobName||'Untitled')+' - SheetCut';
-  $('layers').replaceChildren(...doc.layers.map(l=>{const n=doc.shapes.reduce((a,s)=>a+(s.layer===l.id),0), b=(d,on,title,f)=>el('button',{className:'icon'+(on?'':' off'),title,'aria-label':title,innerHTML:svgIcon(d),onclick:f});
+  $('layers').replaceChildren(...doc.layers.filter(l=>l.role!=='stock').map(l=>{const n=doc.shapes.reduce((a,s)=>a+(s.layer===l.id),0), b=(d,on,title,f)=>el('button',{className:'icon'+(on?'':' off'),title,'aria-label':title,innerHTML:svgIcon(d),onclick:f});
     return el('div',{className:'layer'+(l.id===active?' on':'')},el('input',{type:'color',value:l.color,title:'Color','aria-label':'Color of '+l.name,onchange:e=>setLayer(l.id,{color:e.target.value})}),
-      el('button',{className:'name',textContent:`${l.name} (${n})`,title:'Click to draw on this layer and see its settings. Double-click to rename.',onclick:()=>{active=l.id; if(sel.length&&l.role==='cut'&&picked().some(s=>s.layer!==l.id)) say('','To move the selected shapes to this layer, press Move selected here.'); panels()},ondblclick:async()=>{const r=await ask('Rename layer','',[{id:'n',label:'Name',type:'text',value:l.name,wide:true}]); if(r?.n.trim()) setLayer(l.id,{name:r.n.trim().slice(0,40)})}}),
+      el('button',{className:'name',textContent:`${l.name} (${n})`,title:sel.length?'Click to move the selected shapes to this layer':'Click to draw on this layer and see its settings. Double-click to rename.',onclick:()=>toLayer(l),ondblclick:async()=>{const r=await ask('Rename layer','',[{id:'n',label:'Name',type:'text',value:l.name,wide:true}]); if(r?.n.trim()) setLayer(l.id,{name:r.n.trim().slice(0,40)})}}),
       ...(l.role==='cut'?[b(FIRE,l.on,l.on?'This layer is cut. Click to leave it out.':'Not cut. Click to include it.',()=>setLayer(l.id,{on:!l.on}))]:[]),b(EYE,l.show,l.show?'Hide':'Show',()=>setLayer(l.id,{show:!l.show})),b(LOCK,l.lock,l.lock?'Locked. Click to unlock.':'Lock',()=>setLayer(l.id,{lock:!l.lock})))}));
   settings(); shapePanel(); bar(); for(const [id,b] of Object.entries(toolButtons)) b.setAttribute('aria-pressed',tool?.id===id); menuState?.();
+}
+function toLayer(l){                                // clicking a layer moves the selection to it, as in LightBurn
+  active=l.id; const can=s=>editable(s)&&layerOf(s).role!=='stock'; if(!picked().some(s=>s.layer!==l.id&&can(s))) return panels();
+  if(l.lock||!l.show){panels(); return say('bad',`${l.name} is ${l.lock?'locked':'hidden'}, so the selected shapes weren't moved. ${l.lock?'Unlock':'Show'} it first.`)}
+  edit(s=>can(s)?{...s,layer:l.id}:s);
+}
+// The sheet's outline isn't a layer you work on, so it's kept out of the list and locked. This unlocks it, to correct it.
+const sheet=()=>doc.layers.find(l=>l.role==='stock'), adjusting=()=>!!sheet()&&!sheet().lock;
+function adjustSheet(){
+  const l=sheet(); if(!l) return say('bad','This drawing has no sheet outline.'); if(!l.lock){setLayer(l.id,{lock:true,show:true}); pick(sel.filter(i=>shape(i).layer!==l.id)); useTool('select'); return}
+  setLayer(l.id,{lock:false,show:true}); pick(doc.shapes.filter(s=>s.layer===l.id).map(s=>s.id)); useTool('node'); hint('Drag the points of the sheet outline. Pick Arrange > Adjust sheet outline again when it\'s right.');
 }
 const LOCKED=['speed','power','height','kerf'], drifted=l=>{const m=S.materials[l.material]; return !!m?.tested&&LOCKED.some(k=>Math.abs(l[k]-m[k])>1e-9)};
 function settings(){
   const l=doc.layers.find(l=>l.id===active)||doc.layers[0]; $('layerName').textContent=l.name; const box=$('settings');
-  if(l.role!=='cut'){box.replaceChildren(el('p',{className:'note',textContent:l.role==='stock'?S.stock_note+' Unlock this layer to reshape the outline, or draw your own sheet on it.':'Shapes on this layer are only for you to line things up with. They are never cut.'})); return manual()}
+  if(l.role!=='cut'){box.replaceChildren(el('p',{className:'note',textContent:'Shapes on this layer are only for you to line things up with. They are never cut.'})); return manual()}
   const set=k=>v=>setLayer(l.id,{[k]:v}), i=doc.layers.indexOf(l), m=S.materials[l.material], fixed=(label,k,o)=>{const f=field(label,l[k],set(k),o); if(m?.tested){f.querySelector('input').disabled=true; f.title='Locked. Press Copy to change to try other numbers.'} return f};
   box.replaceChildren(el('div',{className:'fields'},field('Material',l.material,k=>setLayer(l.id,{material:k,...cutOf(S.materials[k])}),{wide:true,options:Object.entries(S.materials).map(([k,m])=>[m.title,k])}),
     fixed('Speed, mm/s','speed',{min:1,max:400}),fixed('Power, %','power',{min:1,max:100}),fixed('Height, mm','height',{min:.1,max:20}),fixed('Kerf, mm','kerf',{min:0,max:2,title:'Width of the slot the laser leaves. Half goes on the scrap side.'}),
-    field('Lead-in, mm',l.lead,set('lead'),{min:0,max:20}),field('Outlines start',l.start,set('start'),{options:[['at a corner','corner'],['mid-side','side']]}),
+    field('Lead-in, mm',l.lead,set('lead'),{min:0,max:20}),field('Lead-in shape',l.lead_shape||'straight',set('lead_shape'),{title:'Curved runs smoothly onto the line, so the head needn\'t slow for a turn. A start at a corner already runs straight in, so it stays as it is.',options:[['straight','straight'],['curved','curved']]}),field('Outlines start',l.start,set('start'),{options:[['at a corner','corner'],['mid-side','side']]}),
     field('Cut on which side',l.side,set('side'),{wide:true,options:[['Automatic: holes inside, parts outside','auto'],['Always inside the line','inside'],['Always outside the line','outside'],['On the line, no kerf','line']]}),
     field('Tabs per part',l.tabs,v=>set('tabs')(Math.round(v)),{min:0,max:50}),field('Tab size, mm',l.tab_size,set('tab_size'),{min:.05,max:20}),field('Overcut, mm',l.overcut,set('overcut'),{min:0,max:20})),
     el('p',{className:'note',textContent:m?(m.tested?(drifted(l)?'This layer\'s numbers don\'t match the locked ones. Press Reset to put them back. ':'Locked: tested on your machine. Speed, power, height and kerf can\'t be changed. '):'Not locked yet. ')+(m.source?`Numbers from ${m.source}.`:''):'Your own settings.'}),
     el('div',{className:'row'},el('button',{textContent:'Reset',title:"Back to the material's numbers",onclick:()=>m&&setLayer(l.id,cutOf(m))}),el('button',{textContent:m?.tested?'Copy to change':'Save as material',title:m?.tested?'Makes a copy you can change. The locked one stays as it is.':'',onclick:()=>keepMaterial(l)}),...(m&&!m.tested&&!m.builtin?[el('button',{textContent:'Lock settings',title:'Locks this material with the numbers on this layer',onclick:()=>lockMaterial(l)})]:[]),el('button',{textContent:'Cut sooner',disabled:i<1,onclick:()=>{const a=[...doc.layers]; [a[i-1],a[i]]=[a[i],a[i-1]]; commit({...doc,layers:a})}}),
-      el('button',{textContent:'Clone layer',title:'A new empty layer with these same settings',onclick:()=>cloneLayer(l)}),...(picked().some(s=>s.layer!==l.id)?[el('button',{textContent:'Move selected here',title:'Move the selected shapes to this layer',onclick:()=>edit(s=>({...s,layer:l.id}))})]:[]),
+      el('button',{textContent:'Clone layer',title:'A new empty layer with these same settings',onclick:()=>cloneLayer(l)}),...(picked().some(s=>s.layer!==l.id&&layerOf(s).role!=='stock')?[el('button',{textContent:'Move selected here',title:'Move the selected shapes to this layer',onclick:()=>toLayer(l)})]:[]),
       el('button',{textContent:'Delete layer',disabled:doc.layers.filter(x=>x.role==='cut').length<2,onclick:()=>{const rest=doc.layers.filter(x=>x!==l); commit({shapes:doc.shapes.filter(s=>s.layer!==l.id),layers:rest})}}))); manual();
 }
-function cloneLayer(l){const {id,color}=newLayer(), c={...l,id,color,name:(l.name+' copy').slice(0,40)}, a=[...doc.layers]; a.splice(a.indexOf(l)+1,0,c); commit({...doc,layers:a}); active=id; panels(); say('',`"${c.name}" has the same settings. Select shapes, click this layer's name, then press Move selected here.`)}
+function cloneLayer(l){const {id,color}=newLayer(), c={...l,id,color,name:(l.name+' copy').slice(0,40)}, a=[...doc.layers]; a.splice(a.indexOf(l)+1,0,c); commit({...doc,layers:a}); active=id; panels(); say('',`"${c.name}" has the same settings. Select shapes, then click this layer's name to move them to it.`)}
 function manual(){const l=doc.layers.find(l=>l.id===active&&l.role==='cut')||doc.layers.find(l=>l.role==='cut'&&l.on)||{}, m=S.materials[l.material]; $('manual').replaceChildren(...(m?[['Focus',m.manual.focus],['Air',m.manual.psi+' PSI'+(m.manual.psi>S.max_psi?' (over your compressor)':'')],['Nozzle',m.manual.nozzle]]:[['','Pick a material']]).flatMap(([a,b])=>[el('dt',{textContent:a}),el('dd',{textContent:b})]))}
 async function lockMaterial(l){const m=S.materials[l.material]; const r=await ask('Lock settings',`Locks "${m.title}" for good: speed ${l.speed}, power ${l.power}, height ${l.height}, kerf ${l.kerf}, focus ${m.manual.focus}, ${m.manual.psi} PSI. The app can't change or delete it afterwards.`,[],[['Lock settings','ok'],['Cancel','']]); if(r?.button!=='ok') return;
   try{S.materials=(await call('/material',{title:m.title,focus:m.manual.focus,psi:m.manual.psi,nozzle:m.manual.nozzle,settings:l,lock:true})).materials; panels(); check()}catch(e){oops(e)}}
@@ -271,7 +290,7 @@ function shapePanel(){
   if(one?.t==='star') f.push(field('Points',one.p.n,v=>set('n')(Math.round(v)),{min:3,max:200}),field('Inner size, %',one.p.q*100,v=>set('q')(v/100),{min:2,max:100}));
   if(one?.t==='text'){const q=one.p, t=k=>v=>retext(one.id,{[k]:v}); f.push(field('Text',q.text,t('text'),{area:true,wide:true,id:'words'}),field('Font',q.font,t('font'),{wide:true,options:fontList.map(x=>[x,x])}),field('Capital height, mm',q.size,t('size'),{min:.5,max:600}),field('Letter spacing, mm',q.spacing,t('spacing'),{min:-50,max:200}),field('Line spacing',q.line,t('line'),{min:.3,max:10}),field('Align',q.align,t('align'),{options:[['Left','left'],['Center','center'],['Right','right']]}),field('Bend, degrees',q.bend,t('bend'),{min:-350,max:350,title:'Wraps the text round a circle. 180 is a half circle; negative bends the other way.'}),field('Stencil bridge, mm',q.bridge||0,t('bridge'),{min:0,max:20,title:'Holds the middles of O, A, B and so on when the letters are cut out as holes. 0 turns it off.'}))}
   const same=(g)=>p.every(s=>g(s)===g(p[0]))?g(p[0]):'';
-  f.push(field('Layer',same(s=>s.layer),v=>v&&edit(s=>({...s,layer:v})),{options:[...(same(s=>s.layer)?[]:[['mixed','']]),...doc.layers.map(l=>[l.name,l.id])]}),field('Cut side',same(s=>s.side||'auto'),v=>v&&edit(s=>({...s,side:v})),{options:[...(same(s=>s.side||'auto')?[]:[['mixed','']]),['as the layer','auto'],['inside','inside'],['outside','outside'],['on the line','line']]}));
+  if(!p.some(s=>layerOf(s).role==='stock')) f.push(field('Layer',same(s=>s.layer),v=>v&&edit(s=>({...s,layer:v})),{options:[...(same(s=>s.layer)?[]:[['mixed','']]),...doc.layers.filter(l=>l.role!=='stock').map(l=>[l.name,l.id])]}),field('Cut side',same(s=>s.side||'auto'),v=>v&&edit(s=>({...s,side:v})),{options:[...(same(s=>s.side||'auto')?[]:[['mixed','']]),['as the layer','auto'],['inside','inside'],['outside','outside'],['on the line','line']]}));
   body.replaceChildren(el('div',{className:'fields'},...f),...(tool?.panel?.(one)||[]),el('p',{className:'note',textContent:countText(p)}));
 }
 function countText(p){let len=0,cl=0,op=0,nodes=0; for(const s of p) for(const q of geoOf(s).paths){q.closed?cl++:op++; nodes+=q.n.length; if(nodes<20000) len+=G.length(G.mapPath(q,s.m))} return `${cl} closed outline(s)${op?`, ${op} open line(s)`:''}, ${nodes} points${nodes<20000?`, ${R(len,1)} mm long`:''}`}

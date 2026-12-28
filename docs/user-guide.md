@@ -25,6 +25,22 @@ Run this from the project folder, then open `http://<that computer's address>:86
 - If port 8610 is busy it takes the next free one, up to 8619, and prints the address. After stopping it, wait a minute before starting it again.
 - Without `--host 0.0.0.0`, only the PC it runs on can open it.
 
+## Letting an AI assistant work on the drawing
+
+SheetCut has an MCP server, as LightBurn 2.3 does. An assistant such as Claude Code can see the open drawing, draw, move, combine and pack parts, change layers, and check the job. You watch it happen.
+
+1. In SheetCut, tick **File > Allow AI assistants (MCP)**. It shows the address and the command for Claude Code:
+
+       claude mcp add --transport http sheetcut http://localhost:8610/mcp
+
+2. Open the drawing you want to work on, then ask the assistant.
+
+- **It can't save, open a job, load or run the practice cutter, or change a material.** Speed, power, height and kerf of a locked material are refused. **Review any other cut setting it changes.**
+- Each change is one Undo. It can only undo its own last change, and it waits while you have a dialog or the preview open.
+- It works on one window: the last one where you ticked the box. The tick lasts until that tab closes or SheetCut restarts. **AI allowed** shows at the top while it's on; click that to stop it.
+- The assistant has to run on the same computer as `server.py`. The window can be on any PC. There is no password, so any program on that computer can use it while it's ticked.
+- If SheetCut takes a port other than 8610, the address changes too.
+
 ## Try this first
 
 1. **File > Open saved job > Example 100s of parts.** 280 parts packed around the cuts made on 2026-12-27.
@@ -48,9 +64,13 @@ Then open one of your own drawings: drop a DXF, an SVG or a picture onto the bed
 | Exact size and position | Boxes along the top. They take sums and inches: `100/3`, `1.5in`, `3/8"` |
 | Pan and zoom | Hold Space or the middle button and drag; wheel to zoom |
 
-**The bed shows two lines:** your drawing in its layer color, and the path the laser really takes, lead-in included, in bright green. An arrow marks the side each lead-in is on; zoom in and it becomes the real lead-in. **View > Show the real cut path** turns it off.
+**The bed shows three lines:** your drawing in its layer color, the jogs between cuts in dashed magenta with arrows for the direction, and the path the laser really takes, lead-in included, in bright green. An arrow marks the side each lead-in is on; zoom in and it becomes the real lead-in. A white dot marks where the first cut starts. **Hide path** at the top turns the path and jogs off. The jog from wherever the head is parked to the first cut isn't shown, because the app doesn't know where the head is.
 
-**A different lead-in or overcut for some shapes:** press **Clone layer**, change the settings on the copy, select the shapes, click the copy's name under Layers, then **Move selected here**.
+**A different lead-in or overcut for some shapes:** press **Clone layer**, change the settings on the copy, select the shapes, then click the copy's name under Layers.
+
+**Lead-in shape:** **curved** runs onto the line like a slip road instead of turning 90° onto it, so the head slows less on the finished edge. It affects holes, and parts that don't start at a square corner; a corner start already runs straight in. Where there's no room it stays straight. A longer lead-in, 2 or 3 mm, helps it most. **Not cut on metal yet.**
+
+**Moving shapes to another layer:** select them and click the layer's name under **Layers**. Guides works too. To look at a layer's settings without moving anything, press Esc first.
 
 **Inside or outside** is worked out for you: holes are cut on their inside, parts on their outside, and holes before the part around them. To override it, use **Cut side** on a shape, or **Cut on which side** on a layer.
 
@@ -72,7 +92,7 @@ Then open one of your own drawings: drop a DXF, an SVG or a picture onto the bed
 ## Before any of this cuts real metal
 
 - Files from this app pass the same checks as the ones that cut well on 2026-12-27, but **no file saved by this app has been cut yet**. Start with a small part.
-- The machine's arm hides the front right corner of the sheet in the photo. I left that corner out of the stock. Unlock the **Stock** layer to change the outline.
+- The machine's arm hides the front right corner of the sheet in the photo. I left that corner out of the sheet's outline, the dashed blue line. **Arrange > Adjust sheet outline** lets you change it; pick it again when you're done.
 - Parts can be placed under the arm's shadow, where the photo shows nothing. Look at the sheet before you trust those spots.
 - The photo is from 2026-12-27. If the sheet has moved since, the old cuts on the map are in the wrong place.
 - Times are estimates.

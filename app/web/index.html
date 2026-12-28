@@ -12,6 +12,8 @@
   <div id="menus" role="menubar"></div>
   <span id="docname"></span>
   <span class="grow"></span>
+  <button id="ai" hidden></button>
+  <button id="path"></button>
   <button id="nest" title="Fit the selected parts onto the metal that's left">Fit on stock</button>
   <button id="play" title="Watch the job being cut (Alt+P)">Preview</button>
   <button id="save" class="main" title="Save the drawing and its G-code (Ctrl+S)">Save</button>
@@ -48,6 +50,6 @@
 <footer><div id="say" role="status"></div><div id="where"></div></footer>
 <dialog id="dlg"><form method="dialog"><h2 id="dt"></h2><p id="dp"></p><div id="df"></div><div id="db" class="row"></div></form></dialog>
 <input id="file" type="file" accept=".svg,.dxf,.json,.png,.jpg,.jpeg,.webp,.bmp" multiple hidden>
-<script src="/geom.js"></script><script src="/app.js"></script><script src="/tools.js"></script>
+<script src="/geom.js"></script><script src="/app.js"></script><script src="/tools.js"></script><script src="/assistant.js"></script>
 </body>
 </html>

@@ -15,6 +15,14 @@ Needs Python 3.10 or newer and numpy.
 
 On Windows, double-click `SheetCut.cmd`.
 
+## AI assistants (MCP)
+
+Tick **File > Allow AI assistants (MCP)** in the app, then connect an assistant on the same computer:
+
+    claude mcp add --transport http sheetcut http://localhost:8610/mcp
+
+It works on the open drawing. It can't save, load a job or change a material. More in the [user guide](docs/user-guide.md).
+
 ## Documents
 
 | | |
