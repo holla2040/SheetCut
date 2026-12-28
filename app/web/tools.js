@@ -1,5 +1,5 @@
 'use strict';
-const ICON={select:'M5 3l14 8-6 2-3 6z',node:'M4 18C6 8 14 6 20 6M2 16h4v4H2zM18 4h4v4h-4z',pen:'M5 18L11 7l8 6M3 16h4v4H3zM9 5h4v4H9zM17 11h4v4h-4z',spline:'M3 17c4-12 6-12 9-5s5 7 9-5M3 17h.01M12 12h.01M21 7h.01',free:'M4 20l4-1L20 7l-3-3L5 16zM14 7l3 3',rect:'M4 6h16v12H4z',ellipse:'M12 5c5 0 9 3 9 7s-4 7-9 7-9-3-9-7 4-7 9-7z',poly:'M12 3l8 6-3 10H7L4 9z',star:'M12 3l2.6 6 6.4.5-4.9 4.2 1.5 6.3L12 16.600l-5.600 3.400 1.500-6.300L3 9.500 9.400 9z',text:'M5 6V4h14v2M12 4v16M9 20h6',trim:'M6 6l12 12M18 6l-7 7M6 18l3-3M4 4h3v3H4zM4 17h3v3H4z',start:'M5 21V4h11l-2 4 2 4H5',measure:'M3 17L17 3l4 4L7 21zM8 12l2 2M11 9l2 2M14 6l2 2'};
+const ICON={select:'M5 3l14 8-6 2-3 6z',node:'M4 18C6 8 14 6 20 6M2 16h4v4H2zM18 4h4v4h-4z',pen:'M5 18L11 7l8 6M3 16h4v4H3zM9 5h4v4H9zM17 11h4v4h-4z',spline:'M3 17c4-12 6-12 9-5s5 7 9-5M3 17h.01M12 12h.01M21 7h.01',free:'M4 20l4-1L20 7l-3-3L5 16zM14 7l3 3',rect:'M4 6h16v12H4z',circle:'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16z',ellipse:'M12 7c5.500 0 9.500 2.200 9.500 5s-4 5-9.500 5-9.500-2.200-9.500-5 4-5 9.500-5z',poly:'M12 3l8 6-3 10H7L4 9z',star:'M12 3l2.6 6 6.4.5-4.9 4.2 1.5 6.3L12 16.600l-5.600 3.400 1.500-6.300L3 9.500 9.400 9z',text:'M5 6V4h14v2M12 4v16M9 20h6',trim:'M6 6l12 12M18 6l-7 7M6 18l3-3M4 4h3v3H4zM4 17h3v3H4z',start:'M5 21V4h11l-2 4 2 4H5',measure:'M3 17L17 3l4 4L7 21zM8 12l2 2M11 9l2 2M14 6l2 2'};
 const toolButtons={}; let fontList=['Arial'], clip=null, space=false;
 const near=(a,b,px=8)=>Math.hypot(a[0]-b[0],a[1]-b[1])<px/view.k, zero=()=>({n:[],paths:[]});
 const round=(v,s)=>Math.round(v/s)*s;
@@ -27,6 +27,29 @@ const strokeBox=(b,px,dash=true)=>{ctx.strokeStyle='#ffb300'; ctx.lineWidth=px; 
 const dot=(x,y,px,fill='#ffb300',r=4.5,sq=true)=>{ctx.fillStyle=fill; ctx.strokeStyle='#000'; ctx.lineWidth=px; ctx.beginPath(); sq?ctx.rect(x-r*px,y-r*px,2*r*px,2*r*px):ctx.arc(x,y,r*px,0,7); ctx.fill(); ctx.stroke()};
 const drawPaths=(paths,px,color='#ffd23d')=>{ctx.strokeStyle=color; ctx.lineWidth=1.5*px; ctx.stroke(pathOf({geo:{paths},m:[1,0,0,1,0,0]}))};
 
+// The sizes beside a shape while it's drawn. Tab goes into them, and a typed one stays put while the mouse sets the rest
+const Sizer=(()=>{
+  const box=el('div',{id:'sizer',hidden:true}), made={}; document.body.append(box); let typed={}, order=[];
+  const field=(k,label)=>made[k]??=(()=>{const i=el('input',{inputMode:'decimal','aria-label':label+', mm',autocomplete:'off'}); i.oninput=()=>{const v=G.parse(i.value); if(v>0&&v<=5000) typed[k]=v; else delete typed[k]; tool.resize?.()};
+    i.onkeydown=e=>{e.stopPropagation(); if(!['Tab','Enter','Escape'].includes(e.key)) return; e.preventDefault(); if(e.key==='Tab') api.enter(e.shiftKey?-1:1); else if(e.key==='Enter') tool.enter?.(); else {tool.cancel?.(); canvas.focus({preventScroll:true})}};
+    box.append(i); return {i}})();
+  const api={get open(){return !box.hidden}, get typing(){return box.contains(document.activeElement)}, get used(){return api.typing||!!Object.keys(typed).length}, get:k=>typed[k],
+    enter(by=1){const at=order.findIndex(k=>made[k].i===document.activeElement), k=order[at<0?0:(at+by+order.length)%order.length]; if(k) api.go(k)}, go(k){made[k].i.focus({preventScroll:true}); made[k].i.select()},
+    show(list){const c=canvas.getBoundingClientRect(); box.hidden=false; order=list.map(q=>q.k); for(const k in made) made[k].i.hidden=!order.includes(k);
+      for(const q of list){const {i}=field(q.k,q.label), [x,y]=toScreen(...q.at); i.hidden=false; if(!(q.k in typed)&&!(i===document.activeElement&&i.value==='')){const v=String(R(q.v,2)); if(i.value!==v){i.value=v; if(i===document.activeElement) i.select()}}
+        const W=i.offsetWidth, H=i.offsetHeight; i.style.left=c.left+Math.min(c.width-W,Math.max(0,q.side?x-W-1:x-W/2))+'px'; i.style.top=c.top+Math.min(c.height-H,Math.max(0,q.side||q.mid?y-H/2:y-H-1))+'px'}},
+    hide(){if(api.typing) canvas.focus({preventScroll:true}); box.hidden=true; typed={}; order=[]; for(const k in made) made[k].i.value=''}};
+  return api;
+})();
+// Hold and drag, or click, move and click again
+const drawing={
+  down(p,e){if(this.on){this.move(p,e); if(this.big()) this.enter(); return} this.a=this.c=e.altKey?p:snapTo(p); this.on=this.held=true; this.even=this.mid=false; this.t=0; this.resize()},
+  up(){if(!this.on||!this.held) return; this.held=false; if(!Sizer.used&&this.big()) this.enter()},
+  enter(){if(!this.on) return; if(this.none()) return Sizer.go(this.none()); const s=this.make(); this.end(); add([s])},
+  paint(){draw(); Sizer.show(this.sizes())},
+  end(){this.on=this.held=false; guides=[]; Sizer.hide(); hint()},
+  cancel(){if(this.on){this.end(); draw(); return true}}, back(){return this.cancel()}, stop(){this.cancel()},
+  draw(px){if(!this.on) return; if(!this.none()){const s=this.make(); drawPaths(geoOf(s).paths.map(q=>G.mapPath(q,s.m)),px); this.across?.(px)} Sizer.show(this.sizes())}};
 // ------------------------------------------------ tools
 const TOOLS={
 select:{name:'Select',key:'v',hint:'Drag to move. Corners scale, sides stretch, the round handle turns. Shift adds to the selection.',
@@ -108,13 +131,13 @@ free:{name:'Freehand',key:'f',hint:'Hold the button and draw. End near the start
   up(){const p=this.p; this.p=null; if(!p||p.length<4) return draw(); const closed=doc.layers.find(l=>l.id===active)?.role==='keep'||near(p[0],p[p.length-1],14)&&p.length>12; let q=closed?p.slice(0,-1):p; for(let i=0;i<2;i++) q=q.map((c,j)=>(!closed&&(j===0||j===q.length-1))?c:[0,1].map(k=>(q[(j+q.length-1)%q.length][k]+2*c[k]+q[(j+1)%q.length][k])/4)); add([pathShape([G.fitLoose(q,closed,1.6/view.k)])])},
   cancel(){if(this.p){this.p=null; draw(); return true}}, draw(px){if(this.p?.length>1) drawPaths([G.line(this.p)],px)}},
 
-rect:boxTool('Rectangle','r',(w,h)=>['rect',{w,h,r:0}]), ellipse:boxTool('Ellipse or circle','e',(w,h)=>['ellipse',{w,h}]),
+rect:boxTool('Rectangle','r',(w,h)=>['rect',{w,h,r:0}]), circle:roundTool('Circle','c',r=>['ellipse',{w:2*r,h:2*r}],true), ellipse:boxTool('Ellipse','e',(w,h)=>['ellipse',{w,h}]),
 poly:roundTool('Polygon','g',r=>['poly',{n:6,r}]), star:roundTool('Star','j',r=>['star',{n:5,r,q:.45}]),
 
 text:{name:'Text',key:'t',hint:'Click where the text should start.',down(p){this.at=snapTo(p)},move(){},up(){const p=this.at; guides=[]; newText(p)}},
 
 trim:{name:'Trim',key:'x',hint:'Click a piece of a line to remove it, up to where other lines cross it.',
-  find(p){const s=hitLine(p); if(!s) return null; const b=boxOf(s), mine=geoOf(s).paths.map(q=>G.mapPath(q,s.m)), o=doc.shapes.filter(x=>{if(x.id===s.id||!visible(x)||layerOf(x).role==='stock') return false; const c=boxOf(x); return c&&c.x<=b.x+b.w&&c.x+c.w>=b.x&&c.y<=b.y+b.h&&c.y+c.h>=b.y}).flatMap(x=>geoOf(x).paths.map(q=>G.mapPath(q,x.m))); return {s,left:G.trim(mine,o,...p)}},
+  find(p){const s=hitLine(p); if(!s) return null; const b=boxOf(s), mine=geoOf(s).paths.map(q=>G.mapPath(q,s.m)), o=doc.shapes.filter(x=>{if(x.id===s.id||!visible(x)||['stock','done'].includes(layerOf(x).role)) return false; const c=boxOf(x); return c&&c.x<=b.x+b.w&&c.x+c.w>=b.x&&c.y<=b.y+b.h&&c.y+c.h>=b.y}).flatMap(x=>geoOf(x).paths.map(q=>G.mapPath(q,x.m))); return {s,left:G.trim(mine,o,...p)}},
   down(p){const f=this.find(p); if(!f) return; if(!f.left) return say('bad','Nothing crosses that line twice, so there\'s no piece to trim.'); commit({...doc,shapes:doc.shapes.flatMap(o=>o.id!==f.s.id?[o]:f.left.length?[{...toPath(o),geo:{paths:f.left}}]:[])})}, move(p){canvas.style.cursor=hitLine(p)?'crosshair':'default'}, up(){}},
 
 start:{name:'Start point',key:'k',hint:'Click a corner or edge to choose where its cut begins. Click the same place again to go back to automatic.',
@@ -128,18 +151,19 @@ measure:{name:'Measure',key:'m',hint:'Drag between two points.',a:null,down(p){t
 for(const k in TOOLS) TOOLS[k].id=k;
 const crosses=(a,b,x0,y0,x1,y1)=>{let t0=0,t1=1; const dx=b[0]-a[0], dy=b[1]-a[1]; for(const [p,q] of [[-dx,a[0]-x0],[dx,x1-a[0]],[-dy,a[1]-y0],[dy,y1-a[1]]]){if(!p){if(q<0) return false; continue} const r=q/p; if(p<0){if(r>t1) return false; t0=Math.max(t0,r)} else {if(r<t0) return false; t1=Math.min(t1,r)}} return true};
 function hitLine(p){let b=null; const r=9/view.k; for(const s of doc.shapes){if(!editable(s)) continue; const q=boxOf(s); if(!q||p[0]<q.x-r||p[0]>q.x+q.w+r||p[1]<q.y-r||p[1]>q.y+q.h+r) continue; const h=G.nearest(geoOf(s).paths,s.m,...p); if(h.d<r&&(!b||h.d<b.d)) b={d:h.d,s}} return b?.s||null}
-function boxTool(name,key,f){return {name,key,hint:'Drag to draw. Shift keeps it even, Ctrl draws from the center. Click once to type a size.',
-  down(p,e){this.a=e.altKey?p:snapTo(p); this.on=true; this.b=null},
-  move(p,e){if(!this.on){snapTo(p); draw(); return} let b=e.altKey?p:snapTo(p), [x,y]=[b[0]-this.a[0],b[1]-this.a[1]]; if(e.shiftKey){const d=Math.max(Math.abs(x),Math.abs(y)); x=d*Math.sign(x||1); y=d*Math.sign(y||1)} this.b=e.ctrlKey?[this.a[0]-x,this.a[1]-y,2*x,2*y]:[this.a[0],this.a[1],x,y]; hint(`${R(Math.abs(this.b[2]),2)} × ${R(Math.abs(this.b[3]),2)} mm`); draw()},
-  make(){const [x,y,w,h]=this.b, [t,p]=f(Math.abs(w),Math.abs(h)); return newShape(t,{p,m:G.move(x+w/2,y+h/2)})},
-  async up(){this.on=false; guides=[]; hint(); const a=this.a; if(this.b&&Math.abs(this.b[2])>1e-3&&Math.abs(this.b[3])>1e-3&&Math.hypot(this.b[2],this.b[3])>4/view.k){const s=this.make(); this.b=null; add([s]); return}
-    this.b=null; const r=await ask(name,`Centered on X ${R(a[0],2)}, Y ${R(a[1],2)}.`,[{id:'w',label:'Width, mm',value:40},{id:'h',label:'Height, mm',value:40}]); if(r&&r.w>0&&r.h>0){const [t,p]=f(r.w,r.h); add([newShape(t,{p,m:G.move(...a)})])}},
-  cancel(){if(this.on){this.on=false; this.b=null; hint(); draw(); return true}}, draw(px){if(this.b&&this.on&&this.b[2]&&this.b[3]) drawPaths(geoOf(this.make()).paths.map(q=>G.mapPath(q,this.make().m)),px)}}}
-function roundTool(name,key,f){return {name,key,hint:'Drag from the center. Shift turns in 15° steps. Click once to type a size.',down(p,e){this.a=e.altKey?p:snapTo(p); this.on=true; this.r=0},
-  move(p,e){if(!this.on){snapTo(p); draw(); return} const b=snapTo(p); this.r=Math.hypot(b[0]-this.a[0],b[1]-this.a[1]); this.t=Math.atan2(b[0]-this.a[0],this.a[1]-b[1])*180/Math.PI; if(e.shiftKey) this.t=round(this.t,15); hint(`radius ${R(this.r,2)} mm`); draw()},
-  make(){const [t,p]=f(this.r); return newShape(t,{p,m:G.mul(G.move(...this.a),G.turn(this.t))})},
-  async up(){this.on=false; guides=[]; hint(); if(this.r>3/view.k){add([this.make()]); return} const r=await ask(name,`Centered on X ${R(this.a[0],2)}, Y ${R(this.a[1],2)}.`,[{id:'r',label:'Radius, mm',value:20}]); if(r?.r>0){this.r=r.r; this.t=0; add([this.make()])}},
-  cancel(){if(this.on){this.on=false; hint(); draw(); return true}}, draw(px){if(this.on&&this.r>0){const s=this.make(); drawPaths(geoOf(s).paths.map(q=>G.mapPath(q,s.m)),px)}}}}
+function boxTool(name,key,f){return {...drawing,name,key,hint:'Drag, or click and move. Tab to type the size, Enter to finish. Shift keeps it even, Ctrl draws from the center.',
+  move(p,e){if(!this.on){snapTo(p); draw(); return} this.c=e.altKey?p:snapTo(p); if(!Sizer.used){this.even=e.shiftKey; this.mid=e.ctrlKey} this.resize()},
+  resize(){const k=this.mid?2:1, [x,y]=[this.c[0]-this.a[0],this.c[1]-this.a[1]]; let w=Math.abs(x)*k, h=Math.abs(y)*k; if(this.even) w=h=Sizer.get('d')??Math.max(w,h); else {w=Sizer.get('w')??w; h=Sizer.get('h')??h}
+    this.b=this.mid?[this.a[0]-w/2,this.a[1]-h/2,w,h]:[x<0?this.a[0]-w:this.a[0],y<0?this.a[1]-h:this.a[1],w,h]; hint(`${R(w,2)} × ${R(h,2)} mm`); this.paint()},
+  big(){return this.b[2]>1e-3&&this.b[3]>1e-3&&Math.hypot(this.b[2],this.b[3])>4/view.k}, none(){return this.even?(this.b[2]>1e-3?'':'d'):this.b[2]<=1e-3?'w':this.b[3]<=1e-3?'h':''},
+  sizes(){const [x,y,w,h]=this.b, top={at:[x+w/2,y]}; return this.even?[{k:'d',label:key==='e'?'Diameter':'Side',v:w,...top}]:[{k:'w',label:'Width',v:w,...top},{k:'h',label:'Height',v:h,at:[x,y+h/2],side:true}]},
+  make(){const [x,y,w,h]=this.b, [t,p]=f(w,h); return newShape(t,{p,m:G.move(x+w/2,y+h/2)})}}}
+function roundTool(name,key,f,circle=false){return {...drawing,name,key,hint:'Drag from the center, or click and move. Tab to type the '+(circle?'diameter, Enter to finish.':'size, Enter to finish. Shift turns in 15° steps.'),
+  move(p,e){if(!this.on){snapTo(p); draw(); return} this.c=snapTo(p); const [x,y]=[this.c[0]-this.a[0],this.a[1]-this.c[1]]; if(!circle&&!Sizer.typing&&(x||y)){this.t=Math.atan2(x,y)*180/Math.PI; if(e.shiftKey) this.t=round(this.t,15)} this.resize()},
+  resize(){const d=Sizer.get('d'); this.r=(circle?d&&d/2:Sizer.get('r'))??Math.hypot(this.c[0]-this.a[0],this.c[1]-this.a[1]); hint(circle?`diameter ${R(2*this.r,2)} mm`:`radius ${R(this.r,2)} mm`); this.paint()},
+  big(){return this.r>3/view.k}, none(){return this.r>1e-3?'':circle?'d':'r'}, sizes(){return [{...(circle?{k:'d',label:'Diameter',v:2*this.r}:{k:'r',label:'Radius',v:this.r}),...(circle?{at:this.a,mid:true}:{at:[this.a[0],this.a[1]-this.r]})}]},
+  across(px){if(!circle) return; const [x,y]=this.a, r=this.r, h=Math.min(8*px,r/2); ctx.save(); ctx.translate(x,y); ctx.rotate(-Math.PI/4); ctx.strokeStyle='#ffd23d'; ctx.lineWidth=1.5*px; ctx.beginPath(); ctx.moveTo(-r,0); ctx.lineTo(r,0); for(const k of [-1,1]){ctx.moveTo(k*(r-h),-h/2); ctx.lineTo(k*r,0); ctx.lineTo(k*(r-h),h/2)} ctx.stroke(); ctx.restore()},      // edge to edge at 45°, so it's plainly the diameter
+  make(){const [t,p]=f(this.r); return newShape(t,{p,m:G.mul(G.move(...this.a),G.turn(this.t))})}}}
 const hint=t=>$('hint').textContent=t??tool?.hint??'';
 function useTool(id){if(player) endPreview(); tool?.stop?.(); tool=TOOLS[id]; guides=[]; canvas.style.cursor=id==='select'||id==='node'?'default':'crosshair'; tool.start?.(); hint(); panels(); draw()}
 for(const k in TOOLS){const t=TOOLS[k]; $('tools').append(toolButtons[k]=el('button',{title:`${t.name} (${t.key.toUpperCase()})`,'aria-label':t.name,innerHTML:svgIcon(ICON[k]),onclick:()=>{useTool(k); canvas.focus({preventScroll:true})}}))}
@@ -214,7 +238,7 @@ async function joinEnds(){if(!need(1)) return; const r=await ask('Join ends','Jo
 async function roundCorners(){if(!need(1)) return; const r=await ask('Round corners','Rounds every corner between straight sides.',[{id:'r',label:'Radius, mm',value:2}]); if(r?.r>0) edit(s=>s.t==='rect'?{...s,p:{...s.p,r:r.r}}:{...toPath(s),geo:{paths:geoOf(s).paths.map(q=>G.roundAll(G.mapPath(q,s.m),r.r))}})}
 async function smoothShape(){if(!need(1)) return; const r=await ask('Smooth and simplify','Redraws with fewer points, staying within a distance of the original.',[{id:'t',label:'Within, mm',value:.05}]); if(!(r?.t>0)) return; const n=a=>a.reduce((x,s)=>x+geoOf(s).paths.reduce((y,q)=>y+q.n.length,0),0), was=n(picked()); edit(s=>({...toPath(s),geo:{paths:geoOf(s).paths.map(q=>G.simplify(G.mapPath(q,s.m),r.t))}})); setTimeout(()=>say('ok',`${was} points before, ${n(picked())} now.`),400)}
 async function bridges(){if(!need(1)) return; const r=await ask('Stencil bridges','Adds strips of metal that hold loose middles, like the inside of an O, when a shape is cut out as a hole.',[{id:'w',label:'Bridge width, mm',value:1.5},{id:'two',label:'Bridge above and below',type:'tick'}]); if(!(r?.w>0)) return; const p=picked(); try{const o=await call('/bridge',{...outgoing(p),width:r.w,two:r.two}); swap(p,o.shapes.map((q,i)=>({...toPath(p[i]),geo:{paths:toFit(q)}})))}catch(e){oops(e)}}
-function dropTwins(){const seen=new Set(), k=s=>{const b=boxOf(s); return b&&[b.x,b.y,b.w,b.h,geoOf(s).paths.reduce((a,p)=>a+p.n.length,0)].map(v=>v.toFixed(2)).join()}, out=doc.shapes.filter(s=>{if(!unlocked(s)) return true; const q=k(s); return seen.has(q)?false:(seen.add(q),true)}), n=doc.shapes.length-out.length; commit({...doc,shapes:out}); say('ok',n?`Removed ${n} repeated shape(s).`:'No repeated shapes.')}
+function dropTwins(){const seen=new Set(), k=s=>{const b=boxOf(s); return b&&[b.x,b.y,b.w,b.h,geoOf(s).paths.reduce((a,p)=>a+p.n.length,0)].map(v=>v.toFixed(2)).join()}, out=doc.shapes.filter(s=>{if(!unlocked(s)||s.cut) return true; const q=k(s); return seen.has(q)?false:(seen.add(q),true)}), n=doc.shapes.length-out.length; commit({...doc,shapes:out}); say('ok',n?`Removed ${n} repeated shape(s).`:'No repeated shapes.')}
 const paste=()=>{if(!clip) return; const d=5; clip=clip.map(s=>xf(s,G.move(d,d))); add(copies(clip.map(s=>doc.layers.some(l=>l.id===s.layer)?s:{...s,layer:active})))};
 const breakUp=()=>{if(!need(1)) return; const p=picked(); swap(p,p.flatMap(s=>toPath(s).geo.paths.map(q=>pathShape([q],{layer:s.layer,side:s.side}))))};
 const nudge=(x,y)=>sel.length&&transform(G.move(x,y));
@@ -230,7 +254,7 @@ async function traceFile(f){
 
 const togg=k=>()=>{show[k]=!show[k]; draw(); menuState()};
 const CMD=[
- ['File',[['New','',async()=>{if(await leave()){if(player) endPreview(); try{await freshSheet()}catch(e){oops(e)} blank(); useTool('select'); changed(); wholeBed(); await newOnBed()}}],['Open drawing or picture…','Ctrl+O',()=>$('file').click()],['Open saved job…','Ctrl+Shift+O',browse],0,['Save','Ctrl+S',()=>save()],['Save as…','Ctrl+Shift+S',()=>save(true)],0,['Export SVG','',()=>exportAs('svg')],['Export DXF','',()=>exportAs('dxf')]]],
+ ['File',[['New','',async()=>{if(await leave()){if(player) endPreview(); calAgain(true); try{await freshSheet()}catch(e){oops(e)} blank(); useTool('select'); changed(); wholeBed(); await newOnBed()}}],['Open drawing or picture…','Ctrl+O',()=>$('file').click()],['Open saved job…','Ctrl+Shift+O',browse],0,['Save','Ctrl+S',()=>save()],['Save as…','Ctrl+Shift+S',()=>save(true)],0,['Export SVG','',()=>exportAs('svg')],['Export DXF','',()=>exportAs('dxf')]]],
  ['Edit',[['Undo','Ctrl+Z',()=>undo(past,future)],['Redo','Ctrl+Y',()=>undo(future,past)],0,['Cut','Ctrl+X',()=>{if(sel.length){clip=picked(); edit(s=>s,[],()=>false)}}],['Copy','Ctrl+C',()=>{if(sel.length) clip=picked().map(s=>s)}],['Paste','Ctrl+V',paste],['Duplicate','Ctrl+D',()=>need(1)&&add(copies(picked()).map(s=>xf(s,G.move(5,5))))],['Delete','Delete',()=>{if(!(tool.id==='node'&&tool.del())&&sel.length) edit(s=>s,[],()=>false)}],0,['Select all','Ctrl+A',()=>pick(doc.shapes.filter(editable).map(s=>s.id))],['Select none','Ctrl+Shift+A',()=>pick([])],['Select the rest instead','Ctrl+I',()=>pick(doc.shapes.filter(s=>editable(s)&&!sel.includes(s.id)).map(s=>s.id))],['Select open lines','',()=>{pick(doc.shapes.filter(s=>editable(s)&&geoOf(s).paths.some(p=>!p.closed)).map(s=>s.id)); if(!sel.length) say('ok','Every shape is closed.')}],['Select everything on this layer','',()=>pick(doc.shapes.filter(s=>editable(s)&&s.layer===active).map(s=>s.id))],['Remove repeated shapes','',dropTwins]]],
  ['Arrange',[['Group','Ctrl+G',()=>{if(need(2)){const g='g'+Date.now().toString(36); edit(s=>({...s,group:[g,...s.group]}))}}],['Ungroup','Ctrl+Shift+G',()=>edit(s=>({...s,group:s.group.slice(1)}))],0,['Align left','Alt+L',()=>align(0,null)],['Align centers across','Alt+C',()=>align(.5,null)],['Align right','Alt+R',()=>align(1,null)],['Align backs','Alt+B',()=>align(null,0)],['Align centers down','Alt+M',()=>align(null,.5)],['Align fronts','Alt+F',()=>align(null,1)],['Center on each other','Alt+X',()=>align(.5,.5)],0,['Space evenly across','',()=>spread(0)],['Space evenly down','',()=>spread(1)],['Same width','',()=>sameSize('w')],['Same height','',()=>sameSize('h')],0,['Flip left to right','H',aboutSel((x,y)=>G.about(x,y,-1,1))],['Flip back to front','Shift+V',aboutSel((x,y)=>G.about(x,y,1,-1))],['Turn 90° right','.',aboutSel((x,y)=>G.turn(90,x,y))],['Turn 90° left',',',aboutSel((x,y)=>G.turn(-90,x,y))],0,['Move to middle of bed','',()=>toCenter({x:0,y:0,w:BED,h:BED})],['Move to middle of stock','',()=>toCenter(stockBox())],['Grid of copies…','',gridArray],['Ring of copies…','',ringArray],['Fill text from a list…','',fillFromList],['Butt up to share cut lines','',butt],['Fit on stock…','Ctrl+Shift+F',fitOnStock],]],
  ['Sheet',[['New sheet…','',newSheet],['Adjust sheet outline','',()=>adjustSheet(),()=>adjusting()],['Find the holes in the sheet…','',findOnBed],['Cuts on this sheet…','',sheetCuts]]],
@@ -293,16 +317,17 @@ addEventListener('keydown',e=>{
   if($('dlg').open) return; if(lesson) return e.key==='Escape'?document.activeElement?.blur():undefined; const a=document.activeElement, typing=/^(INPUT|TEXTAREA|SELECT)$/.test(a?.tagName)&&!['checkbox','range','color'].includes(a.type), k=e.key.toLowerCase(), combo=(e.ctrlKey||e.metaKey?'ctrl+':'')+(e.altKey?'alt+':'')+(e.shiftKey?'shift+':'')+k;
   if(k==='escape'){if(openMenu) shut(); else if(typing) a.blur(); else if(apart) Loose.hide(); else if(player) endPreview(); else if(!tool.cancel?.()&&tool.id!=='select') useTool('select'); return}
   if(typing&&!['ctrl+s','ctrl+o','ctrl+shift+s'].includes(combo)) return;
+  if(k==='tab'&&Sizer.open){e.preventDefault(); Sizer.enter(); return}
   if(k===' '&&a===canvas){space=true; canvas.style.cursor='grab'; e.preventDefault(); return}
   if(k==='enter'&&tool.enter&&a===canvas){tool.enter(); return} if(k==='backspace'){e.preventDefault(); if(!tool.back?.()) keys.get('delete')(); return}
   if(k.startsWith('arrow')&&(a===canvas||a===document.body)){e.preventDefault(); const n=e.shiftKey?10:e.ctrlKey?.1:1; nudge(k==='arrowright'?n:k==='arrowleft'?-n:0,k==='arrowdown'?n:k==='arrowup'?-n:0); return}
-  const f=keys.get(combo)||(combo==='ctrl+shift+z'&&keys.get('ctrl+y'))||(combo==='='&&keys.get('+'))||(combo==='shift++'&&keys.get('+')); if(f){e.preventDefault(); if(typing) a.blur(); f(); return}
+  const f=keys.get(combo)||(combo==='ctrl+shift+z'&&keys.get('ctrl+y'))||(combo==='='&&keys.get('+'))||(combo==='shift++'&&keys.get('+')); if(f){e.preventDefault(); if(typing) a.blur(); if(Sizer.open&&!/^(shift\+)?[-+=]$|^ctrl\+0$/.test(combo)&&(tool.cancel(),combo==='ctrl+z')) return; f(); return}
   if(!e.ctrlKey&&!e.altKey&&!e.metaKey&&!e.shiftKey) for(const t in TOOLS) if(TOOLS[t].key===k){useTool(t); return}
 });
 addEventListener('keyup',e=>{if(e.key===' '){space=false; canvas.style.cursor='default'}});
 addEventListener('dragover',e=>{e.preventDefault(); document.body.classList.add('over')}); addEventListener('dragleave',e=>{if(!e.relatedTarget) document.body.classList.remove('over')});
 addEventListener('drop',async e=>{e.preventDefault(); document.body.classList.remove('over'); for(const f of [...e.dataTransfer.files]) await openFile(f)});
-addEventListener('beforeunload',keepNow);
+addEventListener('beforeunload',keepNow); addEventListener('pointerdown',e=>{if(Sizer.open&&e.target!==canvas) tool.cancel?.()},true);
 new ResizeObserver(()=>whole?wholeBed():draw()).observe(canvas);
 
 // ------------------------------------------------ start

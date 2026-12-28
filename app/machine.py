@@ -130,6 +130,7 @@ class Machine(Runner):
         mode, alarms = self.c.status()
         self.saw(self.c, mode, alarms)
         self.now["head"] = self.c.where()
+        self.now["calibrated"] = self.c.ask("GET", "/v1/device/machineInfo").get("is_cap_calibration")      # the height sensor
 
     def saw(self, c, mode, alarms):
         self.now.update(mode=mode.get("mode"), sub=mode.get("subMode"), psi=c.psi and round(c.psi, 1), lid=c.lid, seen=time.time(),
@@ -179,6 +180,19 @@ class Machine(Runner):
             at = self._alone("loading", lambda c: c.home(lambda: self.give_up, lambda t: setattr(self, "busy", t)))
             if at is None:
                 raise g.JobError("not homed: the button on the machine wasn't pressed")
+        elif "calibrate" in q:          # the height sensor, at a spot over solid metal
+            x, y = q["calibrate"]
+            if any(not isinstance(v, (int, float)) or isinstance(v, bool) for v in (x, y)):
+                raise g.JobError("where to?")
+            if not self.pretend and studio_open():
+                raise g.JobError("xTool Studio is open on this PC. Close it first")
+
+            def work(c):
+                result = c.calibrate(x, y, lambda t: setattr(self, "busy", t))
+                return c.where(), result
+            at, result = self._alone("Moving to the calibration spot", work)
+            self.now["calibrated"] = True
+            self.say(f"Height sensor calibrated at X {x:g}, Y {y:g}, result {result}")
         elif "to" in q:                 # where a close-up was aimed
             x, y = q["to"]
             if any(not isinstance(v, (int, float)) or isinstance(v, bool) for v in (x, y)):
@@ -253,6 +267,8 @@ class Machine(Runner):
             self.saw(c, *c.status())
             if self.now.get("lid") != "closed":
                 raise g.JobError("the lid is open" if self.now.get("lid") == "open" else "the cutter didn't say whether its lid is closed")
+            if c.ask("GET", "/v1/device/machineInfo").get("is_cap_calibration") is False:
+                raise g.JobError("the height sensor isn't calibrated. Press Calibrate, left of the play button, then load the job again")
             g.check(data)
             self.job = dict(about)
             c.close()                       # the job has its own connection
@@ -260,9 +276,22 @@ class Machine(Runner):
             self.load(data, psi)
         self._alone("loading", begin)
 
+    def short(self, c):
+        j = self.job or {}
+        if not j.get("seconds") or time.time() - j.get("began", time.time()) >= j["seconds"] / 2:
+            return None
+        try:
+            ready = c.ask("GET", "/v1/device/machineInfo").get("is_cap_calibration")
+        except (OSError, g.JobError):
+            ready = None
+        if ready is False:
+            j["uncut"] = True               # it stops at the first cut, before the laser comes on
+            return "Nothing was cut. The cutter stopped with an error, because the height sensor isn't calibrated"
+        return "The cutter stopped early, with an error. Look at the sheet"
+
     def over(self, result, started):
         j, self.job = self.job, None
-        if j and started:
+        if j and started and not j.get("uncut"):
             try:
                 self.record(j, result if result in ("finished", "stopped", "cancelled") else "unknown", self.pretend)
             except (OSError, g.JobError) as e:

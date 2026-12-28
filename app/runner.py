@@ -26,6 +26,9 @@ class Runner:
     def saw(self, c, mode, alarms):
         """Called with every status reading during a job."""
 
+    def short(self, c):
+        """Asked when the cutter says a job is finished. -> why it can't have been, or None. The cutter also says "finished" after an error."""
+
     def over(self, result, started):
         """Called once when a job is done with, before the state changes."""
 
@@ -89,13 +92,15 @@ class Runner:
                     self.go("cutting", "Cutting")
                 self.saw(c, mode, alarms)
                 if "WORK_FINISHED" in events:
-                    return end("finished", "Finished")
+                    why = self.short(c)
+                    return end("failed", why) if why else end("finished", "Finished")
                 if {"WORK_STOPED", "EMERGENCY_STOP"} & set(events):
                     return end("stopped", "Stopped at the machine")
                 if mode.get("mode") in RESTING:
                     done = mode["mode"] == "P_WORK_DONE"
                     self.started = self.started or done
-                    return end("finished" if done else "stopped", "The cutter is resting; the job is over")
+                    why = self.short(c) if done else None
+                    return end("failed", why) if why else end("finished" if done else "stopped", "The cutter is resting; the job is over")
                 time.sleep(0.2)
         except (g.JobError, OSError) as e:
             why = "The network connection to the cutter failed" if isinstance(e, OSError) and not isinstance(e, g.JobError) else str(e) or type(e).__name__

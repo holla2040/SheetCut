@@ -47,7 +47,7 @@ class Emulator:
         self.file, self.out, self.meta, self.conn, self.moves, self.each = b"", b"", {}, {}, [], []
         self.begun = self.elapsed = 0.0
         self.head, self.aim, self.lid, self.lights, self.firmware, self.asked, self.stuck = [610.0, 0.0, 0.0], None, "closed", {2: 255, 3: 255}, "40.70.014.00.ht2", [], False
-        self.running, self.total, self.done_jobs, self.closed = False, 0.0, [], False
+        self.running, self.total, self.done_jobs, self.closed, self.bad_sensor, self.calibrated = False, 0.0, [], False, False, True
         self.lock, self.wire = threading.RLock(), threading.Lock()
         ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
         ctx.load_cert_chain(HERE / "data/pretend-cutter.pem")
@@ -136,7 +136,7 @@ class Emulator:
         while not self.closed:
             time.sleep(0.05)
             with self.lock:
-                over = self.running and self.at() >= self.total
+                over = self.running and self.at() >= (self.total if self.calibrated else 0)      # like the real one, it says "finished" when the height sensor fails
                 if over:
                     self._end(cut=True)
                     self.elapsed, self.mode = self.total, "P_WORK_DONE"
@@ -252,10 +252,20 @@ class Emulator:
         self._travel(axes, to)
         self._push("CONTROLLER", "AXIS_HOME_FINISHED", axes)
 
+    def _calibrate(self):
+        self._push("CAP_CALIBRATION", "BUSY")
+        for n in (0, 32, 60, 90):
+            self._push("CAP_CALIBRATION", "PROGRESS", str(n))
+            time.sleep(0.4)
+        self.head[2] = -5.0
+        self.calibrated = not self.bad_sensor
+        self._push("CAP_CALIBRATION", "RESULT", {"code": "1", "result": "", "type": "fail"} if self.bad_sensor else {"code": "0", "result": "98", "type": "success"})
+        self._push("CAP_CALIBRATION", "IDLE")
+
     def _parts(self, r, url, data, par):
         """Head, lights and cameras. -> its answer, or None if it isn't one of those."""
         if url.endswith("/device/machineInfo"):
-            return {"deviceCode": "HJ003", "firmware": {"package_version": self.firmware}, "gap_is_open": self.lid == "open"}
+            return {"deviceCode": "HJ003", "firmware": {"package_version": self.firmware}, "gap_is_open": self.lid == "open", "is_cap_calibration": self.calibrated}
         if url.endswith("/peripheral/param") and par.get("type") == "laser_head":
             if r["method"] == "GET":
                 return dict(zip("xyz", (round(v, 3) for v in self.head)))
@@ -268,6 +278,9 @@ class Emulator:
                 self._push("LASER_HEAD", "BUSY")
                 threading.Thread(target=self._travel, args=("z" if "z" in to else "xy", to), daemon=True).start()
                 return {}
+        if url.endswith("/peripheral/param") and par.get("type") == "calibration":
+            threading.Thread(target=self._calibrate, daemon=True).start()
+            return {}
         if url.endswith("/peripheral/param") and par.get("type") == "fill_light":
             self.lights[data["idx"]] = data["value"]
             return {}

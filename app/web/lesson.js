@@ -4,7 +4,7 @@
 const Lesson=(()=>{
 const SHEET=[[205,235],[405,235],[405,345],[205,345]], TAG={x:246,y:265,w:118,h:50}, WORDS={x:314,y:290,w:84,h:32}, SIZE=20;
 let was=null, words=0, watch, step='', wrong='', moving=false;
-const wait=ms=>new Promise(r=>setTimeout(r,ms)), text=()=>shape(words), state=()=>practiceOn?.state, label=t=>[...$('shapeBody').querySelectorAll('label')].find(l=>l.textContent.startsWith(t)), ownWork=()=>was.doc.shapes.some(s=>!['stock','guide'].includes(layerOf2(was.doc,s).role)), layerOf2=(d,s)=>d.layers.find(l=>l.id===s.layer)||d.layers[0];
+const wait=ms=>new Promise(r=>setTimeout(r,ms)), text=()=>shape(words), state=()=>practiceOn?.state, label=t=>[...$('shapeBody').querySelectorAll('label')].find(l=>l.textContent.startsWith(t)), ownWork=()=>was.doc.shapes.some(s=>!['stock','guide','done'].includes(layerOf2(was.doc,s).role)), layerOf2=(d,s)=>d.layers.find(l=>l.id===s.layer)||d.layers[0];
 const settled=()=>made&&!textNow.size&&!checking, oneTag=()=>settled()&&made.parts===1&&!trouble;
 
 // Each step: what the card says, what glows, how it knows it's done, and what "Show me" does.
@@ -90,7 +90,7 @@ async function leaveLesson(keep){
 function steel(){const g=ctx.createLinearGradient(205,235,405,345); g.addColorStop(0,'#d3d9de'); g.addColorStop(.5,'#bfc7ce'); g.addColorStop(1,'#d0d6db'); ctx.fillStyle=g; ctx.fillRect(205,235,200,110)}
 function note(title,body){$('coach').replaceChildren(el('h2',{textContent:title}),el('p',{textContent:body}),el('div',{className:'row'},el('button',{textContent:'OK',className:'main',onclick:()=>{$('coach').hidden=true}}))); $('coach').hidden=false; $('coach').dataset.kind='note'}
 function welcome(){
-  if(lesson||!S) return; const c=$('coach'), empty=!doc.shapes.some(s=>!['stock','guide'].includes(layerOf(s).role)), on=empty&&(c.dataset.kind==='welcome'&&!c.hidden||!localStorage.getItem('sheetcut-welcome')); if(c.dataset.kind==='note'&&!c.hidden) return;
+  if(lesson||!S) return; const c=$('coach'), empty=!doc.shapes.some(s=>!['stock','guide','done'].includes(layerOf(s).role)), on=empty&&(c.dataset.kind==='welcome'&&!c.hidden||!localStorage.getItem('sheetcut-welcome')); if(c.dataset.kind==='note'&&!c.hidden) return;
   if(!on){if(c.dataset.kind==='welcome'){c.hidden=true; c.dataset.kind=''} return} if(c.dataset.kind==='welcome'&&!c.hidden) return; c.dataset.kind='welcome';
   c.replaceChildren(el('h2',{textContent:'New here?'}),el('p',{textContent:'Cut your first part on the practice cutter. It takes a few minutes, and nothing real is cut.'}),el('div',{className:'row'},el('button',{textContent:'No thanks',onclick:()=>{localStorage.setItem('sheetcut-welcome','seen'); c.hidden=true}}),el('button',{textContent:'Cut your first part',className:'main',onclick:()=>{c.dataset.kind=''; start()}}))); c.hidden=false; localStorage.setItem('sheetcut-welcome','seen');      // offered once; after that it's in the Help menu
 }

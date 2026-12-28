@@ -12,10 +12,11 @@ const tell=s=>{const b=boxOf(s); return {id:s.id,kind:{poly:'polygon'}[s.t]||s.t
 const report=ids=>{const have=new Set(ids), l=doc.shapes.filter(s=>have.has(s.id)); return {count:l.length,box:boxNow(G.joinBox(l.map(boxOf))),shapes:l.slice(0,50).map(tell),...(l.length>50?{note:'only the first 50 are listed; get_shapes has the rest'}:{})}};
 function find(ids,change=true){
   const m=new Map(doc.shapes.map(s=>[s.id,s])), l=[...new Set(ids)].map(i=>m.get(i)||no(`there is no shape ${i}; get_shapes lists them`));
+  if(change&&l.some(s=>s.cut)) no('that is a cut recorded on the sheet. Only the user can take it off');
   if(change){const s=l.find(s=>!unlocked(s)); if(s) no(`shape ${s.id} is locked or hidden, or its layer "${layerOf(s).name}" is. Only the user can unlock it`)} return l;
 }
 const layer=id=>doc.layers.find(l=>l.id===id)||no(`there is no layer ${id}; get_layers lists them`);
-function drawOn(id){const l=id?layer(id):[doc.layers.find(l=>l.id===active),...doc.layers].find(l=>l?.role==='cut'&&!l.lock&&l.show)||no('every cut layer is locked or hidden'); if(l.role==='stock') no('that is the outline of the sheet, not a layer for shapes'); if(l.lock||!l.show) no(`layer "${l.name}" is locked or hidden. Only the user can change that`); return l.id}
+function drawOn(id){const l=id?layer(id):[doc.layers.find(l=>l.id===active),...doc.layers].find(l=>l?.role==='cut'&&!l.lock&&l.show)||no('every cut layer is locked or hidden'); if(l.role==='stock') no('that is the outline of the sheet, not a layer for shapes'); if(l.role==='done') no('that layer only shows the cuts recorded on the sheet'); if(l.lock||!l.show) no(`layer "${l.name}" is locked or hidden. Only the user can change that`); return l.id}
 const change=(ids,f)=>{const have=new Set(ids); commit({...doc,shapes:doc.shapes.map(s=>have.has(s.id)?f(s):s)}); return report(ids)};
 const put=shapes=>{add(shapes); return report(shapes.map(s=>s.id))};
 const tag=()=>'a'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
@@ -81,6 +82,7 @@ const READS=['get_status','get_layers','get_shapes','export_shapes','get_picture
 function ready(at){                                  // an edit mustn't land in the middle of what the user is doing
   if(at&&at!==doc) no('the user changed the drawing meanwhile, so nothing was done. Look again and retry');
   if(lesson) no('the user is in a lesson; nothing was done. Try again when it\'s over');
+  if(Sizer.open) no('the user is drawing a shape; nothing was done. Try again in a moment');
   if($('dlg').open) no('the user has a dialog open in SheetCut; nothing was done. Try again when it\'s closed'); if(player) no('the user is watching the preview; nothing was done. Try again when it\'s closed');
   if(pressed||textNow.size||tool?.n?.length) no('the user is in the middle of an edit; nothing was done. Try again in a moment');
 }

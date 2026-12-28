@@ -71,6 +71,7 @@ const family=s=>s.group.length?doc.shapes.filter(o=>o.group[0]===s.group[0]&&edi
 
 const NOPIERCE={pierces:[],soft_len:0,soft_speed:5,soft_height:0};
 const keepLayer=()=>({id:'keep',name:'Keep out',color:'#ff3b30',...DEFAULTS,role:'keep'});      // every drawing has one
+const doneLayer=()=>({id:'done',name:'Already cut',color:'#aab0b6',...DEFAULTS,role:'done'});      // so does this: the cuts recorded on the sheet
 const DEFAULTS={role:'cut',on:true,show:true,lock:false,side:'auto',tabs:0,tab_size:0.5,overcut:0,lead_shape:'straight',lead_out:0,...NOPIERCE};
 const GUIDE='#ffffff', OLDGUIDE='#8b95a1';        // the old grey was too hard to see on the photo
 const COLORS=['#2f7bff','#00c8c8','#9aa7ff','#ffb300','#e0dca0','#ffe600','#ff5fa2','#b08968'];
@@ -81,21 +82,36 @@ function blank(){
   doc.layers.push({id:'guide',name:'Guides (not cut)',color:GUIDE,...DEFAULTS,role:'guide'},keepLayer(),{id:'stock',name:'Stock (the sheet)',color:'#39d0ff',...DEFAULTS,role:'stock',lock:true});
   doc.shapes=[pathShape([G.line(S.stock,true)],{layer:'stock',name:S.sheet.name})]; sel=[]; past=[]; future=[]; jobName=''; savedAs=null; saved=doc;
 }
+// The Already cut layer shows the cuts recorded on the sheet (S.cuts). They belong to the sheet, not the drawing: they aren't saved with it and can't be moved, but deleting one takes it off the sheet.
+const cutNos=new Map(), cutCopies=new Map(); let cutQueue=Promise.resolve();
+const cutShape=c=>c.shape??=(cutCopies.set(c.id,c),cutNos.has(c.id)||cutNos.set(c.id,-1-cutNos.size),{id:cutNos.get(c.id),t:'path',m:[1,0,0,1,0,0],layer:'done',group:[],name:c.name,cut:c.id,geo:{paths:c.lines.map(l=>{const p=[]; for(let i=0;i<l.length;i+=2) p.push([l[i],l[i+1]]); return G.line(p,false)})}});
+function syncCuts(){
+  const want=S.cuts.filter(c=>c.lines.length).map(cutShape), had=doc.shapes.filter(s=>s.cut), strays=doc.shapes.some(s=>!s.cut&&s.layer==='done'), layer=doc.layers.some(l=>l.role==='done');
+  if(layer&&!strays&&had.length===want.length&&had.every((s,i)=>s===want[i])) return; const was=doc, ks=doc.layers.find(l=>l.role==='keep')?.id;
+  const layers=layer?doc.layers:doc.layers.flatMap(l=>l.role==='stock'?[doneLayer(),l]:[l]); if(!layers.some(l=>l.role==='done')) layers.push(doneLayer());
+  doc={layers,shapes:[...doc.shapes.filter(s=>!s.cut).map(s=>s.layer==='done'&&ks?{...s,layer:ks}:s),...want]}; if(saved===was) saved=doc;
+}
+function cutsOff(ids,off){                          // off the sheet, or back on it
+  const on=new Set(ids); S.cuts=off?S.cuts.filter(c=>!on.has(c.id)):[...S.cuts,...ids.filter(i=>!S.cuts.some(c=>c.id===i)&&cutCopies.has(i)).map(i=>cutCopies.get(i))]; const at=S.sheet.id;
+  for(const h of S.history) if(on.has(h.id)) h.off=off;
+  for(const id of ids) cutQueue=cutQueue.then(async()=>{if(S.sheet.id!==at) return; const h=S.history.find(h=>h.id===id)||{}; try{await call('/sheet',{do:'cut',id,verdict:h.verdict||'',note:h.note||'',off})}catch(e){oops(e); await freshBed(await call('/state'))}});
+}
 function commit(next,why){                          // every edit goes through here
-  if(next.shapes===doc.shapes&&next.layers===doc.layers) return; past.push([doc,sel]); if(past.length>300) past.shift(); future=[]; doc=next; changed();
+  if(next.shapes===doc.shapes&&next.layers===doc.layers) return; const now=new Set(next.shapes.map(s=>s.id)), gone=doc.shapes.filter(s=>s.cut&&!now.has(s.id)&&S.cuts.some(c=>c.id===s.cut)).map(s=>s.cut), fixed=next.shapes.some(s=>s.cut&&!doc.shapes.includes(s));
+  past.push([doc,sel,gone.length?{ids:gone,off:true,sheet:S.sheet.id}:null]); if(past.length>300) past.shift(); future=[]; doc=next; if(gone.length) cutsOff(gone,true); changed(); if(fixed) say('bad','Cuts stay where they were cut. You can only delete them.');
 }
 const edit=(f,more=[],keep=()=>true)=>{const on=new Set(sel); commit({...doc,shapes:[...doc.shapes.filter(s=>!on.has(s.id)||keep(s)).map(s=>on.has(s.id)?f(s):s),...more]})};
 function add(shapes,select=true){commit({...doc,shapes:[...doc.shapes,...shapes]}); if(select) pick(shapes.map(s=>s.id))}
 function swap(list,shapes){const off=new Set(list.map(s=>s.id)); let i=doc.shapes.findIndex(s=>off.has(s.id)); const rest=doc.shapes.filter(s=>!off.has(s.id)); if(i<0) i=rest.length; commit({...doc,shapes:[...rest.slice(0,i),...shapes,...rest.slice(i)]}); pick(shapes.map(s=>s.id))}
-function undo(from,to){if(!from.length) return; to.push([doc,sel]); [doc,sel]=from.pop(); changed()}
+function undo(from,to){if(!from.length) return; const [d,s,o]=from.pop(), op=o?.sheet===S.sheet.id?o:null; to.push([doc,sel,op]); doc=d; sel=s; if(op) cutsOff(op.ids,from===past?!op.off:op.off); changed()}
 function pick(list){const have=new Set(doc.shapes.map(s=>s.id)); sel=[...new Set(list)].filter(i=>have.has(i)); const s=shape(sel[sel.length-1]); if(s&&layerOf(s).role!=='stock') active=s.layer; panels(); draw()}
-function changed(){Loose.hide(); const have=new Set(doc.shapes.map(s=>s.id)); sel=sel.filter(i=>have.has(i)); if(!doc.layers.some(l=>l.id===active&&l.role!=='stock')) active=doc.layers.find(l=>l.role==='cut').id; tool?.changed?.(); panels(); draw(); check(); keepSafe()}
+function changed(){Loose.hide(); syncCuts(); const have=new Set(doc.shapes.map(s=>s.id)); sel=sel.filter(i=>have.has(i)); if(!doc.layers.some(l=>l.id===active&&l.role!=='stock')) active=doc.layers.find(l=>l.role==='cut').id; tool?.changed?.(); panels(); draw(); check(); keepSafe()}
 const xf=(s,M)=>{                                    // move, scale or turn a shape; plain rectangles keep their corner radius
   const m=G.mul(M,s.m); if(s.t==='rect'&&!m[1]&&!m[2]&&(Math.abs(m[0])!==1||Math.abs(m[3])!==1)) return {...s,m:[Math.sign(m[0]),0,0,Math.sign(m[3]),m[4],m[5]],p:{...s.p,w:s.p.w*Math.abs(m[0]),h:s.p.h*Math.abs(m[3])},...(s.start?{start:[s.start[0]*Math.abs(m[0]),s.start[1]*Math.abs(m[3])]}:{})}; return {...s,m}};
 const transform=M=>edit(s=>xf(s,M));
 
 // ------------------------------------------------ keeping, saving, opening
-function pack(d=doc){const geos={}; return {metalfab:2,layers:d.layers,active,shapes:d.shapes.map(({geo,...s})=>geo?(geos[geoId(geo)]=geo.paths,{...s,geo:geoId(geo)}):s),geos}}
+function pack(d=doc){const geos={}; return {metalfab:2,layers:d.layers,active,shapes:d.shapes.filter(s=>!s.cut).map(({geo,...s})=>geo?(geos[geoId(geo)]=geo.paths,{...s,geo:geoId(geo)}):s),geos}}
 function unpack(d){
   if(d.metalfab!==2||!Array.isArray(d.shapes)||!Array.isArray(d.layers)) throw Error("that isn't a job saved by this program");
   const g={}; for(const k in d.geos) g[k]={paths:d.geos[k]}; const base=newLayer('x');
@@ -122,7 +138,7 @@ async function save(as,overwrite=false){                // savedAs = the job thi
     r.gcode?say('ok','Saved '+r.gcode,['The drawing is beside it, so you can open it again and change it.']):say('bad',`Saved the drawing, but there's no G-code: ${r.why}`);
   }catch(e){oops(e)}
 }
-const leave=async()=>doc===saved||!doc.shapes.some(s=>layerOf(s).role!=='stock')||(await ask('Leave this drawing?','It has changes that aren\'t saved.',[],[['Leave it','y'],['Go back','']]))?.button==='y';
+const leave=async()=>doc===saved||!doc.shapes.some(s=>!['stock','done'].includes(layerOf(s).role))||(await ask('Leave this drawing?','It has changes that aren\'t saved.',[],[['Leave it','y'],['Go back','']]))?.button==='y';
 async function openJob(name){try{const r=await call('/job',{name}); unpack(r.doc); jobName=savedAs=name; changed(); wholeBed()}catch(e){oops(e)}}
 async function browse(){
   try{const r=await call('/jobs'); if(!r.jobs.length) return say('','No saved jobs yet. Open drawing brings in DXF, SVG, LightBurn, Illustrator and PDF files.');
@@ -203,10 +219,10 @@ function paint(){
   const px=1/view.k; ctx.setTransform(1,0,0,1,0,0); ctx.fillStyle='#0e0f10'; ctx.fillRect(0,0,W,H); ctx.setTransform(dpr*view.k,0,0,dpr*view.k,-view.x*view.k*dpr,-view.y*view.k*dpr);
   ctx.fillStyle='#17191b'; ctx.fillRect(0,0,BED,BED); if(lesson) Lesson.steel(); if(show.photo&&photo.complete&&photo.naturalWidth) ctx.drawImage(photo,0,0,BED,BED); if(overlay){ctx.drawImage(overlay.c,overlay.x,overlay.y,overlay.w,overlay.h); ctx.strokeStyle='#ff2d2d'; ctx.lineWidth=2*px; ctx.strokeRect(overlay.x,overlay.y,overlay.w,overlay.h)} const spot=aimRect()||!overlay&&awaited; if(spot){if(aiming){ctx.fillStyle='rgba(255,45,45,.12)'; ctx.fillRect(...spot)} ctx.strokeStyle='#ff2d2d'; ctx.lineWidth=2*px; ctx.strokeRect(...spot)}
   const seen=b=>b&&b.x<=view.x+r.width*px&&b.x+b.w>=view.x&&b.y<=view.y+r.height*px&&b.y+b.h>=view.y;
-  if(show.cuts) for(const c of apart?S.cuts:[...S.cuts,...practiceCuts]){ctx.fillStyle=practiceCuts.includes(c)?'#4a2200cc':'#000b'; ctx.fill(solidPath(c)); ctx.strokeStyle=practiceCuts.includes(c)?'#ff9a4d':'#aab0b6'; ctx.lineWidth=px; ctx.stroke(cutPaths(c))}
+  if(show.cuts&&(apart||doc.layers.find(l=>l.role==='done')?.show!==false)) for(const c of apart?S.cuts:[...S.cuts,...practiceCuts]){ctx.fillStyle=practiceCuts.includes(c)?'#4a2200cc':'#000b'; ctx.fill(solidPath(c)); ctx.strokeStyle=practiceCuts.includes(c)?'#ff9a4d':'#aab0b6'; ctx.lineWidth=px; ctx.stroke(cutPaths(c))}
   if(show.grid) grid(r,px);
   if(apart) return Loose.paint(px);
-  const on=new Set(sel), live=player||run?.live, list=doc.shapes.filter(s=>visible(s)&&seen(boxOf(s)));
+  const on=new Set(sel), live=player||run?.live, list=doc.shapes.filter(s=>visible(s)&&(!s.cut||show.cuts)&&seen(boxOf(s)));
   if(show.fill){const f=new Path2D(); for(const s of list) if(layerOf(s).role==='cut') f.addPath(pathOf(s)); ctx.fillStyle='#c9d2da66'; ctx.fill(f,'evenodd')}
   for(const s of list) if(layerOf(s).role==='keep'){ctx.globalAlpha=KEEPSHADE; ctx.fillStyle=layerOf(s).color; ctx.fill(pathOf(s))}
   ctx.globalAlpha=live?.3:1; const real=!live&&show.path&&made, close=real&&nearLine();
@@ -214,7 +230,7 @@ function paint(){
   ctx.setLineDash([]); ctx.globalAlpha=1;
   if(trouble?.at){const [x,y]=trouble.at; ctx.strokeStyle='#ff2d2d'; ctx.lineWidth=2.5*px; ctx.beginPath(); ctx.arc(x,y,14*px,0,7); ctx.stroke()}
   if(player) timeDraw(player.moves,player.t,px); else if(run?.live) timeDraw(run.moves,run.at,px); else if(real) realCut(made,px,close);
-  if(!player){tool?.draw?.(px)}
+  if(!player){tool?.draw?.(px)} drawPlus(px);
   for(const g of guides){ctx.strokeStyle='#ff4fd8'; ctx.lineWidth=px; ctx.beginPath(); ctx.moveTo(g[0],g[1]); ctx.lineTo(g[2],g[3]); ctx.stroke()}
   if(trouble&&!trouble.warn&&trouble.ids.size) setTimeout(draw,420);
 }
@@ -282,7 +298,7 @@ function panels(){
   settings(); shapePanel(); bar(); for(const [id,b] of Object.entries(toolButtons)) b.setAttribute('aria-pressed',tool?.id===id); menuState?.(); Lesson.welcome();
 }
 function toLayer(l){                                // clicking a layer moves the selection to it, as in LightBurn
-  active=l.id; const can=s=>unlocked(s)&&layerOf(s).role!=='stock'; if(!picked().some(s=>s.layer!==l.id&&can(s))){draw(); return panels()}
+  active=l.id; const can=s=>unlocked(s)&&!s.cut&&layerOf(s).role!=='stock'; if(!picked().some(s=>s.layer!==l.id&&can(s))){draw(); return panels()}
   if(l.lock||!l.show){panels(); return say('bad',`${l.name} is ${l.lock?'locked':'hidden'}, so the selected shapes weren't moved. ${l.lock?'Unlock':'Show'} it first.`)}
   edit(s=>can(s)?{...s,layer:l.id}:s);
 }
@@ -299,7 +315,7 @@ const nozzleName=n=>n?.replace(/^ordinary (.+)/,'$1 cutting');      // Studio sh
 function manual(){const l=doc.layers.find(l=>l.id===active&&l.role==='cut')||doc.layers.find(l=>l.role==='cut'&&l.on), h=l&&handOf(l); const over=h?.psi>S.max_psi; $('manual').replaceChildren(...[['Focus',h?.focus],['Air',h&&`${h.psi} PSI`,over],['Nozzle',nozzleName(h?.nozzle)]].map(([a,v,bad])=>el('div',{title:bad?'More than your compressor gives':'Set this at the machine'},el('dt',{textContent:a}),el('dd',{textContent:v??'–',className:bad?'bad':''}))))}
 function settings(){
   const l=doc.layers.find(l=>l.id===active)||doc.layers[0]; manual(); $('layerName').textContent=l.name; const box=$('settings');
-  if(l.role!=='cut'){box.replaceChildren(el('p',{className:'note',textContent:l.role==='keep'?'Never cut. Draw round an area, and parts stay out of it.':'Never cut.'})); return}
+  if(l.role!=='cut'){box.replaceChildren(el('p',{className:'note',textContent:l.role==='keep'?'Never cut. Draw round an area, and parts stay out of it.':l.role==='done'?'What has been cut from this sheet. Parts stay out of it. Delete one here if it didn\'t really cut.':'Never cut.'})); return}
   const set=k=>v=>setLayer(l.id,{[k]:v}), i=doc.layers.indexOf(l), m=S.materials[l.material], fixed=(label,k,o)=>{const f=field(label,l[k],set(k),o); if(m?.tested){f.querySelector('input').disabled=true; f.title='Locked. Press Copy to change to try other numbers.'} return f};
   box.replaceChildren(el('div',{className:'fields'},field('Material',l.material,k=>setLayer(l.id,{material:k,hand:undefined,...cutOf(S.materials[k])}),{wide:true,options:Object.entries(S.materials).map(([k,m])=>[(m.tested?'🔒 ':'')+m.title,k])}),
     fixed('Speed, mm/s','speed',{min:1,max:400}),fixed('Power, %','power',{min:1,max:100}),fixed('Height, mm','height',{min:.1,max:20}),fixed('Kerf, mm','kerf',{min:0,max:2,title:'Width of the slot the laser leaves. Half goes on the scrap side.'})),

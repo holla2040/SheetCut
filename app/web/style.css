@@ -16,6 +16,9 @@ button.main{background:var(--accent);border-color:var(--accent);color:#fff;font-
 button.icon{padding:4px;width:30px;height:30px;display:inline-grid;place-items:center}
 button.icon svg,#tools svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linejoin:round;stroke-linecap:round}
 [aria-pressed=true]{border-color:var(--accent);color:var(--accent)}
+#mCal:not([aria-pressed=true]){background:#6b7076;border-color:#6b7076;color:#fff}
+#mCal.good:not([aria-pressed=true]){background:#1f8f45;border-color:#1f8f45;color:#fff}
+#mCal.failed:not([aria-pressed=true]){background:#c62828;border-color:#c62828;color:#fff}
 :focus-visible{outline:2px solid var(--accent);outline-offset:1px}canvas:focus-visible{outline:none}
 #menus{display:flex}#menus>div{position:relative}#menus>div>button{border-color:transparent;background:none}
 .menu{position:absolute;top:100%;left:0;z-index:20;min-width:270px;max-height:78vh;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:7px;padding:5px;box-shadow:0 8px 28px #0005}
@@ -63,6 +66,7 @@ dialog h2{font-size:17px;margin:0 0 6px}dialog p{margin:0 0 12px}dialog p:empty{
 .keys{display:flex;gap:16px;flex-wrap:wrap;margin-top:4px;font-size:13px;color:var(--soft)}.key{display:flex;gap:6px;align-items:center}.key i{width:14px;height:14px;border-radius:3px;border:1px solid #0006}
 #coach{position:absolute;z-index:5;left:50%;bottom:22px;transform:translateX(-50%);width:min(560px,94%);background:var(--panel);border:1px solid var(--line);border-top:4px solid var(--accent);border-radius:10px;padding:14px 18px;box-shadow:0 10px 34px #0008;font-size:16px;line-height:1.45}
 #coach[data-kind=note]{bottom:auto;top:46px}#coach h2{font-size:19px;margin:0 0 4px}#coach p{margin:0 0 12px}#coach .bad{color:var(--bad)}#coach .step{color:var(--soft);font-size:13px}#coach .row{justify-content:flex-end}#coach .row .step{margin-right:auto}
+#sizer input{position:fixed;z-index:15;pointer-events:none;box-sizing:content-box;field-sizing:content;min-width:1ch;width:auto;height:14px;min-height:0;margin:0;padding:0 2px;border:1px solid #000;border-radius:0;background:#fff;color:#000;font-size:12px;line-height:14px;text-align:center;outline:0}#sizer input[hidden]{display:none}#sizer input:focus{border-color:#ff7a00}
 #ghost{position:fixed;left:0;top:0;width:30px;height:30px;z-index:50;pointer-events:none;transition:transform .8s ease-in-out;filter:drop-shadow(0 2px 3px #000a)}#ghost svg{fill:#fff;stroke:#111;stroke-width:1.4}
 body.lesson :is(header,#bar,#tools){opacity:.4}
 body.lesson #sideTop>details:not(#pShape),body.lesson #hint,body.lesson #say ul,body.lesson #practice :is(.more,.fields,#log,.note,#pCancel,#pStop),body.lesson #pPractice.off,body.lesson #practice .row:not(:has(#pLoad)){display:none}

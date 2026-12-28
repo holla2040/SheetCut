@@ -20,6 +20,7 @@ SLOW, PARK = 1500, 3000             # mm/min; Studio itself uses 9600
 STEP = 50.0
 PARAM = "/v1/peripheral/param"
 HOMES = ({"action": "go_home_z", "waitTime": 0}, {"action": "go_home", "waitTime": 0})      # as Studio sends them, head up first
+CALIBRATE = {"type": "calibration"}, {"action": "start"}       # the height sensor, as Studio sends it. This "start" can't start a job: jobs start at /v1/processing
 SHOTS = {"main": "global_calib.json", "deep": "local_calib.json"}
 
 
@@ -40,6 +41,8 @@ def fine(method, url, params, data):
         return params == {"type": "laser_head"} and data == {"action": "get_coord"}
     if what == ("PUT", PARAM) and params == {"type": "fill_light"}:
         return set(data) == {"action", "idx", "value"} and data["action"] == "set_bri" and data["idx"] in (2, 3) and n(data["value"], 0, 255)
+    if what == ("PUT", PARAM) and (params, data) == CALIBRATE:
+        return True
     if what == ("PUT", PARAM) and params == {"type": "laser_head"} and data in HOMES:
         return True
     if what == ("PUT", PARAM) and params == {"type": "laser_head"}:
@@ -189,6 +192,42 @@ class Head(Cutter):
 
     def park(self):
         return self.go(y=0, f=PARK)
+
+    def calibrate(self, x, y, tell=lambda t: None):
+        """Goes to a spot over solid metal and calibrates the height sensor there. The nozzle comes down to the sheet. -> the cutter's result
+
+        If it fails the head is left where it is, for someone to look at."""
+        tell("Moving to the calibration spot")
+        self.go(x, y, PARK)
+        self.resting()
+        self.events = []
+        tell("Calibrating the height sensor")
+        self.ask("PUT", PARAM, *map(dict, CALIBRATE))
+        end, result = time.time() + 60, None
+        while result is None:
+            if time.time() > end:
+                raise JobError("the cutter never said the calibration finished. Look at the machine before moving the head")
+            time.sleep(0.2)
+            _, alarms = self.status()
+            events, self.events = self.events, []
+            for _, d in events:
+                if d.get("module") == "CAP_CALIBRATION" and d.get("type") == "PROGRESS":
+                    tell(f"Calibrating the height sensor, {str(d.get('info'))[:3]}%")
+                elif d.get("module") == "CAP_CALIBRATION" and d.get("type") == "RESULT":
+                    result = d.get("info")
+            if result is None and alarms and alarms != "[]":
+                raise JobError("the cutter has an alarm, so the height sensor isn't calibrated. Look at the machine before moving the head")
+        if isinstance(result, str):
+            try:
+                result = json.loads(result)
+            except ValueError:
+                pass
+        if not isinstance(result, dict) or result.get("type") != "success":
+            raise JobError(f"the height sensor calibration failed ({str(result)[:80]}). Look at the machine before moving the head")
+        while self.status()[0].get("mode") not in RESTING and time.time() < end:
+            time.sleep(0.2)
+        self._go("z", SLOW, {"z": 0})
+        return str(result.get("result"))[:20]
 
     # ---- looking
     def _light(self, idx, value):
