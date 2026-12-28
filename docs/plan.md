@@ -6,9 +6,12 @@ Draft, 2026-12-27.
 The app is `SheetCut.cmd` on Windows, or `app/server.py` on Linux; see `docs/user-guide.md`. It has a pretend cutter for practice and **cannot reach the real one**.
 **Added later that evening:** the laser path and lead-ins drawn over the drawing, cloned layers, locked materials, and use from other PCs on the network.
 **Added after LightBurn's:** an MCP server, so an AI assistant can work on the open drawing. If step 4 is built, it must not get a Load tool.
-**Not built:** steps 3 and 4 (connect and load), new photos, history of real cuts, test-piece sets. No file saved by the app has been cut yet.
+**Not built:** steps 3 and 4 (connect and load), new snapshots, history of real cuts, test-piece sets. No file saved by the app has been cut yet.
 
 ## To do
+
+**Words:** a **snapshot** comes from the cutter's own cameras: the **bed snapshot** is the app's background, the **close-up snapshot** is one patch.
+A **picture** is an image file you bring in yourself, such as artwork to trace.
 
 Added 2026-12-27, roughly in the order to do them. None is started.
 
@@ -20,17 +23,13 @@ Added 2026-12-27, roughly in the order to do them. None is started.
 
 **Camera and machine**
 
-- [ ] **New photo button.** Takes a whole-bed photo with the `main` camera, flattens it to bed mm and swaps the background. The flattening was a
+- [ ] **New snapshot button.** Takes a bed snapshot with the `main` camera, flattens it to bed mm and swaps the background. The flattening was a
   one-off script, so it has to be written into the app. The sheet outline and old cuts need a way to be updated too.
   **The head has to move out of the frame first.** Studio does it by sending Z to 0, then Y to 0 (`docs/characterization.md` section 9). We have
-  never sent a move, so this needs the same careful first test as jogging, below, and only when the cutter is idle. Check in the first photo
+  never sent a move, so this needs the same careful first test as jogging, below, and only when the cutter is idle. Check in the first snapshot
   that the arm no longer hides the front right corner.
-- [ ] **Find the sheet and its holes from the photo,** using the trace code already in the app. Comes after the New photo button. Shows the outline
-  and holes it found for you to correct and accept, then uses them for Fit on stock and the checks. One darkness level won't do for the whole
-  bed: the light is uneven, slats show through the holes and the arm hides part of it. The flattened photo is only good to a few mm, so keep a margin,
-  and prefer the exact shape where we have the job that cut the hole.
 - [ ] **Live camera view.** First find out whether the cutter's `media_stream` channel carries video; it hasn't been tried. If not, repeated stills.
-- [ ] **Jog the head from the app.** Would also park the arm for photos. The commands (`go_to`, `go_home`) were read in Studio's code and never sent.
+- [ ] **Jog the head from the app.** Would also park the arm for snapshots. The commands (`go_to`, `go_home`) were read in Studio's code and never sent.
   Needs its own test: laser off, clear bed, small slow steps, someone at the machine. Decide first who may jog, since the app has no login.
 - [ ] **Connect and Load** (steps 3 and 4 below). Status, live air pressure, a pre-cut checklist, Load and Cancel. The cut still starts with the
   button on the machine. AI assistants must not get a Load tool.
@@ -41,18 +40,29 @@ Added 2026-12-27, roughly in the order to do them. None is started.
 **Better cuts**
 
 - [ ] **Test-piece sets** (step 6): speed, focus and air pieces for a new gauge. Only 22 ga is proven.
+- [ ] **Rapids that avoid tip-ups.** A freed piece can tip on a slat and stand up, and the head can hit it. Route each jog around pieces and
+  cutouts that are already cut free instead of straight across them, and choose the cutting order and end points so there is less to cross. Where there is
+  no way round, warn. Show the new routes in the path view and Preview. Today every jog is a straight line, and our files have no lift between cuts:
+  height follow stays on. Studio's estimator has a "leapfrog" lift turned on, but whether the machine lifts by itself is unknown; watch for it at the shop.
 - [ ] **Curved lead-out,** for the end of the cut, where the head still slows to a stop on the finished edge. Cut the curved lead-in on metal first.
 - [ ] **More warnings:** small cutouts that could tip up, thin metal between cuts, detail too fine to reach the set speed.
 - [ ] **Slow start and pierce settings.** `tools/metalfab_gcode.py` has both; the app doesn't. For thicker metal.
 - [ ] **Shared cut lines** between neighboring parts.
+- [ ] **Find the sheet and its holes from the snapshot,** using the trace code already in the app. Comes after the New snapshot button. Shows the outline
+  and holes it found for you to correct and accept, then uses them for Fit on stock and the checks. One darkness level won't do for the whole
+  bed: the light is uneven, slats show through the holes and the arm hides part of it. The flattened snapshot is only good to a few mm, so keep a margin,
+  and prefer the exact shape where we have the job that cut the hole.
 
 **Drawing**
 
-- [ ] **Trace bitmap in the menu.** Tracing works, but only by dropping a picture on the bed or through Open drawing. Give it its own menu item,
-  show the picture on the bed behind the traced lines, and let it be traced again with other settings.
 - [ ] Text along any path.
 - [ ] Variable text, such as serial numbers.
 - [ ] Open `.lbrn`, `.ai` and `.pdf` files.
+
+**Later, in another session: image processing**
+
+- [ ] **Trace bitmap in the menu.** Tracing works, but only by dropping a picture on the bed or through Open drawing. Give it its own menu item,
+  show the picture on the bed behind the traced lines, and let it be traced again with other settings.
 
 ## Goal
 
@@ -68,15 +78,15 @@ All proven on your cutter on 2026-12-27 (details in `docs/characterization.md`).
 | Read DXF and SVG, make G-code | `metalfab_gcode.py` | 13 parts cut, up to 147 outlines |
 | 22 ga settings | `22ga` preset | clean on straight sides, a 1/4 in hole and fine detail |
 | Check, load, watch, cancel | `metalfab_load.py` | every cut today, plus one load-and-cancel |
-| Photos from both cameras | `metalfab_snap.py` | works; the head has to be where the camera can see |
-| Close-up photo in bed mm | `metalfab_overlay.py` | about 0.2 mm on one square |
-| Whole-bed photo in bed mm | one-off script | good to a few mm at best; not checked properly |
+| Snapshots from both cameras | `metalfab_snap.py` | works; the head has to be where the camera can see |
+| Close-up snapshot in bed mm | `metalfab_overlay.py` | about 0.2 mm on one square |
+| Bed snapshot in bed mm | one-off script | good to a few mm at best; not checked properly |
 
 So the app is mostly a screen on top of parts that exist.
 
 ## The main screen
 
-- **Middle: the bed.** The latest whole-bed photo, straightened, with a mm grid. Your parts are drawn on top in place, and past cuts are greyed.
+- **Middle: the bed.** The latest bed snapshot, straightened, with a mm grid. Your parts are drawn on top in place, and past cuts are greyed.
 - **Left: parts.** Open a DXF or SVG, then drag, rotate, scale to a width, or make copies.
 - **Right: material.** Pick "22 ga steel, air" and the settings fill in. Focus, air pressure and nozzle show as **set by hand**.
 - **Bottom: checks and one button, Load.** The button stays off until the checks pass. Beside it: cutter status, live air pressure, Cancel.
@@ -130,9 +140,9 @@ Each step is useful by itself, and you try it before the next one starts.
 
 | | Step | Done when | Uses the cutter? |
 |---|---|---|---|
-| 1 | **See and place.** Bed view, open a drawing, drag, scale, rotate, copies, pick material, save the G-code | The skull and the coupon come out the same as today's files | No; uses saved photos |
+| 1 | **See and place.** Bed view, open a drawing, drag, scale, rotate, copies, pick material, save the G-code | The skull and the coupon come out the same as today's files | No; uses saved snapshots |
 | 2 | **Checks.** Everything in the table above that needs only the drawing | Each check catches a drawing made to trip it | No |
-| 3 | **Connect.** Status, live air pressure, new photos | Matches what the machine shows | Reads and photos |
+| 3 | **Connect.** Status, live air pressure, new snapshots | Matches what the machine shows | Reads and snapshots |
 | 4 | **Load.** Checklist, Load, watch, Cancel | One load-and-cancel, then one coupon cut by you | Yes, with your OK each time |
 | 5 | **Sheets and history** | A part fits between old cuts on a used sheet | Yes |
 | 6 | **Materials.** Built-in test-piece sets, like today's, for new gauges | A second gauge tuned from start to finish | Yes |
@@ -143,8 +153,8 @@ Later, if you want them: automatic nesting, shared cut lines, text, power that d
 
 | Risk | Plan |
 |---|---|
-| The whole-bed photo isn't accurate enough to place parts tightly | Measure it first against today's holes. Keep a margin, and use the close-up camera for tight spots |
-| The gantry hides part of the bed | Move it by hand before a photo, or combine two photos |
+| The bed snapshot isn't accurate enough to place parts tightly | Measure it first against today's holes. Keep a margin, and use the close-up camera for tight spots |
+| The gantry hides part of the bed | Move it by hand before a snapshot, or combine two |
 | A firmware update changes the protocol | Hold off on updates, or repeat the load-and-cancel test after each one |
 | A network drop cancels a cut partway | Retry for a few seconds before giving up. Today's loader gives up at once |
 | The real motion limits differ from Studio's time estimate | Treat times and speeds as estimates until measured |

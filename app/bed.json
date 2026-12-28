@@ -31,10 +31,10 @@
    537
   ]
  ],
- "stock_note": "The part of the 22 ga sheet seen in the photo or already cut into. The front right corner was hidden behind the machine's arm, so it's left out until you check it.",
+ "stock_note": "The part of the 22 ga sheet seen in the bed snapshot or already cut into. The front right corner was hidden behind the machine's arm, so it's left out until you check it.",
  "cuts": [
   {
-   "name": "First skull and roses, cut 2026-12-26 (fitted to the photo, within about 1 mm)",
+   "name": "First skull and roses, cut 2026-12-26 (fitted to the bed snapshot, within about 1 mm)",
    "file": "parts/skull-roses-100mm.gcode.txt",
    "move": [
     69.39,
@@ -42,7 +42,7 @@
    ]
   },
   {
-   "name": "First 30 mm square (position from the photo, approximate)",
+   "name": "First 30 mm square (position from the bed snapshot, approximate)",
    "rect": [
     457.9,
     216.6,

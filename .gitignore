@@ -10,3 +10,5 @@ parts/skull-roses-*
 jobs/Example skull and name tag.*
 # old screen, no longer used
 app/index.html
+# your own saved jobs and materials; the example already in git stays tracked
+jobs/*

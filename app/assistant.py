@@ -49,7 +49,7 @@ TOOLS = [
     tool("get_shapes", "Shapes with id, kind, layer, group and bounding box. A part's holes are separate shapes.",
          dict(ids=IDS, layer=words("Only this layer id"), selected={**YES, "description": "Only what the user has selected"}, offset=no(0, 1e6, kind="integer"), limit=no(1, 500, "Default 100", "integer")), reads=True),
     tool("export_shapes", "Shapes as one SVG, in millimeters. To edit an outline: export, change it, import_drawing in the same place, delete the original.", dict(ids=IDS), ["ids"], reads=True),
-    tool("get_picture", "A picture of the bed: photo, earlier cuts, drawing, and, if the job passes its check, the laser path in green and jogs in dashed magenta, unless the user has hidden them.",
+    tool("get_picture", "An image of the bed: bed snapshot (from the cutter's camera), earlier cuts, drawing, and, if the job passes its check, the laser path in green and jogs in dashed magenta, unless the user has hidden them.",
          dict(x=no(0, 610), y=no(0, 610), w=no(1, 610), h=no(1, 610)), reads=True),
     tool("check_job", "Builds the cutting file in memory and reports problems, warnings, cut length and estimated time. Saves nothing.", reads=True),
     tool("find_fonts", "Installed fonts whose name contains some text.", dict(name=words("Part of the name")), ["name"], reads=True),

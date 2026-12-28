@@ -37,10 +37,10 @@ It works on the open drawing. It can't save, load a job or change a material. Mo
 | | |
 |---|---|
 | `app` | The program |
-| `tools` | Command-line tools: make G-code, check and load it, take photos |
+| `tools` | Command-line tools: make G-code, check and load it, take snapshots |
 | `jobs` | Saved jobs, with one example |
 | `examples` | The test pieces cut on 2026-12-27 |
-| `captures` | Photos, calibration and xTool Studio's own files, used by the tests |
+| `captures` | Snapshots, calibration and xTool Studio's own files, used by the tests |
 | `docs/reference` | Gauge chart, air-pressure test sheet, a sample Studio project and readings from the machine |
 
 ## Tests

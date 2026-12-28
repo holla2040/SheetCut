@@ -80,21 +80,21 @@ Then open one of your own drawings: drop a DXF, an SVG or a picture onto the bed
 
 ## Compared with LightBurn
 
-**Here:** layers with their own settings, DXF and SVG in and out, all the drawing and point-editing tools above, text in any installed TrueType font, bent text, alignment, copies, welding, offset, automatic inside/outside, lead-ins, tabs, picture tracing, cut preview, bed photo, packing onto leftover stock.
+**Here:** layers with their own settings, DXF and SVG in and out, all the drawing and point-editing tools above, text in any installed TrueType font, bent text, alignment, copies, welding, offset, automatic inside/outside, lead-ins, tabs, picture tracing, cut preview, bed snapshot, packing onto leftover stock.
 
 **Not here:**
 - Engraving, fills and photo engraving. This app only cuts.
 - Text along any path (it bends to an arc only), variable text, barcodes.
 - Opening `.lbrn`, `.ai` or `.pdf` files. Export those as SVG or DXF.
 - Corner-warp, mesh deform, rotary, print and cut.
-- Moving the head, new camera photos, or loading the real cutter from this screen.
+- Moving the head, new bed snapshots, or loading the real cutter from this screen.
 
 ## Before any of this cuts real metal
 
 - Files from this app pass the same checks as the ones that cut well on 2026-12-27, but **no file saved by this app has been cut yet**. Start with a small part.
-- The machine's arm hides the front right corner of the sheet in the photo. I left that corner out of the sheet's outline, the dashed blue line. **Arrange > Adjust sheet outline** lets you change it; pick it again when you're done.
-- Parts can be placed under the arm's shadow, where the photo shows nothing. Look at the sheet before you trust those spots.
-- The photo is from 2026-12-27. If the sheet has moved since, the old cuts on the map are in the wrong place.
+- The machine's arm hides the front right corner of the sheet in the bed snapshot (the background, taken by the cutter's camera). I left that corner out of the sheet's outline, the dashed blue line. **Arrange > Adjust sheet outline** lets you change it; pick it again when you're done.
+- Parts can be placed under the arm's shadow, where the snapshot shows nothing. Look at the sheet before you trust those spots.
+- The bed snapshot is from 2026-12-27. If the sheet has moved since, the old cuts on the map are in the wrong place.
 - Times are estimates.
 
 ## Known bugs
@@ -114,6 +114,6 @@ Then open one of your own drawings: drop a DXF, an SVG or a picture onto the bed
 | `app` | The program |
 | `tools` | The command-line loader used on 2026-12-27, which does talk to the real cutter |
 | `examples`, `parts` | The test pieces and the skull cut on 2026-12-27. The skull artwork isn't in the public repository |
-| `captures` | Photos, calibration and Studio's own files, used by the tests |
+| `captures` | Snapshots, calibration and Studio's own files, used by the tests |
 | `docs/characterization.md` | Everything measured about the machine |
 | `docs/plan.md` | What's built and what's next |
