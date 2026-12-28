@@ -100,7 +100,7 @@ The map belongs to the sheet on the bed: its outline, its snapshot and every cut
 | Exact size and position | Boxes along the top. They take sums and inches: `100/3`, `1.5in`, `3/8"` |
 | Pan and zoom | Hold Space or the middle button and drag; wheel to zoom |
 
-**The bed shows three lines:** your drawing in its layer color, the jogs between cuts in dashed magenta with arrows for the direction, and the path the laser really takes, lead-in included, in bright green. An arrow marks the side each lead-in is on; zoom in and it becomes the real lead-in. A white dot marks where the first cut starts. **Hide path** at the top turns the path and jogs off. The jog from wherever the head is parked to the first cut isn't shown, because the head can be anywhere when you press the button.
+**The bed shows three lines:** your drawing in its layer color, the jogs between cuts in dashed yellow with arrows for the direction, and the path the laser really takes, lead-in included, in bright green. An arrow marks the side each lead-in is on; zoom in and it becomes the real lead-in. A white dot marks where the first cut starts. **Hide path** at the top turns the path and jogs off. The jog from wherever the head is parked to the first cut isn't shown, because the head can be anywhere when you press the button.
 
 **A different lead-in or overcut for some shapes:** press **Clone layer**, change the settings on the copy, select the shapes, then click the copy's name under Layers.
 
@@ -110,7 +110,7 @@ The map belongs to the sheet on the bed: its outline, its snapshot and every cut
 
 **Jogs go round loose pieces.** A piece that is already cut free can tip up on a slat, and the head could hit it. Where there is no way round, the job says **Check first** and that jog is drawn in red. Tabs hold a piece down.
 
-**Shared cut lines:** straight sides exactly one kerf apart are cut once. Tick **Share cut lines** in Grid of copies, or select a few parts and use **Arrange > Butt up to share cut lines**. Tabs can't be used on those parts. **Not cut on metal yet.**
+**Shared cut lines:** straight sides exactly one kerf apart are cut once. Tick **Share cut lines** in **Fit on stock** (copies of one part) or in Grid of copies, or select a few parts and use **Arrange > Butt up to share cut lines**. Tabs can't be used on those parts. **Not cut on metal yet.**
 
 **Pierce and slow start** are for thicker metal, under Cut settings. They belong to the material, so they can't be changed on a locked one. **Not cut on metal yet.**
 
@@ -133,7 +133,7 @@ The map belongs to the sheet on the bed: its outline, its snapshot and every cut
 
 **Test pieces:** **Test > Test pieces** makes a row of squares, each cut with a different speed, power, height, focus or air. Small holes along the edges number them. Focus and air are set by hand, so those pieces are cut one at a time: after each cut, use **Next test piece**, change the machine, and cut again without moving the sheet. To keep the best one, pick its layer and press **Save as material**. **Test > Work out the kerf** turns caliper measurements into a kerf.
 
-**Moving shapes to another layer:** select them and click the layer's name under **Layers**. Guides works too. To look at a layer's settings without moving anything, press Esc first.
+**You work on one layer at a time:** only shapes on the layer you've clicked under **Layers** can be selected. A group is still picked whole. **Moving shapes to another layer:** select them and click the layer's name under **Layers**. Guides works too. To look at a layer's settings without moving anything, press Esc first.
 
 **Inside or outside** is worked out for you: holes are cut on their inside, parts on their outside, and holes before the part around them. To override it, use **Cut side** on a shape, or **Cut on which side** on a layer.
 

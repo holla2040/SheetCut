@@ -185,7 +185,13 @@ def do_nest(q, bed):
     if fixed:
         ok &= ~near(stock.used([[p] for p in fixed]), gap)
     turns = {"none": (0,), "half": (0, 180), "quarter": (0, 90, 180, 270), "any": tuple(range(0, 360, 30))}[q.get("turns", "quarter")]
-    got = stock.nest(parts, ok, gap, turns, q.get("corner", "back-left"))
+    corner = q.get("corner", "back-left")
+    if q.get("share"):
+        if any(p != parts[0] for p in parts):
+            raise g.JobError("sharing cut lines works with copies of one part. Select just one")
+        kerf = planner.number(q["share"], "kerf", 0.001, 2)
+        return dict(places=stock.grid(parts[0], ok, len(parts), kerf, turns, corner))
+    got = stock.nest(parts, ok, gap, turns, corner)
     return dict(places=got)
 
 

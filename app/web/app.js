@@ -63,17 +63,17 @@ const geoId=g=>{let i=geoIds.get(g); if(!i) geoIds.set(g,i='g'+geoNext++); retur
 const layerOf=s=>doc.layers.find(l=>l.id===s.layer)||doc.layers[0];
 const shape=id=>doc.shapes.find(s=>s.id===id);
 const picked=()=>{const m=new Map(doc.shapes.map(s=>[s.id,s])); return sel.map(i=>m.get(i)).filter(Boolean)};
-const visible=s=>layerOf(s).show, editable=s=>visible(s)&&!layerOf(s).lock&&!s.lock;
+const visible=s=>layerOf(s).show, unlocked=s=>visible(s)&&!layerOf(s).lock&&!s.lock, editable=s=>unlocked(s)&&(s.layer===active||layerOf(s).role==='stock');      // only what's on the layer you're on can be picked
 const newShape=(t,more)=>({id:ids++,t,m:[1,0,0,1,0,0],layer:active,group:[],...more});
 const pathShape=(paths,more={})=>newShape('path',{geo:{paths},...more});
 const selBox=()=>G.joinBox(picked().map(boxOf));
 const family=s=>s.group.length?doc.shapes.filter(o=>o.group[0]===s.group[0]&&editable(o)).map(o=>o.id):[s.id];
 
 const NOPIERCE={pierces:[],soft_len:0,soft_speed:5,soft_height:0};
-const keepLayer=()=>({id:'keep',name:'Keep out',color:'#ffe600',...DEFAULTS,role:'keep'});      // every drawing has one
+const keepLayer=()=>({id:'keep',name:'Keep out',color:'#ff3b30',...DEFAULTS,role:'keep'});      // every drawing has one
 const DEFAULTS={role:'cut',on:true,show:true,lock:false,side:'auto',tabs:0,tab_size:0.5,overcut:0,lead_shape:'straight',lead_out:0,...NOPIERCE};
 const GUIDE='#ffffff', OLDGUIDE='#8b95a1';        // the old grey was too hard to see on the photo
-const COLORS=['#ff4d1a','#2f9bff','#9aa7ff','#ffb300','#c061ff','#00c8c8','#ff5fa2','#b08968'];
+const COLORS=['#2f7bff','#00c8c8','#9aa7ff','#ffb300','#e0dca0','#ffe600','#ff5fa2','#b08968'];
 function newLayer(name,more={}){let n=1; while(doc.layers.some(l=>l.id==='L'+n)) n++; const k=Object.keys(S.materials)[0]; return {id:'L'+n,name:name||'Cut '+n,color:COLORS[(n-1)%COLORS.length],...DEFAULTS,material:k,...cutOf(S.materials[k]),...more}}
 const cutOf=m=>({speed:m.speed,power:m.power,height:m.height,kerf:m.kerf,lead:m.lead,start:m.start,...Object.fromEntries(Object.entries(NOPIERCE).map(([k,v])=>[k,m[k]??v]))});
 function blank(){
@@ -88,7 +88,7 @@ const edit=(f,more=[],keep=()=>true)=>{const on=new Set(sel); commit({...doc,sha
 function add(shapes,select=true){commit({...doc,shapes:[...doc.shapes,...shapes]}); if(select) pick(shapes.map(s=>s.id))}
 function swap(list,shapes){const off=new Set(list.map(s=>s.id)); let i=doc.shapes.findIndex(s=>off.has(s.id)); const rest=doc.shapes.filter(s=>!off.has(s.id)); if(i<0) i=rest.length; commit({...doc,shapes:[...rest.slice(0,i),...shapes,...rest.slice(i)]}); pick(shapes.map(s=>s.id))}
 function undo(from,to){if(!from.length) return; to.push([doc,sel]); [doc,sel]=from.pop(); changed()}
-function pick(list){const have=new Set(doc.shapes.map(s=>s.id)); sel=[...new Set(list)].filter(i=>have.has(i)); const s=shape(sel[sel.length-1]); if(s&&layerOf(s).role==='cut') active=s.layer; panels(); draw()}
+function pick(list){const have=new Set(doc.shapes.map(s=>s.id)); sel=[...new Set(list)].filter(i=>have.has(i)); const s=shape(sel[sel.length-1]); if(s&&layerOf(s).role!=='stock') active=s.layer; panels(); draw()}
 function changed(){Loose.hide(); const have=new Set(doc.shapes.map(s=>s.id)); sel=sel.filter(i=>have.has(i)); if(!doc.layers.some(l=>l.id===active&&l.role!=='stock')) active=doc.layers.find(l=>l.role==='cut').id; tool?.changed?.(); panels(); draw(); check(); keepSafe()}
 const xf=(s,M)=>{                                    // move, scale or turn a shape; plain rectangles keep their corner radius
   const m=G.mul(M,s.m); if(s.t==='rect'&&!m[1]&&!m[2]&&(Math.abs(m[0])!==1||Math.abs(m[3])!==1)) return {...s,m:[Math.sign(m[0]),0,0,Math.sign(m[3]),m[4],m[5]],p:{...s.p,w:s.p.w*Math.abs(m[0]),h:s.p.h*Math.abs(m[3])},...(s.start?{start:[s.start[0]*Math.abs(m[0]),s.start[1]*Math.abs(m[3])]}:{})}; return {...s,m}};
@@ -99,7 +99,7 @@ function pack(d=doc){const geos={}; return {metalfab:2,layers:d.layers,active,sh
 function unpack(d){
   if(d.metalfab!==2||!Array.isArray(d.shapes)||!Array.isArray(d.layers)) throw Error("that isn't a job saved by this program");
   const g={}; for(const k in d.geos) g[k]={paths:d.geos[k]}; const base=newLayer('x');
-  past=[]; future=[]; sel=[]; doc={layers:d.layers.map(l=>({...base,...l,...(l.role==='guide'&&l.color===OLDGUIDE?{color:GUIDE}:{}),...(l.role==='keep'&&l.color==='#ff3b30'?{color:'#ffe600'}:{})})),shapes:d.shapes.map(s=>({...s,m:s.m||[1,0,0,1,0,0],group:s.group||[],...(s.geo?{geo:g[s.geo]}:{})})).filter(s=>s.geo||s.p)}; ids=Math.max(0,...doc.shapes.map(s=>s.id))+1; active=d.active||doc.layers[0].id;
+  past=[]; future=[]; sel=[]; doc={layers:d.layers.map(l=>({...base,...l,...(l.role==='guide'&&l.color===OLDGUIDE?{color:GUIDE}:{}),...(l.role==='cut'&&['#ff4d1a','#00e5e5','#a566ff','#ff2bd6'].includes(l.color)?{color:COLORS[0]}:{}),...(l.role==='keep'&&['#ffe600','#c4c8cc','#3d5cff'].includes(l.color)?{color:'#ff3b30'}:{})})),shapes:d.shapes.map(s=>({...s,m:s.m||[1,0,0,1,0,0],group:s.group||[],...(s.geo?{geo:g[s.geo]}:{})})).filter(s=>s.geo||s.p)}; ids=Math.max(0,...doc.shapes.map(s=>s.id))+1; active=d.active||doc.layers[0].id;
   if(!doc.layers.some(l=>l.role==='keep')) doc={...doc,layers:[...doc.layers,keepLayer()]};
   if(doc.layers.some(l=>l.id==='found')){const id=doc.layers.find(l=>l.role==='keep').id; doc={layers:doc.layers.filter(l=>l.id!=='found'),shapes:doc.shapes.map(s=>s.layer==='found'?{...s,layer:id}:s)}; if(active==='found') active=id}      // drawings from before the Keep out layer
   if(S?.stock&&sheet()&&ownStock()) doc={layers:doc.layers.map(l=>l.role==='stock'?{...l,lock:true}:l),shapes:[stockShape(),...doc.shapes.filter(s=>layerOf(s).role!=='stock')]};      // always the sheet that's on the bed now
@@ -197,6 +197,10 @@ const draw=()=>{if(!due){due=true; requestAnimationFrame(paint)}};
 const toScreen=(x,y)=>[(x-view.x)*view.k,(y-view.y)*view.k], mm=e=>{const r=canvas.getBoundingClientRect(); return [view.x+(e.clientX-r.left)/view.k,view.y+(e.clientY-r.top)/view.k]};
 const cutPaths=c=>c.p2d??=(()=>{const a=new Path2D(); for(const l of c.lines){a.moveTo(l[0],l[1]); for(let i=2;i<l.length;i+=2) a.lineTo(l[i],l[i+1])} return a})();
 const solidPath=c=>c.fill??=(()=>{const a=new Path2D(); for(let {p} of c.gone??=solids(c)) if(p.length){if(G.area(p)<0) p=[...p].reverse(); a.moveTo(...p[0]); for(const q of p) a.lineTo(...q); a.closePath()} return a})();
+const KEEPSHADE=.5, striped={}, stripes=(color,px)=>{                // slanted stripes that stay the same size on the screen at any zoom
+  const p=striped[color]??=(()=>{const t=document.createElement('canvas'), n=t.width=t.height=24, c=t.getContext('2d'); c.strokeStyle=color; c.lineWidth=8; c.beginPath(); for(const x of [-n,0,n]){c.moveTo(x-4,n+4); c.lineTo(x+n+4,-4)} c.stroke(); return ctx.createPattern(t,'repeat')})();
+  p.setTransform(new DOMMatrix().scale(px/2)); return p;
+};
 function paint(){
   due=false; if(!S) return; const r=canvas.getBoundingClientRect(), dpr=devicePixelRatio||1, W=Math.round(r.width*dpr), H=Math.round(r.height*dpr); if(canvas.width!==W||canvas.height!==H){canvas.width=W; canvas.height=H}
   const px=1/view.k; ctx.setTransform(1,0,0,1,0,0); ctx.fillStyle='#0e0f10'; ctx.fillRect(0,0,W,H); ctx.setTransform(dpr*view.k,0,0,dpr*view.k,-view.x*view.k*dpr,-view.y*view.k*dpr);
@@ -207,9 +211,9 @@ function paint(){
   if(apart) return Loose.paint(px);
   const on=new Set(sel), live=player||run?.live, list=doc.shapes.filter(s=>visible(s)&&seen(boxOf(s)));
   if(show.fill){const f=new Path2D(); for(const s of list) if(layerOf(s).role==='cut') f.addPath(pathOf(s)); ctx.fillStyle='#c9d2da66'; ctx.fill(f,'evenodd')}
-  for(const s of list) if(layerOf(s).role==='keep'){ctx.globalAlpha=.5; ctx.fillStyle=layerOf(s).color; ctx.fill(pathOf(s))}
+  for(const s of list) if(layerOf(s).role==='keep'){ctx.globalAlpha=KEEPSHADE; ctx.fillStyle=stripes(layerOf(s).color,px); ctx.fill(pathOf(s))}
   ctx.globalAlpha=live?.3:1; const real=!live&&show.path&&made, close=real&&nearLine();
-  for(const s of list){const l=layerOf(s), bad=trouble?.ids.has(s.id); ctx.strokeStyle=bad?(Math.floor(Date.now()/400)%2&&!trouble.warn?'#fff':'#ff2d2d'):l.color; ctx.lineWidth=(close&&l.role==='cut'&&l.on?4.5:on.has(s.id)?1.7:bad?2.5:1.4)*px; if(l.role==='guide'){ctx.save(); ctx.setLineDash([]); ctx.strokeStyle='#000c'; ctx.lineWidth=4.5*px; ctx.stroke(pathOf(s)); ctx.restore(); ctx.lineWidth=2.2*px} ctx.setLineDash(l.role==='stock'?[7*px,4*px]:l.role==='guide'?[8*px,4*px]:l.on?[]:[1.5*px,4*px]); if(on.has(s.id)){ctx.save(); ctx.strokeStyle='#fff'; ctx.lineWidth=(close?7:3.4)*px; ctx.globalAlpha*=.3; ctx.stroke(pathOf(s)); ctx.restore()} ctx.stroke(pathOf(s))}
+  for(const s of list){const l=layerOf(s), bad=trouble?.ids.has(s.id); ctx.globalAlpha=l.role==='keep'&&!on.has(s.id)?KEEPSHADE:live?.3:1; ctx.strokeStyle=bad?(Math.floor(Date.now()/400)%2&&!trouble.warn?'#fff':'#ff2d2d'):l.color; ctx.lineWidth=(close&&l.role==='cut'&&l.on?4.5:on.has(s.id)?1.7:bad?2.5:1.4)*px; if(l.role==='guide'){ctx.save(); ctx.setLineDash([]); ctx.strokeStyle='#000c'; ctx.lineWidth=4.5*px; ctx.stroke(pathOf(s)); ctx.restore(); ctx.lineWidth=2.2*px} ctx.setLineDash(l.role==='stock'?[7*px,4*px]:l.role==='guide'?[8*px,4*px]:l.on?[]:[1.5*px,4*px]); if(on.has(s.id)){ctx.save(); ctx.strokeStyle='#fff'; ctx.lineWidth=(close?7:3.4)*px; ctx.globalAlpha*=.3; ctx.stroke(pathOf(s)); ctx.restore()} ctx.stroke(pathOf(s))}
   ctx.setLineDash([]); ctx.globalAlpha=1;
   if(trouble?.at){const [x,y]=trouble.at; ctx.strokeStyle='#ff2d2d'; ctx.lineWidth=2.5*px; ctx.beginPath(); ctx.arc(x,y,14*px,0,7); ctx.stroke()}
   if(player) timeDraw(player.moves,player.t,px); else if(run?.live) timeDraw(run.moves,run.at,px); else if(real) realCut(made,px,close);
@@ -225,7 +229,7 @@ function grid(r,px){
   ctx.save(); const d=devicePixelRatio||1; ctx.setTransform(d,0,0,d,0,0); ctx.font='11px Segoe UI, sans-serif'; ctx.fillStyle='#9bd8f7'; const e=step===50?50:big;
   for(let v=0;v<=BED;v+=e){const [x]=toScreen(v,0), [,y]=toScreen(0,v), ox=Math.max(2,toScreen(0,0)[0]+3), oy=Math.max(11,toScreen(0,0)[1]+11); if(x>18&&x<r.width) ctx.fillText(v,x+3,oy); if(y>18&&y<r.height&&v) ctx.fillText(v,ox,y-3)} ctx.restore();
 }
-const JOG='#ff4dff';
+const JOG='#ffd000';
 function jogs(j,px){                                // the moves between cuts, laser off, with an arrow for the direction
   const a=new Path2D(), h=new Path2D(); for(const m of j.moves) if(m[0]==='rapid') for(let i=2;i+3<m.length;i+=2){const [x,y,u,v]=m.slice(i,i+4), d=Math.hypot(u-x,v-y); if(!d) continue; a.moveTo(x,y); a.lineTo(u,v);
     if(d*view.k>26){const ex=(u-x)/d, ey=(v-y)/d, c=(x+u)/2+ex*5*px, e=(y+v)/2+ey*5*px, L=11*px, s=4.5*px; h.moveTo(c,e); h.lineTo(c-ex*L-ey*s,e-ey*L+ex*s); h.lineTo(c-ex*L+ey*s,e-ey*L-ex*s); h.closePath()}}
@@ -281,7 +285,7 @@ function panels(){
   settings(); shapePanel(); bar(); for(const [id,b] of Object.entries(toolButtons)) b.setAttribute('aria-pressed',tool?.id===id); menuState?.(); Lesson.welcome();
 }
 function toLayer(l){                                // clicking a layer moves the selection to it, as in LightBurn
-  active=l.id; const can=s=>editable(s)&&layerOf(s).role!=='stock'; if(!picked().some(s=>s.layer!==l.id&&can(s))) return panels();
+  active=l.id; if(l.role!=='keep') sel=sel.filter(i=>layerOf(shape(i)).role!=='keep'); const can=s=>unlocked(s)&&layerOf(s).role!=='stock'; if(!picked().some(s=>s.layer!==l.id&&can(s))){draw(); return panels()}
   if(l.lock||!l.show){panels(); return say('bad',`${l.name} is ${l.lock?'locked':'hidden'}, so the selected shapes weren't moved. ${l.lock?'Unlock':'Show'} it first.`)}
   edit(s=>can(s)?{...s,layer:l.id}:s);
 }

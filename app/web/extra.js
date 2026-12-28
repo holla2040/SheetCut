@@ -10,7 +10,7 @@ const plainText=p=>Object.fromEntries(Object.entries(p).filter(([k])=>!OWN.inclu
 async function refilled(list,f){                    // the same shapes, with f(text) laid over their text settings
   const seen=new Map(), out=[]; for(const s of list){const more=s.t==='text'&&f(s); if(!more){out.push(s); continue} const p={...s.p,...more}, k=JSON.stringify(p); let g=seen.get(k); if(!g) seen.set(k,g=await textGeo(p)); out.push({...s,p,geo:g})} return out;
 }
-async function newDates(){const old=doc.shapes.filter(s=>dated(s)&&editable(s)); if(!old.length) return say('bad','No text here has {date} in it.'); try{const m=new Map((await refilled(old,()=>({day:today()}))).map(s=>[s.id,s])); commit({...doc,shapes:doc.shapes.map(s=>m.get(s.id)||s)})}catch(e){oops(e)}}
+async function newDates(){const old=doc.shapes.filter(s=>dated(s)&&unlocked(s)); if(!old.length) return say('bad','No text here has {date} in it.'); try{const m=new Map((await refilled(old,()=>({day:today()}))).map(s=>[s.id,s])); commit({...doc,shapes:doc.shapes.map(s=>m.get(s.id)||s)})}catch(e){oops(e)}}
 const staleDates=()=>cutting().filter(s=>dated(s)&&s.p.day&&s.p.day!==today()).length;
 function readRows(text){                            // CSV, or cells pasted from a spreadsheet
   const first=text.split('\n')[0], sep=first.includes('\t')?'\t':first.includes(';')&&!first.includes(',')?';':',', rows=[]; let row=[], cell='', quoted=false; const t=text.replace(/\r\n?/g,'\n');

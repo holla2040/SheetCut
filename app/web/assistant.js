@@ -8,11 +8,11 @@ const me=(()=>{let i=sessionStorage.getItem('metalfab-window'); if(!i) sessionSt
 addEventListener('pointerdown',()=>pressed=true,true); for(const e of ['pointerup','pointercancel','blur']) addEventListener(e,()=>pressed=false,true);
 
 const boxNow=b=>b&&{x:r3(b.x),y:r3(b.y),w:r3(b.w),h:r3(b.h)};
-const tell=s=>{const b=boxOf(s); return {id:s.id,kind:{poly:'polygon'}[s.t]||s.t,layer:s.layer,...(s.name?{name:s.name}:{}),...(s.group.length?{group:s.group[0]}:{}),...(s.side&&s.side!=='auto'?{side:s.side}:{}),...(s.t==='text'?{text:s.p.text}:{}),box:boxNow(b),...(b?{cx:r3(b.x+b.w/2),cy:r3(b.y+b.h/2)}:{}),outlines:geoOf(s).paths.length,...(geoOf(s).paths.some(p=>!p.closed)?{open:true}:{}),...(editable(s)?{}:{locked:true})}};
+const tell=s=>{const b=boxOf(s); return {id:s.id,kind:{poly:'polygon'}[s.t]||s.t,layer:s.layer,...(s.name?{name:s.name}:{}),...(s.group.length?{group:s.group[0]}:{}),...(s.side&&s.side!=='auto'?{side:s.side}:{}),...(s.t==='text'?{text:s.p.text}:{}),box:boxNow(b),...(b?{cx:r3(b.x+b.w/2),cy:r3(b.y+b.h/2)}:{}),outlines:geoOf(s).paths.length,...(geoOf(s).paths.some(p=>!p.closed)?{open:true}:{}),...(unlocked(s)?{}:{locked:true})}};
 const report=ids=>{const have=new Set(ids), l=doc.shapes.filter(s=>have.has(s.id)); return {count:l.length,box:boxNow(G.joinBox(l.map(boxOf))),shapes:l.slice(0,50).map(tell),...(l.length>50?{note:'only the first 50 are listed; get_shapes has the rest'}:{})}};
 function find(ids,change=true){
   const m=new Map(doc.shapes.map(s=>[s.id,s])), l=[...new Set(ids)].map(i=>m.get(i)||no(`there is no shape ${i}; get_shapes lists them`));
-  if(change){const s=l.find(s=>!editable(s)); if(s) no(`shape ${s.id} is locked or hidden, or its layer "${layerOf(s).name}" is. Only the user can unlock it`)} return l;
+  if(change){const s=l.find(s=>!unlocked(s)); if(s) no(`shape ${s.id} is locked or hidden, or its layer "${layerOf(s).name}" is. Only the user can unlock it`)} return l;
 }
 const layer=id=>doc.layers.find(l=>l.id===id)||no(`there is no layer ${id}; get_layers lists them`);
 function drawOn(id){const l=id?layer(id):[doc.layers.find(l=>l.id===active),...doc.layers].find(l=>l?.role==='cut'&&!l.lock&&l.show)||no('every cut layer is locked or hidden'); if(l.role==='stock') no('that is the outline of the sheet, not a layer for shapes'); if(l.lock||!l.show) no(`layer "${l.name}" is locked or hidden. Only the user can change that`); return l.id}
@@ -68,7 +68,7 @@ copy_shapes(q){
 delete_shapes(q){const off=new Set(find(q.ids).map(s=>s.id)); commit({...doc,shapes:doc.shapes.filter(s=>!off.has(s.id))}); return {deleted:off.size}},
 set_shapes(q){find(q.ids); if(!q.layer&&!q.side) no('give a layer or a side'); if(q.layer) drawOn(q.layer); return change(q.ids,s=>({...s,...(q.layer?{layer:q.layer}:{}),...(q.side?{side:q.side}:{})}))},
 async combine_shapes(q){const l=find(q.ids), at=doc; if(l.length<2&&q.how!=='union') no('give two or more shapes'); const r=await call('/combine',{...outgoing(l),op:q.how}); if(!r.paths.length) no('nothing would be left'); ready(at); const s=pathShape(toFit(r.paths),{layer:l[0].layer}); swap(l,[s]); return report([s.id])},
-async fit_on_stock(q){const l=find(q.ids), at=doc; if(l.some(s=>layerOf(s).role!=='cut')) no('only shapes on cut layers can be placed'); const r=await placeOnStock(l,{gap:q.gap??3,margin:q.margin??4,turns:q.turns||'quarter',corner:q.corner||'front-left',n:q.copies||1,fill:!!q.fill},()=>ready(at)); return {placed:r.put,did_not_fit:r.missed,...report(r.ids)}},
+async fit_on_stock(q){const l=find(q.ids), at=doc; if(l.some(s=>layerOf(s).role!=='cut')) no('only shapes on cut layers can be placed'); const r=await placeOnStock(l,{gap:q.gap??3,margin:q.margin??4,turns:q.turns||'quarter',corner:q.corner||'front-left',n:q.copies||1,fill:!!q.fill,share:!!q.share},()=>ready(at)); return {placed:r.put,did_not_fit:r.missed,...report(r.ids)}},
 add_layer(q){const o=q.like&&layer(q.like); if(o&&o.role!=='cut') no('like must be a cut layer'); const n=newLayer(q.name), l=o?{...o,id:n.id,color:n.color,name:n.name,on:true,show:true,lock:false}:n, i=doc.layers.findIndex(l=>l.role!=='cut'), k=i<0?doc.layers.length:i; commit({...doc,layers:[...doc.layers.slice(0,k),l,...doc.layers.slice(k)]}); return layerInfo(l)},
 update_layer(q){
   const l=layer(q.layer), {layer:_,material,...more}=q; if(l.role!=='cut') no('only cut layers have settings'); if(l.lock) no(`layer "${l.name}" is locked. Only the user can unlock it`);

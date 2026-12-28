@@ -219,6 +219,53 @@ def spin(paths, deg):
     return [[(x * c - y * s, x * s + y * c) for x, y in p] for p in paths]
 
 
+def grid(part, ok, count, kerf, turns=(0,), corner="back-left"):
+    """Copies of one part in straight rows, one kerf apart, so straight sides that touch are cut once.
+
+    Returns what nest() does: one (turn, dx, dy) per copy, or None where it didn't fit.
+    """
+    part, best = outer(part), None
+    sx, sy = "right" not in corner, "front" not in corner
+    big = next(k for k in range(N, 4 * N) if _smooth(k))
+    F = np.fft.rfft2((~ok).astype(np.float32), (big, big))
+    for t in turns:
+        q = spin(part, t)
+        pts = np.concatenate([np.asarray(p) for p in q])
+        lo, size = pts.min(0), np.ptp(pts, 0)
+        w, h = (int(v) + 1 for v in np.ceil(size / STEP + 1e-6))
+        if w >= N or h >= N:
+            continue
+        mid = lo + size / 2                     # a hair smaller, so a side right on a grid line doesn't claim the square outside it
+        q = [[tuple(mid + (np.asarray(v) - mid) * (1 - 2e-3 / np.maximum(size, 1))) for v in p] for p in q]
+        m = np.pad(fill(q, *lo, w, h) | edge(q, *lo, w, h), ((0, 1), (0, 1)))
+        m = m | np.roll(m, 1, 0)                # rows don't fall on whole squares: cover the next one too
+        m = m | np.roll(m, 1, 1)
+        c = np.fft.irfft2(F * np.conj(np.fft.rfft2(m.astype(np.float32), (big, big))), (big, big))
+        free = np.rint(c[:N - h, :N - w]) == 0
+        ys, xs = np.nonzero(free)
+        if not len(ys):
+            continue
+        px, py = size + kerf
+        at = lambda first, last, pitch: np.arange(first * STEP, (last + 1) * STEP - 1e-5, pitch)
+        for oy in np.arange(ys.min(), min(ys.max(), ys.min() + py / STEP) + 1, max(1, int(py / STEP / 100))):
+            Y = at(oy, ys.max(), py)
+            R = free[(Y / STEP + 1e-6).astype(int)]
+            for ox in np.arange(xs.min(), min(xs.max(), xs.min() + px / STEP) + 1, max(1, int(px / STEP / 100))):
+                X = at(ox, xs.max(), px)
+                j, i = np.nonzero(R[:, (X / STEP + 1e-6).astype(int)])
+                got = min(len(j), count)
+                if not got or (best and got < best[0]):
+                    continue
+                cost = np.sort((Y[j] if sy else -Y[j]) + 0.35 * (X[i] if sx else -X[i]))[:got].sum()
+                if best is None or got > best[0] or cost < best[1]:
+                    best = got, cost, t, lo, Y[j], X[i]
+    if best is None:
+        return [None] * count
+    got, _, t, lo, Y, X = best
+    near = np.argsort((Y if sy else -Y) + 0.35 * (X if sx else -X), kind="stable")[:got]
+    return [(t, float(X[k] - lo[0]), float(Y[k] - lo[1])) for k in near] + [None] * (count - got)
+
+
 def nest(parts, ok, gap=2.0, turns=(0, 90, 180, 270), corner="back-left", progress=None):
     """Pack parts onto the usable metal, biggest first.
 
