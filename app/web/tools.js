@@ -281,7 +281,7 @@ $('file').onchange=async()=>{const f=[...$('file').files]; $('file').value=''; f
 
 // ------------------------------------------------ mouse and keys
 let panning=null;
-canvas.addEventListener('pointerdown',e=>{canvas.focus({preventScroll:true}); canvas.setPointerCapture(e.pointerId); if(e.button===1||space||(e.button===0&&(player||apart))){panning=[e.clientX,e.clientY,view.x,view.y]; e.preventDefault(); return} if(e.button===0&&!apart) tool.down(mm(e),e)});
+canvas.addEventListener('pointerdown',e=>{canvas.focus({preventScroll:true}); canvas.setPointerCapture(e.pointerId); if(e.button===1||space||(e.button===0&&apart)){panning=[e.clientX,e.clientY,view.x,view.y]; e.preventDefault(); return} if(e.button===0){if(player) endPreview(); tool.down(mm(e),e)}});
 canvas.addEventListener('pointermove',e=>{const p=mm(e); $('where').textContent=`X ${p[0].toFixed(1)}  Y ${p[1].toFixed(1)} mm`; if(panning){whole=false; view.x=panning[2]-(e.clientX-panning[0])/view.k; view.y=panning[3]-(e.clientY-panning[1])/view.k; draw(); return} if(!player&&!apart) tool.move(p,e)});
 const release=e=>{if(panning){panning=null; return} if(e.button===0&&!player&&!apart) tool.up(mm(e),e)}; canvas.addEventListener('pointerup',release); canvas.addEventListener('pointercancel',()=>{panning=null; tool.cancel?.()});
 canvas.addEventListener('dblclick',e=>{if(!player&&!apart) tool.dbl?.(mm(e),e)}); canvas.addEventListener('contextmenu',e=>e.preventDefault()); canvas.addEventListener('auxclick',e=>e.preventDefault());

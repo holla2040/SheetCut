@@ -53,7 +53,7 @@ SheetCut has an MCP server, as LightBurn 2.3 does. An assistant such as Claude C
 ## Try this first
 
 1. **File > Open saved job > Example 100s of parts.** 280 parts packed around the cuts made on 2026-12-27.
-2. Press **Preview** to watch the cutting order.
+2. Press **Preview** to watch the cutting order. Click the work area to close it.
 3. Bottom right, under **Machine control**, pick **Emulated**. Press **▶**, then **Press the button**.
 4. Open **Practice options** and try **Pretend a problem**: an alarm, a rejected file, or a pulled network cable.
 5. **Clear practice cuts** when you're done, or **File > New** to clear your drawing and the practice cuts together. A practice cut counts as used metal until you do. The real holes always stay.
