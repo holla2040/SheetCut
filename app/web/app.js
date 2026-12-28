@@ -226,7 +226,7 @@ function grid(r,px){
   ctx.save(); const d=devicePixelRatio||1; ctx.setTransform(d,0,0,d,0,0); ctx.font='11px Segoe UI, sans-serif'; ctx.fillStyle='#9bd8f7'; const e=step===50?50:big;
   for(let v=0;v<=BED;v+=e){const [x]=toScreen(v,0), [,y]=toScreen(0,v), ox=Math.max(2,toScreen(0,0)[0]+3), oy=Math.max(11,toScreen(0,0)[1]+11); if(x>18&&x<r.width) ctx.fillText(v,x+3,oy); if(y>18&&y<r.height&&v) ctx.fillText(v,ox,y-3)} ctx.restore();
 }
-const JOG='#ffd000';
+const JOG='#ff2bd6';
 function jogs(j,px){                                // the moves between cuts, laser off, with an arrow for the direction
   const a=new Path2D(), h=new Path2D(); for(const m of j.moves) if(m[0]==='rapid') for(let i=2;i+3<m.length;i+=2){const [x,y,u,v]=m.slice(i,i+4), d=Math.hypot(u-x,v-y); if(!d) continue; a.moveTo(x,y); a.lineTo(u,v);
     if(d*view.k>26){const ex=(u-x)/d, ey=(v-y)/d, c=(x+u)/2+ex*5*px, e=(y+v)/2+ey*5*px, L=11*px, s=4.5*px; h.moveTo(c,e); h.lineTo(c-ex*L-ey*s,e-ey*L+ex*s); h.lineTo(c-ex*L+ey*s,e-ey*L-ex*s); h.closePath()}}
@@ -282,7 +282,7 @@ function panels(){
   settings(); shapePanel(); bar(); for(const [id,b] of Object.entries(toolButtons)) b.setAttribute('aria-pressed',tool?.id===id); menuState?.(); Lesson.welcome();
 }
 function toLayer(l){                                // clicking a layer moves the selection to it, as in LightBurn
-  active=l.id; if(l.role!=='keep') sel=sel.filter(i=>layerOf(shape(i)).role!=='keep'); const can=s=>unlocked(s)&&layerOf(s).role!=='stock'; if(!picked().some(s=>s.layer!==l.id&&can(s))){draw(); return panels()}
+  active=l.id; const can=s=>unlocked(s)&&layerOf(s).role!=='stock'; if(!picked().some(s=>s.layer!==l.id&&can(s))){draw(); return panels()}
   if(l.lock||!l.show){panels(); return say('bad',`${l.name} is ${l.lock?'locked':'hidden'}, so the selected shapes weren't moved. ${l.lock?'Unlock':'Show'} it first.`)}
   edit(s=>can(s)?{...s,layer:l.id}:s);
 }

@@ -203,7 +203,7 @@ async function findInPhoto(){
 const spot=el('div',{className:'menu',id:'spot',hidden:true}); document.body.append(spot); const unspot=()=>spot.hidden=true;
 canvas.addEventListener('contextmenu',e=>{
   if(aiming||lesson) return; const p=mm(e).map(v=>R(v,2)); if(p.some(v=>v<0||v>BED)) return unspot(); const why=!M?.connected?'Connect to the cutter first':BUSYSTATES.includes(M.state)||M.busy?'Not while the cutter is busy':'';
-  spot.replaceChildren(el('button',{disabled:!!why,title:why||'The head goes up, then moves so the red dot lands here',onclick:()=>{unspot(); canvas.focus({preventScroll:true}); jog({to:p})}},el('span',{textContent:'Move to here'}),el('kbd',{textContent:`X ${R(p[0],1)}  Y ${R(p[1],1)}`})));
+  spot.replaceChildren(el('button',{disabled:!!why,title:why||'The head goes up, then moves so the red dot lands here',onclick:()=>{unspot(); canvas.focus({preventScroll:true}); jog({to:p})}},el('span',{textContent:'Move to here'}),el('kbd',{textContent:`X ${R(p[0],1)}  Y ${R(p[1],1)}`})),...(sel.length?[el('button',{title:'Fill the view with the selection',onclick:()=>{unspot(); canvas.focus({preventScroll:true}); zoomSel()}},el('span',{textContent:'Zoom to selection'}),el('kbd',{textContent:'Ctrl+Shift+E'}))]:[]));
   spot.hidden=false; spot.style.left=Math.min(e.clientX,innerWidth-spot.offsetWidth-6)+'px'; spot.style.top=Math.min(e.clientY,innerHeight-spot.offsetHeight-6)+'px';
 });
 addEventListener('pointerdown',e=>{if(!spot.contains(e.target)) unspot()},true); addEventListener('wheel',unspot,{capture:true,passive:true}); addEventListener('keydown',e=>{if(e.key==='Escape'&&!spot.hidden){e.stopImmediatePropagation(); unspot()}},true);
