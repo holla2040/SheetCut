@@ -39,7 +39,8 @@ Added 2026-12-27, roughly in the order to do them.
 
 **Better cuts**
 
-- [ ] **Test-piece sets** (step 6): speed, focus and air pieces for a new gauge. Only 22 ga is proven.
+- [x] **Test-piece sets** (step 6, built 2026-12-28, not cut yet). **Test > Test pieces** varies speed, power, height, focus or air. A locked material
+  is copied first. **Work out the kerf** turns caliper sizes into a kerf.
 - [x] **Jogs that avoid tip-ups** (built 2026-12-28, not tried on metal). A jog goes round pieces that are already loose, the order prefers a cut
   that can be reached without crossing one, and a cut may start on another corner or side so its end faces the next one. Where there is no way
   round, the job says "Check first" and the jog is red. Pieces under 6 mm are ignored, since they drop between the slats. The files still have no lift
@@ -57,9 +58,10 @@ Added 2026-12-27, roughly in the order to do them.
 
 **Drawing**
 
-- [ ] Text along any path.
-- [ ] Variable text, such as serial numbers.
-- [ ] Open `.lbrn`, `.ai` and `.pdf` files.
+- [x] Text along any path (built 2026-12-28).
+- [x] Variable text, such as serial numbers (built 2026-12-28).
+- [x] Open `.lbrn`, `.ai` and `.pdf` files (built 2026-12-28). The LightBurn reader was tried on 23 real projects and the PDF reader on 17 real files. The one
+  for old Illustrator files has only seen a made-up sample.
 
 **Later, in another session: image processing**
 

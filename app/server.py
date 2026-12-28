@@ -38,7 +38,7 @@ TOKEN = secrets.token_urlsafe(24)
 MAX_BODY = 120_000_000
 NAMES = {"22ga": "22 ga steel, air", "22ga-studio": "22 ga steel, Studio's settings"}
 EXTRA = ("pierces", "soft_len", "soft_speed", "soft_height")       # a material has these only if it uses them
-WEB = {"/screen_test.js": "text/javascript", "/style.css": "text/css", "/geom.js": "text/javascript", "/tools.js": "text/javascript", "/app.js": "text/javascript", "/assistant.js": "text/javascript"}
+WEB = {"/screen_test.js": "text/javascript", "/style.css": "text/css", "/geom.js": "text/javascript", "/tools.js": "text/javascript", "/app.js": "text/javascript", "/extra.js": "text/javascript", "/assistant.js": "text/javascript"}
 PAGES = {p: (HERE / "web" / p[1:]).read_bytes() for p in ("/index.html", *WEB)}     # read once, so an update can't mix a new page with an old program
 
 
@@ -111,8 +111,14 @@ def do_text(q):
     words = str(q["text"])[:2000]
     if q.get("align") not in ("left", "center", "right"):
         raise g.JobError("unknown alignment")
+    along = None
+    if q.get("along"):
+        pts = drawio.flatten(path_in(q["along"]), 0.01)
+        if len(pts) < 2:
+            raise g.JobError("that line is too short to put text on")
+        along = dict(pts=pts, closed=q["along"]["closed"] is True, flip=q.get("flip") is True, at=planner.number(q.get("at") or 0, "slide", -5000, 5000), lift=planner.number(q.get("lift") or 0, "distance from the line", -300, 300))
     letters, missing = fonts.text(words, q["font"], planner.number(q["size"], "letter height", 0.5, 600), planner.number(q.get("spacing", 0), "spacing", -50, 200),
-                                  planner.number(q.get("line", 1.2), "line spacing", 0.3, 10), q["align"], planner.number(q.get("bend", 0), "bend", -350, 350))
+                                  planner.number(q.get("line", 1.2), "line spacing", 0.3, 10), q["align"], planner.number(q.get("bend", 0), "bend", -350, 350), along)
     pts, out = [[drawio.flatten(p, 0.002) for p in s] for s in letters], []
     # letters that run into each other, as in script fonts, become one shape
     hits = clip.crossings([p for s in pts for p in s])
@@ -136,7 +142,7 @@ def do_text(q):
                 out += [dict(paths=letters[i]) for i in mine]
     else:
         out = [dict(paths=s) for s in letters]
-    return dict(letters=out, missing=missing)
+    return dict(letters=out, missing=missing, over=bool(along and along["over"]))
 
 
 def do_bridge(q):

@@ -3,6 +3,7 @@
 A path is {"closed": bool, "n": [node, ...]}; a node is [x, y, inx, iny, outx, outy] with
 absolute handle positions (equal to x, y where there is no curve). Y grows downward, as on the bed.
 """
+import bisect
 import math
 import os
 import struct
@@ -297,8 +298,9 @@ def load(name):
     return f
 
 
-def text(words, font, size, spacing=0.0, line=1.2, align="left", bend=0.0):
+def text(words, font, size, spacing=0.0, line=1.2, align="left", bend=0.0, along=None):
     """Outlines of the text. size = height of a capital H in mm; spacing in mm; bend = total arc in degrees.
+    along = {"pts", "closed", "at", "flip", "lift"}: a line to follow instead; "over" is set in it if the text doesn't fit.
 
     Returns (letters, missing): letters is a list of path lists, one per visible letter.
     """
@@ -321,7 +323,7 @@ def text(words, font, size, spacing=0.0, line=1.2, align="left", bend=0.0):
             x, prev = x + w, g
         rows.append((out, x))
     wide = max((w for _, w in rows), default=0)
-    letters = []
+    letters, place = [], along and follow(along, wide, size, align)
     for r, (row, w) in enumerate(rows):
         shift = {"left": 0, "center": (wide - w) / 2, "right": wide - w}[align]
         for g, x, gw in row:
@@ -329,7 +331,13 @@ def text(words, font, size, spacing=0.0, line=1.2, align="left", bend=0.0):
             if not got:
                 continue
             dy = r * size * line * 1.4
-            if abs(bend) < 0.1 or wide < 1e-6:
+            if along:
+                x0, y0, c, s, up = place(x + shift, gw)
+
+                def put(px, py, x0=x0, y0=y0, c=c, s=s, up=up - dy, gw=gw):
+                    u, v = px * k - gw / 2, py * k - up
+                    return x0 + u * c - v * s, y0 + u * s + v * c
+            elif abs(bend) < 0.1 or wide < 1e-6:
                 put = lambda px, py: (px * k + x + shift, py * k + dy)
             else:               # each letter turns as a whole, so its shape isn't distorted
                 t = math.radians(bend)
@@ -344,3 +352,50 @@ def text(words, font, size, spacing=0.0, line=1.2, align="left", bend=0.0):
             letters.append([{"closed": True, "n": [[v for i in (0, 2, 4) for v in put(q[i], q[i + 1])] for q in p["n"]]}
                             for p in got])
     return letters, sorted(missing)
+
+
+def follow(line, wide, size, align):
+    """Where each letter goes on a line. A closed one is followed clockwise from its top, so letters stand outside it;
+    flipped, they stand inside, read from its bottom. On an open one they stand above it, or hang below."""
+    P = [tuple(p) for p in line["pts"]]
+    P = [p for i, p in enumerate(P) if not i or math.dist(p, P[i - 1]) > 1e-9]
+    up = line["lift"]
+    if line["closed"]:
+        if P[0] == P[-1]:
+            P.pop()
+        if (sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(P, P[1:] + P[:1])) < 0) != line["flip"]:     # Y runs down
+            P.reverse()
+        # the middle of a flat top, not one end of it
+        y = (max if line["flip"] else min)(p[1] for p in P)
+        X = [p[0] for p in P if abs(p[1] - y) < 1e-6]
+        mid = ((min(X) + max(X)) / 2, y)
+        i = max((i for i, p in enumerate(P) if abs(p[1] - y) < 1e-6), key=lambda i: P[i][0])
+        P = [mid] + P[i:] + P[:i] + [mid]
+        P = [p for i, p in enumerate(P) if not i or math.dist(p, P[i - 1]) > 1e-9]
+    else:
+        if P[-1][0] < P[0][0]:
+            P.reverse()
+        if line["flip"]:
+            up = -size - up
+    D = [0.0]
+    for a, b in zip(P, P[1:]):
+        D.append(D[-1] + math.dist(a, b))
+    L = D[-1]
+    if L < 1e-6:
+        raise ValueError("that line is too short to put text on")
+    first = line["at"] + ({"left": 0, "center": -wide / 2, "right": -wide}[align] if line["closed"] else {"left": 0, "center": (L - wide) / 2, "right": L - wide}[align])
+    line["over"] = wide > L + 1e-6 if line["closed"] else first < -1e-6 or first + wide > L + 1e-6
+
+    def at(s):
+        if line["closed"]:
+            s %= L
+        i = min(max(bisect.bisect_right(D, s) - 1, 0), len(P) - 2)      # past an end it carries straight on
+        t = (s - D[i]) / (D[i + 1] - D[i])
+        return P[i][0] + (P[i + 1][0] - P[i][0]) * t, P[i][1] + (P[i + 1][1] - P[i][1]) * t
+
+    def place(x, w):
+        a, b, m = at(first + x), at(first + x + w), at(first + x + w / 2)
+        d = math.dist(a, b)
+        c, s = ((b[0] - a[0]) / d, (b[1] - a[1]) / d) if d > 1e-9 else (1.0, 0.0)
+        return *m, c, s, up
+    return place

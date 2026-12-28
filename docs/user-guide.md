@@ -49,7 +49,7 @@ SheetCut has an MCP server, as LightBurn 2.3 does. An assistant such as Claude C
 4. Try **Pretend a problem**: an alarm, a rejected file, or a pulled network cable.
 5. **Clear practice cuts** when you're done, or **File > New** to clear your drawing and the practice cuts together. A practice cut counts as used metal until you do. The real holes always stay.
 
-Then open one of your own drawings: drop a DXF, an SVG or a picture onto the bed.
+Then open one of your own drawings: drop a DXF, SVG, LightBurn, Illustrator or PDF file, or a picture, onto the bed.
 
 ## Finding things
 
@@ -61,6 +61,9 @@ Then open one of your own drawings: drop a DXF, an SVG or a picture onto the bed
 | Align, space out, flip, turn, grid and ring of copies | Arrange menu |
 | Weld, subtract, offset, round corners, stencil bridges, join ends | Shape menu |
 | Pack parts onto the metal that's left | **Fit on stock** |
+| Text along a line, today's date | Shape menu |
+| One copy per row of a list | **Arrange > Fill text from a list** |
+| Try speeds, powers, heights, focus or air on scrap | Test menu |
 | Exact size and position | Boxes along the top. They take sums and inches: `100/3`, `1.5in`, `3/8"` |
 | Pan and zoom | Hold Space or the middle button and drag; wheel to zoom |
 
@@ -80,6 +83,21 @@ Then open one of your own drawings: drop a DXF, an SVG or a picture onto the bed
 
 **Notes:** point at the message along the bottom to read them. Small amber rings mark metal thinner than 1 mm between two cuts.
 
+**Opening other files:** LightBurn projects (`.lbrn`, `.lbrn2`), Illustrator (`.ai`) and PDF open the same way as DXF and SVG.
+- Only outlines come in. Turn text into outlines first; LightBurn's text already has them.
+- LightBurn's tool layers, pictures, speeds and powers are left out.
+- A PDF opens its first page, at the size it prints. If the drawing is to a scale, resize it.
+- Illustrator files need **Create PDF Compatible File** ticked when they're saved, which is the usual setting.
+
+**Text on a path:** select the text and one line or shape, then **Shape > Put text on a path**. The Shape panel then sets which side, how far along and how far away. The text keeps its own copy of the line, so moving the line later doesn't move the text. If the line was only there for the text, delete it or move it to Guides, or it will be cut.
+
+**Text that changes:** these fill themselves in wherever they appear in a text.
+- `{##}` is a number, with as many digits as there are `#`. Set it in the Shape panel. Grid of copies counts up from it.
+- `{date}` is the day you typed or last changed the text. An older date gets a **Check first**; **Shape > Put today's date in** updates it.
+- `{Name}` comes from the column called Name in **Arrange > Fill text from a list**. Paste rows from a spreadsheet and you get one copy of the selection for each.
+
+**Test pieces:** **Test > Test pieces** makes a row of squares, each cut with a different speed, power, height, focus or air. Small holes along the edges number them. Focus and air are set by hand, so those pieces are cut one at a time: after each cut, use **Next test piece**, change the machine, and cut again without moving the sheet. To keep the best one, pick its layer and press **Save as material**. **Test > Work out the kerf** turns caliper measurements into a kerf.
+
 **Moving shapes to another layer:** select them and click the layer's name under **Layers**. Guides works too. To look at a layer's settings without moving anything, press Esc first.
 
 **Inside or outside** is worked out for you: holes are cut on their inside, parts on their outside, and holes before the part around them. To override it, use **Cut side** on a shape, or **Cut on which side** on a layer.
@@ -90,12 +108,11 @@ Then open one of your own drawings: drop a DXF, an SVG or a picture onto the bed
 
 ## Compared with LightBurn
 
-**Here:** layers with their own settings, DXF and SVG in and out, all the drawing and point-editing tools above, text in any installed TrueType font, bent text, alignment, copies, welding, offset, automatic inside/outside, lead-ins, tabs, picture tracing, cut preview, bed snapshot, packing onto leftover stock.
+**Here:** layers with their own settings, DXF and SVG in and out, LightBurn, Illustrator and PDF in, all the drawing and point-editing tools above, text in any installed TrueType font, text on a path, serial numbers and lists, alignment, copies, welding, offset, automatic inside/outside, lead-ins, tabs, picture tracing, cut preview, bed snapshot, packing onto leftover stock.
 
 **Not here:**
 - Engraving, fills and photo engraving. This app only cuts.
-- Text along any path (it bends to an arc only), variable text, barcodes.
-- Opening `.lbrn`, `.ai` or `.pdf` files. Export those as SVG or DXF.
+- Barcodes.
 - Corner-warp, mesh deform, rotary, print and cut.
 - Moving the head, new bed snapshots, or loading the real cutter from this screen.
 

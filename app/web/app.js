@@ -24,13 +24,13 @@ function ask(title,text,fields=[],buttons=[['OK','ok'],['Cancel','']],extra){
     $('dt').textContent=title; $('dp').textContent=text; const inputs={};
     $('df').replaceChildren(...(extra?[extra]:[]),...fields.map(f=>{
       let i; if(f.type==='select') i=el('select',{},...f.options.map(([l,v])=>el('option',{value:v,textContent:l,selected:v===f.value})));
-      else i=el('input',f.type==='tick'?{type:'checkbox',checked:!!f.value}:{value:f.value??'',inputMode:f.type==='text'?'text':'decimal'});
+      else if(f.type==='area') i=el('textarea',{value:f.value??'',rows:8}); else i=el('input',f.type==='tick'?{type:'checkbox',checked:!!f.value}:{value:f.value??'',inputMode:f.type==='text'?'text':'decimal'});
       inputs[f.id]=[f,i]; if(f.oninput) i.oninput=()=>f.oninput(i.value);
       return el('label',{className:(f.type==='tick'?'tick wide':'')+(f.wide?' wide':'')},...(f.type==='tick'?[i,f.label]:[f.label,i]))}));
     $('db').replaceChildren(...buttons.map(([l,v],i)=>el('button',{textContent:l,value:v,className:i?'':'main'})));
     const d=$('dlg'); d.returnValue=''; d.onclose=()=>{
       canvas.focus({preventScroll:true}); if(!d.returnValue) return done(null); const out={button:d.returnValue};
-      for(const k in inputs){const [f,i]=inputs[k]; out[k]=f.type==='tick'?i.checked:f.type==='select'||f.type==='text'?i.value:G.parse(i.value)}
+      for(const k in inputs){const [f,i]=inputs[k]; out[k]=f.type==='tick'?i.checked:f.type==='select'||f.type==='text'||f.type==='area'?i.value:G.parse(i.value)}
       done(out)};
     d.showModal(); const first=$('df').querySelector('input,select'); first?.focus(); first?.select?.();
   });
@@ -111,13 +111,14 @@ async function save(as,overwrite=false){                // savedAs = the job thi
 const leave=async()=>doc===saved||!doc.shapes.some(s=>layerOf(s).role!=='stock')||(await ask('Leave this drawing?','It has changes that aren\'t saved.',[],[['Leave it','y'],['Go back','']]))?.button==='y';
 async function openJob(name){try{const r=await call('/job',{name}); unpack(r.doc); jobName=savedAs=name; changed(); wholeBed()}catch(e){oops(e)}}
 async function browse(){
-  try{const r=await call('/jobs'); if(!r.jobs.length) return say('','No saved jobs yet. Open drawing brings in DXF and SVG files.');
+  try{const r=await call('/jobs'); if(!r.jobs.length) return say('','No saved jobs yet. Open drawing brings in DXF, SVG, LightBurn, Illustrator and PDF files.');
     const v=await ask('Open a saved job','',[{id:'n',label:'Job',type:'select',wide:true,value:r.jobs[0].name,options:r.jobs.map(j=>[`${j.name}  (${new Date(j.time*1000).toLocaleString()}${j.gcode?'':', no G-code'})`,j.name])}],[['Open','ok'],['Cancel','']]);
     if(v&&await leave()) openJob(v.n)}catch(e){oops(e)}
 }
+const bytesOf=b=>{const u=new Uint8Array(b), out=[]; for(let i=0;i<u.length;i+=32768) out.push(String.fromCharCode(...u.subarray(i,i+32768))); return out.join('')};       // one character per byte
 async function openFile(f){
   if(/\.(png|jpe?g|webp|bmp)$/i.test(f.name)) return traceFile(f);
-  const text=await f.text();
+  const text=/\.(pdf|ai)$/i.test(f.name)?bytesOf(await f.arrayBuffer()):await f.text();
   if(/\.json$/i.test(f.name)){try{const d=JSON.parse(text); if(!await leave()) return; unpack(d); jobName=f.name.replace(/(\.mfab)?\.json$/i,''); savedAs=null; changed(); wholeBed()}catch(e){say('bad',`${f.name} wasn't opened: ${e.message}`)} return}
   let units=null;
   for(;;) try{
@@ -125,7 +126,7 @@ async function openFile(f){
     let shapes=r.shapes.map(p=>pathShape(p,{group:r.shapes.length>1?[g]:[],layer:doc.layers.find(l=>l.id===active)?.role==='stock'?'L1':active}));
     const b=G.joinBox(shapes.map(boxOf)), w=canvas.clientWidth/view.k, h=canvas.clientHeight/view.k, mid=(v,s)=>Math.min(Math.max(v,s/2),Math.max(s/2,BED-s/2));
     const M=G.move(mid(view.x+w/2,b.w)-b.x-b.w/2,mid(view.y+h/2,b.h)-b.y-b.h/2); shapes=shapes.map(s=>xf(s,M));
-    if(!jobName&&!doc.shapes.some(s=>layerOf(s).role==='cut')) jobName=f.name.replace(/\.(svg|dxf)$/i,'');
+    if(!jobName&&!doc.shapes.some(s=>layerOf(s).role==='cut')) jobName=f.name.replace(/\.(svg|dxf|lbrn2?|ai|pdf)$/i,'');
     add(shapes); if(r.notes.length) setTimeout(()=>say('ok',`Opened ${f.name}`,r.notes),50); return;
   }catch(e){
     if(!(e.units&&!units)) return say('bad',`${f.name} wasn't opened: ${e.message}`);
@@ -139,7 +140,7 @@ async function exportAs(format){
 
 // ------------------------------------------------ checking: builds the real cutting file in memory after every change
 let checkTimer, checking=false, again=false;
-function check(){made=null; trouble=null; clearTimeout(checkTimer); const n=cutting().length; if(!n){practiceButtons(); return say('',"Draw something, or open a DXF or SVG. Nothing here can reach the real cutter.")} checkTimer=setTimeout(runCheck,n>400?900:300)}
+function check(){made=null; trouble=null; clearTimeout(checkTimer); const n=cutting().length; if(!n){practiceButtons(); return say('',"Draw something, or open a drawing. Nothing here can reach the real cutter.")} checkTimer=setTimeout(runCheck,n>400?900:300)}
 async function runCheck(){
   if(checking){again=true; return} checking=true; const at=doc; let r,e; say('','Checking…'); const j=job(); try{r=await call('/make',j)}catch(x){e=x}
   checking=false; if(again||at!==doc){again=false; if(cutting().length) runCheck(); return}
@@ -159,7 +160,9 @@ function worries(){                                 // things a file check can't
   if(hit.size) out.push(`${hit.size} shape(s) overlap metal that's already cut out`); if(off.length) out.push(`${off.length} shape(s) go past the stock outline`);
   trouble=hit.size||off.length?{ids:new Set([...hit,...off]),warn:true}:null;
   const off2=doc.layers.filter(l=>l.role==='cut'&&l.on&&c.some(s=>s.layer===l.id)&&drifted(l)); if(off2.length) out.push(`${off2.map(l=>l.name).join(', ')}: the numbers don't match that material's locked ones. Reset puts them back`);
-  const hand=[...new Set(c.map(s=>{const m=S.materials[layerOf(s).material]; return m?`focus ${m.manual.focus}, ${m.manual.psi} PSI`:''}).filter(Boolean))]; if(hand.length>1) out.push(`the layers need different hand settings (${hand.join(' / ')}); cut them as separate jobs`);
+  const hand=[...new Set(c.map(s=>{const m=handOf(layerOf(s)); return m?`focus ${m.focus}, ${m.psi} PSI`:''}).filter(Boolean))]; if(hand.length>1) out.push(`the layers need different hand settings (${hand.join(' / ')}); cut them as separate jobs`);
+  const long=c.filter(s=>s.geo?.over).length; if(long) out.push(`${long} text(s) are longer than their line, so some letters run off the end`);
+  const late=staleDates(); if(late) out.push(`${late} text(s) show an earlier date. Shape > Put today's date in updates them`);
   return out;
 }
 const solids=c=>c.solid.map(a=>{const p=[]; for(let i=0;i<a.length;i+=2) p.push([a[i],a[i+1]]); const b=G.box([G.line(p,true)]); return {p,b:[b.x,b.y,b.x+b.w,b.y+b.h]}});     // outlines of the metal that's gone; app/stock.py works them out
@@ -264,19 +267,19 @@ function adjustSheet(){
   const l=sheet(); if(!l) return say('bad','This drawing has no sheet outline.'); if(!l.lock){setLayer(l.id,{lock:true,show:true}); pick(sel.filter(i=>shape(i).layer!==l.id)); useTool('select'); return}
   setLayer(l.id,{lock:false,show:true}); pick(doc.shapes.filter(s=>s.layer===l.id).map(s=>s.id)); useTool('node'); hint('Drag the points of the sheet outline. Pick Arrange > Adjust sheet outline again when it\'s right.');
 }
-const LOCKED=['speed','power','height','kerf'], drifted=l=>{const m=S.materials[l.material]; return !!m?.tested&&(LOCKED.some(k=>Math.abs(l[k]-m[k])>1e-9)||recipe(l)!==recipe(m))};
+const LOCKED=['speed','power','height','kerf'], drifted=l=>{const m=S.materials[l.material]; return !!m?.tested&&(LOCKED.some(k=>Math.abs(l[k]-m[k])>1e-9)||recipe(l)!==recipe(m)||['focus','psi'].some(k=>l.hand&&k in l.hand&&l.hand[k]!==m.manual[k]))};
 const recipe=o=>JSON.stringify([o.pierces||[],o.soft_len||0,...(o.soft_len?[o.soft_speed,o.soft_height||0]:[])]);          // slow start and pierce, as part of a material
 function settings(){
   const l=doc.layers.find(l=>l.id===active)||doc.layers[0]; $('layerName').textContent=l.name; const box=$('settings');
   if(l.role!=='cut'){box.replaceChildren(el('p',{className:'note',textContent:'Shapes on this layer are only for you to line things up with. They are never cut.'})); return manual()}
   const set=k=>v=>setLayer(l.id,{[k]:v}), i=doc.layers.indexOf(l), m=S.materials[l.material], fixed=(label,k,o)=>{const f=field(label,l[k],set(k),o); if(m?.tested){f.querySelector('input').disabled=true; f.title='Locked. Press Copy to change to try other numbers.'} return f};
-  box.replaceChildren(el('div',{className:'fields'},field('Material',l.material,k=>setLayer(l.id,{material:k,...cutOf(S.materials[k])}),{wide:true,options:Object.entries(S.materials).map(([k,m])=>[m.title,k])}),
+  box.replaceChildren(el('div',{className:'fields'},field('Material',l.material,k=>setLayer(l.id,{material:k,hand:undefined,...cutOf(S.materials[k])}),{wide:true,options:Object.entries(S.materials).map(([k,m])=>[m.title,k])}),
     fixed('Speed, mm/s','speed',{min:1,max:400}),fixed('Power, %','power',{min:1,max:100}),fixed('Height, mm','height',{min:.1,max:20}),fixed('Kerf, mm','kerf',{min:0,max:2,title:'Width of the slot the laser leaves. Half goes on the scrap side.'}),
     field('Lead-in, mm',l.lead,set('lead'),{min:0,max:20}),field('Lead-in shape',l.lead_shape||'straight',set('lead_shape'),{title:'Curved runs smoothly onto the line, so the head needn\'t slow for a turn. A start at a corner already runs straight in, so it stays as it is.',options:[['straight','straight'],['curved','curved']]}),field('Outlines start',l.start,set('start'),{options:[['at a corner','corner'],['mid-side','side']]}),
     field('Cut on which side',l.side,set('side'),{wide:true,options:[['Automatic: holes inside, parts outside','auto'],['Always inside the line','inside'],['Always outside the line','outside'],['On the line, no kerf','line']]}),
     field('Tabs per part',l.tabs,v=>set('tabs')(Math.round(v)),{min:0,max:50}),field('Tab size, mm',l.tab_size,set('tab_size'),{min:.05,max:20}),field('Overcut, mm',l.overcut,set('overcut'),{min:0,max:20}),field('Lead-out, mm',l.lead_out||0,set('lead_out'),{min:0,max:20,title:'After the cut closes, runs on and curves away into the scrap, so the head doesn\'t stop on the finished edge. 0 turns it off.'})),pierceBox(l,m),
     el('p',{className:'note',textContent:m?(m.tested?(drifted(l)?'This layer\'s numbers don\'t match the locked ones. Press Reset to put them back. ':'Locked: tested on your machine. Speed, power, height and kerf can\'t be changed. '):'Not locked yet. ')+(m.source?`Numbers from ${m.source}.`:''):'Your own settings.'}),
-    el('div',{className:'row'},el('button',{textContent:'Reset',title:"Back to the material's numbers",onclick:()=>m&&setLayer(l.id,cutOf(m))}),el('button',{textContent:m?.tested?'Copy to change':'Save as material',title:m?.tested?'Makes a copy you can change. The locked one stays as it is.':'',onclick:()=>keepMaterial(l)}),...(m&&!m.tested&&!m.builtin?[el('button',{textContent:'Lock settings',title:'Locks this material with the numbers on this layer',onclick:()=>lockMaterial(l)})]:[]),el('button',{textContent:'Cut sooner',disabled:i<1,onclick:()=>{const a=[...doc.layers]; [a[i-1],a[i]]=[a[i],a[i-1]]; commit({...doc,layers:a})}}),
+    el('div',{className:'row'},el('button',{textContent:'Reset',title:"Back to the material's numbers",onclick:()=>m&&setLayer(l.id,{...cutOf(m),hand:undefined})}),el('button',{textContent:m?.tested?'Copy to change':'Save as material',title:m?.tested?'Makes a copy you can change. The locked one stays as it is.':'',onclick:()=>keepMaterial(l)}),...(m&&!m.tested&&!m.builtin?[el('button',{textContent:'Lock settings',title:'Locks this material with the numbers on this layer',onclick:()=>lockMaterial(l)})]:[]),el('button',{textContent:'Cut sooner',disabled:i<1,onclick:()=>{const a=[...doc.layers]; [a[i-1],a[i]]=[a[i],a[i-1]]; commit({...doc,layers:a})}}),
       el('button',{textContent:'Clone layer',title:'A new empty layer with these same settings',onclick:()=>cloneLayer(l)}),...(picked().some(s=>s.layer!==l.id&&layerOf(s).role!=='stock')?[el('button',{textContent:'Move selected here',title:'Move the selected shapes to this layer',onclick:()=>toLayer(l)})]:[]),
       el('button',{textContent:'Delete layer',disabled:doc.layers.filter(x=>x.role==='cut').length<2,onclick:()=>{const rest=doc.layers.filter(x=>x!==l); commit({shapes:doc.shapes.filter(s=>s.layer!==l.id),layers:rest})}}))); manual();
 }
@@ -291,18 +294,18 @@ function pierceBox(l,m){                            // for thicker metal: the ho
     ...(l.soft_len?[lock(field('Its speed, mm/s',l.soft_speed,v=>set({soft_speed:v}),{min:1,max:400})),lock(field('Its height, mm',l.soft_height||0,v=>set({soft_height:v}),{min:0,max:20,title:'0 is the same as the cut'}))]:[])));
 }
 function cloneLayer(l){const {id,color}=newLayer(), c={...l,id,color,name:(l.name+' copy').slice(0,40)}, a=[...doc.layers]; a.splice(a.indexOf(l)+1,0,c); commit({...doc,layers:a}); active=id; panels(); say('',`"${c.name}" has the same settings. Select shapes, then click this layer's name to move them to it.`)}
-function manual(){const l=doc.layers.find(l=>l.id===active&&l.role==='cut')||doc.layers.find(l=>l.role==='cut'&&l.on)||{}, m=S.materials[l.material]; $('manual').replaceChildren(...(m?[['Focus',m.manual.focus],['Air',m.manual.psi+' PSI'+(m.manual.psi>S.max_psi?' (over your compressor)':'')],['Nozzle',m.manual.nozzle]]:[['','Pick a material']]).flatMap(([a,b])=>[el('dt',{textContent:a}),el('dd',{textContent:b})]))}
-async function lockMaterial(l){const m=S.materials[l.material]; const r=await ask('Lock settings',`Locks "${m.title}" for good: speed ${l.speed}, power ${l.power}, height ${l.height}, kerf ${l.kerf}, focus ${m.manual.focus}, ${m.manual.psi} PSI. The app can't change or delete it afterwards.`,[],[['Lock settings','ok'],['Cancel','']]); if(r?.button!=='ok') return;
+function manual(){const l=doc.layers.find(l=>l.id===active&&l.role==='cut')||doc.layers.find(l=>l.role==='cut'&&l.on)||{}, m=handOf(l); $('manual').replaceChildren(...(m?[['Focus',m.focus],['Air',m.psi+' PSI'+(m.psi>S.max_psi?' (over your compressor)':'')],['Nozzle',m.nozzle]]:[['','Pick a material']]).flatMap(([a,b])=>[el('dt',{textContent:a}),el('dd',{textContent:b})]))}
+async function lockMaterial(l){const m={...S.materials[l.material],manual:handOf(l)}; const r=await ask('Lock settings',`Locks "${m.title}" for good: speed ${l.speed}, power ${l.power}, height ${l.height}, kerf ${l.kerf}, focus ${m.manual.focus}, ${m.manual.psi} PSI. The app can't change or delete it afterwards.`,[],[['Lock settings','ok'],['Cancel','']]); if(r?.button!=='ok') return;
   try{S.materials=(await call('/material',{title:m.title,focus:m.manual.focus,psi:m.manual.psi,nozzle:m.manual.nozzle,settings:l,lock:true})).materials; panels(); check()}catch(e){oops(e)}}
-async function keepMaterial(l){const was=S.materials[l.material], m=was?.manual||{psi:100,focus:-3,nozzle:'ordinary 2 mm'}; const r=await ask(was?.tested?'Copy to change':'Save as material',was?.tested?'Makes a copy you can change. The locked one stays as it is.':"Keeps this layer's settings under a name.",[{id:'t',label:'Name',type:'text',value:was?.tested?was.title+' test':was&&!was.builtin?was.title:'',wide:true},{id:'f',label:'Focus',value:m.focus},{id:'p',label:'Air, PSI',value:m.psi}],[['Save','ok'],['Cancel','']]); if(!r||!r.t.trim()) return;
-  try{const d=await call('/material',{title:r.t,focus:r.f,psi:r.p,nozzle:m.nozzle,settings:l}); S.materials=d.materials; const k=Object.keys(S.materials).find(k=>S.materials[k].title===r.t.trim()); if(k) setLayer(l.id,{material:k}); else panels()}catch(e){oops(e)}}
+async function keepMaterial(l){const was=S.materials[l.material], m=handOf(l)||{psi:100,focus:-3,nozzle:'ordinary 2 mm'}; const r=await ask(was?.tested?'Copy to change':'Save as material',was?.tested?'Makes a copy you can change. The locked one stays as it is.':"Keeps this layer's settings under a name.",[{id:'t',label:'Name',type:'text',value:was?.tested?was.title+' test':was&&!was.builtin?was.title:'',wide:true},{id:'f',label:'Focus',value:m.focus},{id:'p',label:'Air, PSI',value:m.psi}],[['Save','ok'],['Cancel','']]); if(!r||!r.t.trim()) return;
+  try{const d=await call('/material',{title:r.t,focus:r.f,psi:r.p,nozzle:m.nozzle,settings:l}); S.materials=d.materials; const k=Object.keys(S.materials).find(k=>S.materials[k].title===r.t.trim()); if(k) setLayer(l.id,{material:k,hand:undefined}); else panels()}catch(e){oops(e)}}
 function shapePanel(){
   const p=picked(), one=p.length===1?p[0]:null, body=$('shapeBody'); $('pShape').hidden=!p.length&&!tool?.panel; if(body.contains(document.activeElement)&&document.activeElement.tagName==='TEXTAREA'&&one?.t==='text'&&+body.dataset.id===one.id){const n=body.querySelector('.note'); if(n) n.textContent=countText(p); return} body.dataset.id=one?.id??''; if(!p.length){$('shapeTitle').textContent=tool?.name||''; body.replaceChildren(...(tool?.panel?.()||[])); return}
   $('shapeTitle').textContent=one?{path:'Path',rect:'Rectangle',ellipse:'Ellipse',poly:'Polygon',star:'Star',text:'Text'}[one.t]:`${p.length} shapes`; const f=[], set=k=>v=>edit(s=>({...s,p:{...s.p,[k]:v}}));
   if(one?.t==='rect') f.push(field('Corner radius, mm',one.p.r,set('r'),{min:0,wide:true}));
   if(one?.t==='poly') f.push(field('Sides',one.p.n,v=>set('n')(Math.round(v)),{min:3,max:200,wide:true}));
   if(one?.t==='star') f.push(field('Points',one.p.n,v=>set('n')(Math.round(v)),{min:3,max:200}),field('Inner size, %',one.p.q*100,v=>set('q')(v/100),{min:2,max:100}));
-  if(one?.t==='text'){const q=one.p, t=k=>v=>retext(one.id,{[k]:v}); f.push(field('Text',q.text,t('text'),{area:true,wide:true,id:'words'}),field('Font',q.font,t('font'),{wide:true,options:fontList.map(x=>[x,x])}),field('Capital height, mm',q.size,t('size'),{min:.5,max:600}),field('Letter spacing, mm',q.spacing,t('spacing'),{min:-50,max:200}),field('Line spacing',q.line,t('line'),{min:.3,max:10}),field('Align',q.align,t('align'),{options:[['Left','left'],['Center','center'],['Right','right']]}),field('Bend, degrees',q.bend,t('bend'),{min:-350,max:350,title:'Wraps the text round a circle. 180 is a half circle; negative bends the other way.'}),field('Stencil bridge, mm',q.bridge||0,t('bridge'),{min:0,max:20,title:'Holds the middles of O, A, B and so on when the letters are cut out as holes. 0 turns it off.'}))}
+  if(one?.t==='text'){const q=one.p, t=k=>v=>retext(one.id,{[k]:v}); f.push(field('Text',q.text,t('text'),{area:true,wide:true,id:'words'}),field('Font',q.font,t('font'),{wide:true,options:fontList.map(x=>[x,x])}),field('Capital height, mm',q.size,t('size'),{min:.5,max:600}),field('Letter spacing, mm',q.spacing,t('spacing'),{min:-50,max:200}),field('Line spacing',q.line,t('line'),{min:.3,max:10}),field('Align',q.align,t('align'),{options:[['Left','left'],['Center','center'],['Right','right']]}),...(q.along?[]:[field('Bend, degrees',q.bend,t('bend'),{min:-350,max:350,title:'Wraps the text round a circle. 180 is a half circle; negative bends the other way.'})]),field('Stencil bridge, mm',q.bridge||0,t('bridge'),{min:0,max:20,title:'Holds the middles of O, A, B and so on when the letters are cut out as holes. 0 turns it off.'}),...textExtras(one,t))}
   const same=(g)=>p.every(s=>g(s)===g(p[0]))?g(p[0]):'';
   if(!p.some(s=>layerOf(s).role==='stock')) f.push(field('Layer',same(s=>s.layer),v=>v&&edit(s=>({...s,layer:v})),{options:[...(same(s=>s.layer)?[]:[['mixed','']]),...doc.layers.filter(l=>l.role!=='stock').map(l=>[l.name,l.id])]}),field('Cut side',same(s=>s.side||'auto'),v=>v&&edit(s=>({...s,side:v})),{options:[...(same(s=>s.side||'auto')?[]:[['mixed','']]),['as the layer','auto'],['inside','inside'],['outside','outside'],['on the line','line']]}));
   body.replaceChildren(el('div',{className:'fields'},...f),...(tool?.panel?.(one)||[]),el('p',{className:'note',textContent:countText(p)}));
@@ -322,7 +325,7 @@ const STATE={idle:'Nothing loaded',checking:'Checking the machine',loading:'Send
 function practicePanel(){
   const P=(d,f)=>async()=>{try{seenPractice(await call('/practice',{do:d,...(f?f():{})}))}catch(e){oops(e)}}, set=k=>v=>P('set',()=>({values:{[k]:v}}))();
   $('practice').replaceChildren(el('p',{className:'state',id:'pState',textContent:''}),el('progress',{id:'pBar',max:1,value:0}),
-    el('div',{className:'row',style:'margin:8px 0'},el('button',{id:'pLoad',className:'main',textContent:'Load',title:'Send the job, as you would to the real cutter',onclick:async()=>{const j=job(), l=doc.layers.find(l=>l.role==='cut'&&l.on&&doc.shapes.some(s=>s.layer===l.id)), m=S.materials[l?.material]; run={moves:made.moves,at:0,no:-1}; await P('load',()=>({...j,psi:m?.manual.psi??100}))()}}),
+    el('div',{className:'row',style:'margin:8px 0'},el('button',{id:'pLoad',className:'main',textContent:'Load',title:'Send the job, as you would to the real cutter',onclick:async()=>{const j=job(), l=doc.layers.find(l=>l.role==='cut'&&l.on&&doc.shapes.some(s=>s.layer===l.id)), m=handOf(l); run={moves:made.moves,at:0,no:-1}; await P('load',()=>({...j,psi:m?.psi??100}))()}}),
       el('button',{id:'pPress',textContent:'Press the button',title:'The button on the machine. Only this starts a cut.',onclick:P('press')}),el('button',{id:'pCancel',textContent:'Cancel',title:'Cancel from the computer',onclick:P('cancel')}),el('button',{id:'pStop',textContent:'Stop',title:"The machine's own stop button",onclick:P('stop')})),
     el('div',{className:'fields'},field('Speed of time',10,v=>set('rate')(+v),{options:[['Real time',1],['10 times',10],['100 times',100],['1000 times',1000]]}),field('Air, PSI',100,set('psi'),{min:0,max:150}),
       field('Pretend a problem','',v=>{set('alarm')(v==='alarm'?'pretend alarm':''); set('reject')(v==='reject'); set('offline')(v==='offline')},{wide:true,options:[['None',''],['Alarm showing on the machine','alarm'],['Machine rejects the file','reject'],['Network cable pulled out','offline']]})),

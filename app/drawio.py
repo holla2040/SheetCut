@@ -357,8 +357,14 @@ def read(name, text, units=None):
         raise g.JobError("unknown units")
     if ext == ".svg":
         return read_svg(text, units)
+    if ext in (".lbrn", ".lbrn2", ".pdf", ".ai"):
+        import imports          # it needs this module, so not at the top
+        if ext in (".lbrn", ".lbrn2"):
+            return imports.read_lightburn(text)
+        shapes, notes = (imports.read_pdf if ext == ".pdf" else imports.read_ai)(text.encode("latin1"))      # sent one character per byte
+        return shapes, ["it came in at the size it prints; if the drawing is to a scale, resize it"] + notes
     if ext != ".dxf":
-        raise g.JobError("open a .dxf or .svg file")
+        raise g.JobError("open a .dxf, .svg, .lbrn2, .ai or .pdf file")
     if units == "px":
         raise g.JobError("a DXF can't be in pixels")
     return read_dxf(text, units)

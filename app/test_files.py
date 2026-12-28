@@ -129,5 +129,130 @@ class Text(unittest.TestCase):
         self.assertLess(mid[2], mid[0] - 5)
 
 
+class TextOnPath(unittest.TestCase):
+    font = next((n for n in ("Arial", "Liberation Sans", "DejaVu Sans") if n in fonts.names()), None) or fonts.names()[0]
+
+    def lay(self, pts, closed, **k):
+        along = dict(dict(pts=pts, closed=closed, at=0, flip=False, lift=0), **k)
+        got, _ = fonts.text("HHH", self.font, 10, align=k.pop("align", "center"), along=along)
+        return [d.flatten(s[0]) for s in got], along["over"]
+
+    def test_round_a_circle(self):
+        ring = [(50 * math.cos(t / 100 * math.pi), 50 * math.sin(t / 100 * math.pi)) for t in range(200)]
+        mid = lambda L: tuple(sum(v) / len(L) for v in zip(*L))
+        for pts in (ring, ring[::-1]):                  # either way round
+            out, over = self.lay(pts, True, lift=1)
+            self.assertFalse(over)
+            r = [math.hypot(*p) for s in out for p in s]
+            self.assertTrue(50.8 < min(r) and max(r) < 61.8, (min(r), max(r)))
+            self.assertAlmostEqual(mid(out[1])[0], 0, delta=0.4)
+            self.assertLess(mid(out[1])[1], -50)
+            self.assertLess(mid(out[0])[0], mid(out[2])[0])         # reads left to right over the top
+            inn, _ = self.lay(pts, True, lift=1, flip=True)
+            r = [math.hypot(*p) for s in inn for p in s]
+            self.assertTrue(38 < min(r) and max(r) < 49.5, (min(r), max(r)))
+            self.assertGreater(mid(inn[1])[1], 35)
+            self.assertLess(mid(inn[0])[0], mid(inn[2])[0])
+
+    def test_along_an_open_line(self):
+        for pts in ([(0, 0), (100, 0)], [(100, 0), (0, 0)]):
+            up, over = self.lay(pts, False, lift=1)
+            Y = [y for s in up for _, y in s]
+            self.assertFalse(over)
+            self.assertAlmostEqual(max(Y), -1, places=3)
+            down, _ = self.lay(pts, False, lift=1, flip=True)
+            Y = [y for s in down for _, y in s]
+            self.assertAlmostEqual(min(Y), 1, delta=0.01)
+        self.assertTrue(self.lay([(0, 0), (10, 0)], False)[1])
+
+
+def pdf_file(content, extra=(), page=b"", objstm=False, trailer=b""):
+    """A small PDF: object 1 the catalog, 3 the page, 4 its content; extra = more objects from 5 up."""
+    import zlib
+    z = zlib.compress(content)
+    objs = {1: b"<</Type/Catalog/Pages 2 0 R" + (b"/OCProperties<</OCGs[7 0 R]/D<</OFF[7 0 R]>>>>" if extra else b"") + b">>",
+            2: b"<</Type/Pages/Kids[3 0 R]/Count 1/MediaBox[0 0 200 300]>>", 3: b"<</Type/Page/Parent 2 0 R/Contents 4 0 R" + page + b">>"}
+    out = b"%PDF-1.5\n"
+    if objstm:
+        head, body = b"", b""
+        for k, v in objs.items():
+            head += b"%d %d " % (k, len(body))
+            body += v + b" "
+        s = zlib.compress(head + body)
+        out += b"9 0 obj <</Type/ObjStm/N %d/First %d/Filter/FlateDecode/Length %d>>stream\n" % (len(objs), len(head), len(s)) + s + b"\nendstream endobj\n"
+    else:
+        out += b"".join(b"%d 0 obj " % k + v + b" endobj\n" for k, v in objs.items())
+    out += b"4 0 obj <</Filter/FlateDecode/Length %d>>stream\n" % len(z) + z + b"\nendstream endobj\n"
+    out += b"".join(b"%d 0 obj " % (5 + i) + v + b" endobj\n" for i, v in enumerate(extra))
+    return out + b"trailer <</Root 1 0 R" + trailer + b">>\n%%EOF"
+
+
+class OtherPrograms(unittest.TestCase):
+    box = staticmethod(lambda s: [round(f(v), 3) + 0.0 for f in (min, max) for v in zip(*[q for p in s for q in d.flatten(p, 0.001)])])
+    PT = 25.4 / 72
+
+    def pdf(self, *a, **k):
+        return d.read("a.pdf", pdf_file(*a, **k).decode("latin1"))
+
+    def test_pdf(self):
+        c = b"q 2 0 0 2 10 20 cm 0 0 72 36 re S Q 10 10 m 20 10 20 20 10 20 c s 5 5 m 50 5 l S 0 0 9 9 re W n BT (words) Tj ET"
+        for objstm in (False, True):
+            got, notes = self.pdf(c, objstm=objstm)
+            self.assertEqual(len(got), 3)                       # the clipping box isn't drawn
+            self.assertEqual(self.box(got[0]), [round(v * self.PT, 3) for v in (10, -92, 154, -20)])
+            self.assertTrue(got[0][0]["closed"] and got[1][0]["closed"] and not got[2][0]["closed"])
+            self.assertTrue(any("text" in n for n in notes))
+        turned, _ = self.pdf(b"0 0 72 36 re S", page=b"/Rotate 90")
+        self.assertEqual(self.box(turned[0]), [0, 0, 12.7, 25.4])
+
+    def test_pdf_forms_and_hidden_layers(self):
+        form = b"<</Type/XObject/Subtype/Form/Matrix[1 0 0 1 100 0]/Length 13>>stream\n0 0 10 10 re f\nendstream"
+        got, _ = self.pdf(b"/F Do /OC /L BDC 0 0 50 50 re S EMC 0 0 5 5 re S", extra=(form, b"null", b"<</Type/OCG/Name(off)>>"),
+                          page=b"/Resources<</XObject<</F 5 0 R>>/Properties<</L 7 0 R>>>>")
+        self.assertEqual([self.box(s)[2] for s in got], [round(110 * self.PT, 3), round(5 * self.PT, 3)])
+
+    def test_pdf_changed_after_saving(self):
+        """A later copy of an object replaces the first, packed or not."""
+        import zlib
+        old, body = pdf_file(b"0 0 72 72 re S"), b"3 0 <</Type/Page/Parent 2 0 R/Contents 8 0 R>>"
+        new = b"\n8 0 obj <</Length 14>>stream\n0 0 36 36 re S\nendstream endobj\n"
+        z = zlib.compress(body)
+        pack = b"9 0 obj <</Type/ObjStm/N 1/First 4/Filter/FlateDecode/Length %d>>stream\n" % len(z) + z + b"\nendstream endobj\n"
+        for more in (new + b"3 0 obj " + body[4:] + b" endobj\n", new + pack):
+            self.assertEqual(self.box(d.read("a.pdf", (old + more).decode("latin1"))[0][0]), [0, -12.7, 12.7, 0])
+
+    def test_pdf_refusals(self):
+        for data, why in ((pdf_file(b"BT (a) Tj ET"), "only text"), (pdf_file(b"0 0 1 1 re S", trailer=b"/Encrypt 8 0 R"), "protected"), (b"%PDF-1.4 nothing", "no pages")):
+            with self.assertRaisesRegex(d.g.JobError, why):
+                d.read("a.pdf", data.decode("latin1"))
+        with self.assertRaisesRegex(d.g.JobError, "PDF Compatible"):
+            d.read("a.ai", pdf_file(b"BT (This is an Adobe Illustrator File that was saved without PDF Content.) Tj ET").decode("latin1"))
+
+    def test_old_illustrator(self):
+        ai = "%!PS-Adobe-3.0\n%%Creator: Adobe Illustrator(TM) 7\n9 9 m 99 99 L S\n%%EndSetup\n0 0 m 72 0 L 72 72 L 0 72 L 0 0 L s\n*u 0 0 m 36 0 l 36 36 l f 5 5 m 9 5 l 9 9 l f *U\n3 3 m 4 4 L n\n%%PageTrailer\n9 9 m 0 0 L S"
+        got, _ = d.read("a.ai", ai)
+        self.assertEqual([len(s) for s in got], [1, 2])
+        self.assertEqual(self.box(got[0]), [0, -25.4, 25.4, 0])
+        self.assertTrue(got[0][0]["closed"] and len(got[0][0]["n"]) == 4)
+
+    def test_lightburn(self):
+        shape = lambda kind, more="", x="1 0 0 1 0 0", a="": f'<Shape Type="{kind}" CutIndex="0" {a}><XForm>{x}</XForm>{more}</Shape>'
+        file = lambda body, m="False": f'<?xml version="1.0" encoding="UTF-8"?><LightBurnProject AppVersion="1.6" MirrorX="{m}" MirrorY="{m}">{body}</LightBurnProject>'
+        tri = "<VertList>V0 0c0x1c1x1V10 0c0x1c1x1V10 5c0x10c0y9c1x1</VertList>"
+        body = (shape("Rect", x="1 0 0 1 50 40", a='W="20" H="10" Cr="2"') + shape("Ellipse", a='Rx="5" Ry="3"')
+                + shape("Group", f'<Children>{shape("Path", tri + "<PrimList>L0 1L1 2B2 0</PrimList>", "2 0 0 2 1 0", """VertID="4" PrimID="7" """)}</Children>', "1 0 0 1 100 0")
+                + shape("Path", a='VertID="4" PrimID="7"') + '<Shape Type="Rect" CutIndex="30" W="5" H="5"/>'
+                + '<Shape Type="Text" CutIndex="0" Str="x"/><Shape Type="Bitmap" CutIndex="0"/>')
+        got, notes = d.read("a.lbrn2", file(body))
+        self.assertEqual(len(got), 4)
+        self.assertEqual(self.box(got[0]), [40, -45, 60, -35])
+        self.assertAlmostEqual(abs(clip.area(d.flatten(got[0][0], 0.001))), 200 - (4 - math.pi) * 4, delta=0.01)
+        self.assertAlmostEqual(abs(clip.area(d.flatten(got[1][0], 0.001))), math.pi * 15, delta=0.05)
+        self.assertEqual(self.box(got[2])[:1] + self.box(got[2])[2:], [101, 121, 0])       # lists shared by number, moved with the group
+        self.assertEqual([got[3][0]["n"][0][:2], got[3][0]["n"][2][4:]], [[0, 0], [10, -9]])
+        self.assertEqual(sum("left out" in n for n in notes), 3)
+        self.assertEqual(self.box(d.read("a.lbrn2", file(body, "True"))[0][0]), [-60, 35, -40, 45])     # zero in the other corner
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -21,7 +21,7 @@ const put=shapes=>{add(shapes); return report(shapes.map(s=>s.id))};
 const tag=()=>'a'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
 const SET=['speed','power','height','kerf','lead','lead_shape','start','side','tabs','tab_size','overcut','lead_out'];
 const layerInfo=l=>({id:l.id,name:l.name,use:l.role,shapes:doc.shapes.filter(s=>s.layer===l.id).length,shown:l.show,locked:l.lock,...(l.role==='cut'?{cut:l.on,material:l.material,...Object.fromEntries(SET.map(k=>[k,l[k]]))}:{})});
-const byHand=()=>[...new Set(cutting().map(s=>layerOf(s).material))].filter(k=>S.materials[k]).map(k=>{const m=S.materials[k]; return {material:m.title,locked:!!m.tested,focus:m.manual.focus,air_psi:m.manual.psi,nozzle:m.manual.nozzle}});
+const byHand=()=>[...new Map(cutting().map(layerOf).filter(l=>S.materials[l.material]).map(l=>{const m=S.materials[l.material], h=handOf(l), o={material:m.title,locked:!!m.tested,focus:h.focus,air_psi:h.psi,nozzle:h.nozzle}; return [JSON.stringify(o),o]})).values()];
 
 const DO={
 get_status(){return {drawing:jobName||'Untitled',saved:doc===saved,shapes:doc.shapes.length,cut_shapes:cutting().length,selected:sel.slice(0,200),bed:{w:BED,h:BED},stock:boxNow(stockBox()),stock_note:S.stock_note,bed_snapshot_taken:S.taken,drawing_on:active,
@@ -74,7 +74,7 @@ update_layer(q){
   const l=layer(q.layer), {layer:_,material,...more}=q; if(l.role!=='cut') no('only cut layers have settings'); if(l.lock) no(`layer "${l.name}" is locked. Only the user can unlock it`);
   if(material!==undefined&&!Object.hasOwn(S.materials,material)) no(`there is no material ${material}; get_layers lists them`); const m=S.materials[material??l.material], bad=m?.tested?LOCKED.filter(k=>more[k]!==undefined&&Math.abs(more[k]-m[k])>1e-9):[];
   if(bad.length) no(`"${m.title}" is locked, so its ${bad.join(', ')} can't be changed. Pick another material, or ask the user to press Copy to change`);
-  setLayer(l.id,{...(material!==undefined?{material,...cutOf(m)}:{}),...more}); return {...layerInfo(layer(l.id)),review:'The user must review these settings before cutting.'}},
+  setLayer(l.id,{...(material!==undefined?{material,hand:undefined,...cutOf(m)}:{}),...more}); return {...layerInfo(layer(l.id)),review:'The user must review these settings before cutting.'}},
 undo(){if(!byAI.has(doc)||!past.length) no('the last change wasn\'t yours, so it was left alone'); undo(past,future); return {undone:true}},
 };
 const READS=['get_status','get_layers','get_shapes','export_shapes','get_picture','check_job','find_fonts'];
