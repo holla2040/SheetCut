@@ -312,7 +312,7 @@ function practicePanel(){
       el('button',{id:'pPress',textContent:'Press the button',title:'The button on the machine. Only this starts a cut.',onclick:P('press')}),el('button',{id:'pCancel',textContent:'Cancel',title:'Cancel from the computer',onclick:P('cancel')}),el('button',{id:'pStop',textContent:'Stop',title:"The machine's own stop button",onclick:P('stop')})),
     el('div',{className:'fields'},field('Speed of time',10,v=>set('rate')(+v),{options:[['Real time',1],['10 times',10],['100 times',100],['1000 times',1000]]}),field('Air, PSI',100,set('psi'),{min:0,max:150}),
       field('Pretend a problem','',v=>{set('alarm')(v==='alarm'?'pretend alarm':''); set('reject')(v==='reject'); set('offline')(v==='offline')},{wide:true,options:[['None',''],['Alarm showing on the machine','alarm'],['Machine rejects the file','reject'],['Network cable pulled out','offline']]})),
-    el('div',{className:'row'},el('button',{textContent:'Clear practice cuts',onclick:async()=>{practiceCuts=(await call('/practice',{do:'clear'})).cuts; check(); draw()}})),el('ul',{id:'log'}),el('p',{className:'note',textContent:'This is a pretend machine on this PC. It uses the real loading steps, but it can\'t tell you how clean a cut will be, and times are estimates.'}));
+    el('div',{className:'row'},el('button',{textContent:'Clear practice cuts',onclick:async()=>{practiceCuts=(await call('/practice',{do:'clear'})).cuts; check(); draw()}})),el('ul',{id:'log'}),el('p',{className:'note',textContent:'This is a mock machine on this PC. It uses the real loading steps, but it can\'t tell you how clean a cut will be, and times are estimates.'}));
 }
 function practiceButtons(){const s=practiceOn?.state||'idle', busy=['checking','loading','ready','cutting','cancelling','reconnecting'].includes(s); if(!$('pLoad')) return; $('pLoad').disabled=busy||!made; $('pPress').disabled=s!=='ready'; $('pCancel').disabled=!busy||s==='cancelling'; $('pStop').disabled=!['ready','cutting','reconnecting'].includes(s)}
 let lastNo=-1, poll;
@@ -322,5 +322,10 @@ async function seenPractice(r){
   if(run){run.live=['ready','cutting','reconnecting','cancelling'].includes(r.state); run.at=r.machine.at; run.rate=r.machine.rate; run.seen=performance.now(); run.base=r.machine.at; if(run.live&&r.state==='cutting') glide(); draw()}
   if(was&&was.machine.jobs!==r.machine.jobs){practiceCuts=(await call('/practice',{do:'cuts'})).cuts; draw(); if(r.state!=='cutting') say('ok','The practice cut is on the bed map now, as metal that\'s gone. Clear practice cuts puts it back.')}
   clearTimeout(poll); const busy=!['idle','cancelled','finished','stopped','failed'].includes(r.state); if(busy) poll=setTimeout(async()=>{try{seenPractice(await call('/practice'))}catch(e){oops(e)}},300);
+}
+async function freshSheet(){                        // the sheet as it really is: only practice cuts go, never the real ones
+  const busy=r=>!['idle','cancelled','finished','stopped','failed'].includes(r.state); let r=await call('/practice');
+  if(busy(r)){await call('/practice',{do:'cancel'}); for(let i=0;i<50&&busy(r=await call('/practice'));i++) await new Promise(r=>setTimeout(r,200)); if(busy(r)) throw Error('The practice cutter is still busy. Cancel its job, then try again.')}
+  clearTimeout(poll); run=null; practiceCuts=(await call('/practice',{do:'clear'})).cuts; practiceOn=null; await seenPractice(await call('/practice')); draw();
 }
 let gliding=false; function glide(){if(gliding) return; gliding=true; const f=()=>{if(!run?.live||practiceOn.state!=='cutting'){gliding=false; return} run.at=run.base+(performance.now()-run.seen)/1000*run.rate; draw(); requestAnimationFrame(f)}; f()}

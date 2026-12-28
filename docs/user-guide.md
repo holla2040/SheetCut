@@ -47,7 +47,7 @@ SheetCut has an MCP server, as LightBurn 2.3 does. An assistant such as Claude C
 2. Press **Preview** to watch the cutting order.
 3. In the right panel, scroll to **Practice cutter**. Press **Load**, then **Press the button**.
 4. Try **Pretend a problem**: an alarm, a rejected file, or a pulled network cable.
-5. **Clear practice cuts** when you're done. A practice cut counts as used metal until you do.
+5. **Clear practice cuts** when you're done, or **File > New** to clear your drawing and the practice cuts together. A practice cut counts as used metal until you do. The real holes always stay.
 
 Then open one of your own drawings: drop a DXF, an SVG or a picture onto the bed.
 

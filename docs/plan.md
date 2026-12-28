@@ -8,6 +8,52 @@ The app is `SheetCut.cmd` on Windows, or `app/server.py` on Linux; see `docs/use
 **Added after LightBurn's:** an MCP server, so an AI assistant can work on the open drawing. If step 4 is built, it must not get a Load tool.
 **Not built:** steps 3 and 4 (connect and load), new photos, history of real cuts, test-piece sets. No file saved by the app has been cut yet.
 
+## To do
+
+Added 2026-12-27, roughly in the order to do them. None is started.
+
+**Bugs first: the top two can ruin metal**
+
+- [ ] **Fit on stock can place a part over an existing hole,** if that hole was cut with tabs or overcut.
+- [ ] **Mirrored DXF ellipses, splines and old-style polylines** can come in at the wrong place.
+- [ ] **A chosen start point can move** when the shape is resized.
+
+**Camera and machine**
+
+- [ ] **New photo button.** Takes a whole-bed photo with the `main` camera, flattens it to bed mm and swaps the background. The flattening was a
+  one-off script, so it has to be written into the app. The sheet outline and old cuts need a way to be updated too.
+  **The head has to move out of the frame first.** Studio does it by sending Z to 0, then Y to 0 (`docs/characterization.md` section 9). We have
+  never sent a move, so this needs the same careful first test as jogging, below, and only when the cutter is idle. Check in the first photo
+  that the arm no longer hides the front right corner.
+- [ ] **Find the sheet and its holes from the photo,** using the trace code already in the app. Comes after the New photo button. Shows the outline
+  and holes it found for you to correct and accept, then uses them for Fit on stock and the checks. One darkness level won't do for the whole
+  bed: the light is uneven, slats show through the holes and the arm hides part of it. The flattened photo is only good to a few mm, so keep a margin,
+  and prefer the exact shape where we have the job that cut the hole.
+- [ ] **Live camera view.** First find out whether the cutter's `media_stream` channel carries video; it hasn't been tried. If not, repeated stills.
+- [ ] **Jog the head from the app.** Would also park the arm for photos. The commands (`go_to`, `go_home`) were read in Studio's code and never sent.
+  Needs its own test: laser off, clear bed, small slow steps, someone at the machine. Decide first who may jog, since the app has no login.
+- [ ] **Connect and Load** (steps 3 and 4 below). Status, live air pressure, a pre-cut checklist, Load and Cancel. The cut still starts with the
+  button on the machine. AI assistants must not get a Load tool.
+- [ ] **Record of real cuts** (step 5). After a real cut, add its holes to the bed map, with the settings, air reading and a note on the result.
+  Today's old cuts were entered by hand.
+- [ ] **More than one sheet** (step 5). Start a new one, or bring back a leftover and line it up on two known points.
+
+**Better cuts**
+
+- [ ] **Test-piece sets** (step 6): speed, focus and air pieces for a new gauge. Only 22 ga is proven.
+- [ ] **Curved lead-out,** for the end of the cut, where the head still slows to a stop on the finished edge. Cut the curved lead-in on metal first.
+- [ ] **More warnings:** small cutouts that could tip up, thin metal between cuts, detail too fine to reach the set speed.
+- [ ] **Slow start and pierce settings.** `tools/metalfab_gcode.py` has both; the app doesn't. For thicker metal.
+- [ ] **Shared cut lines** between neighboring parts.
+
+**Drawing**
+
+- [ ] **Trace bitmap in the menu.** Tracing works, but only by dropping a picture on the bed or through Open drawing. Give it its own menu item,
+  show the picture on the bed behind the traced lines, and let it be traced again with other settings.
+- [ ] Text along any path.
+- [ ] Variable text, such as serial numbers.
+- [ ] Open `.lbrn`, `.ai` and `.pdf` files.
+
 ## Goal
 
 One screen that takes a drawing to a loaded job on the MetalFab cutter, without xTool Studio: open, place, pick the material, check, load.
