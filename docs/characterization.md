@@ -410,6 +410,11 @@ Still open: accuracy across the rest of the patch, and on thicker sheet.
 - Against 14 holes at known positions, the straightened bed photo is 0.74 % too small around a point near the middle, and about 0.5 mm off there. That's 2 to 3 mm at the right side. [measured]
 - Correcting for it leaves 0.3 mm on average and 0.8 mm at worst. All the holes were at X 276 to 608 and Y 210 to 503, so elsewhere it's an extension of the same fit. [measured]
 
+### Nozzle names in xTool Studio
+
+- For this machine Studio shows **Cutting nozzle** (`ordinary_nozzle`), **Double-layer nozzle** (`doublelayer_nozzle`) and **SaveGas nozzle** (`telescopic_cutting_nozzle`). A general
+  list has "2mm cutting nozzle" and "3mm cutting nozzle", and a CNC cleaning nozzle is mentioned. The job file has `nozzleType: single`, `nozzleDiameter: 2`. [read]
+
 ### Head collision
 
 - Studio's log lists a help topic called `xTool-hj003-laser-head-collision`, so the machine seems to know about collisions. How it notices one, and whether jogs stop, isn't known. The user has seen it stop in a video. [read, not tested]

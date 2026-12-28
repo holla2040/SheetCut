@@ -63,7 +63,7 @@ async function showMe(){
 
 // ------------------------------------------------ in and out
 async function start(){
-  if(lesson) return; if(M?.connected) return say('bad','Disconnect the real cutter first, at the bottom right. Lessons only use the practice cutter.');
+  if(lesson) return; if(M?.connected){try{if(aiming) aim(false); setLive(''); await sawMachine(await drive('disconnect'))}catch(e){return oops(e)}}      // a lesson only uses the practice cutter; leaving it connects again
   while(textNow.size) await wait(30); if(player) endPreview(); Loose.hide(); useTool('select');
   const key=[...crypto.getRandomValues(new Uint8Array(12))].map(v=>v.toString(16).padStart(2,'0')).join('');
   let geo; try{geo=await textGeo({font:fontList.includes('Arial')?'Arial':fontList[0],size:SIZE,spacing:gap(SIZE),line:1.2,align:'left',bend:0,bridge:0,text:'BOB'}); await call('/lesson',{key,do:'info'})}catch(e){return oops(e)}
@@ -82,7 +82,7 @@ async function leaveLesson(keep){
   for(const e of [document.querySelector('header'),$('bar'),$('tools'),canvas,$('pLoad'),$('pPress')]) e.inert=false; document.body.classList.remove('lesson'); $('pPractice').classList.remove('off'); for(const e of document.querySelectorAll('.target')) e.classList.remove('target'); $('coach').hidden=true;
   ({doc,sel,active,past,future,jobName,savedAs,saved,practiceCuts,run,practiceOn,S,ids}=was); show=was.show; Object.assign(view,was.view); whole=was.whole; was=null; localStorage.setItem('sheetcut-welcome','seen');
   if(keep){blank(); const g=['tag'+Date.now().toString(36)]; ids=Math.max(ids,...mine.map(s=>s.id+1)); add(mine.map(s=>({...s,layer:active,group:g}))); jobName='My tag'}
-  changed(); practiceOn=null; try{await seenPractice(await pretend())}catch(e){oops(e)} if(whole) wholeBed();
+  changed(); practiceOn=null; try{await seenPractice(await pretend())}catch(e){oops(e)} call('/machine').then(backToCutter).catch(oops); if(whole) wholeBed();
   if(keep){let put=0; try{put=(await placeOnStock(picked(),{gap:3,margin:4,turns:'none',corner:'front-left',n:1})).put}catch(e){oops(e)} note('This is the normal screen',(put?'Your tag is on your own sheet, clear of the earlier cuts on the map.':'There\'s no free spot on your sheet for the tag, so it isn\'t placed. Make it smaller or start a new sheet, then press Fit on stock.')+' The practice cutter is at the bottom of the panel on the right.')}
 }
 

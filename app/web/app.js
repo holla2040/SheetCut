@@ -283,7 +283,8 @@ function adjustSheet(){
 const LOCKED=['speed','power','height','kerf'], drifted=l=>{const m=S.materials[l.material]; return !!m?.tested&&(LOCKED.some(k=>Math.abs(l[k]-m[k])>1e-9)||recipe(l)!==recipe(m)||['focus','psi'].some(k=>l.hand&&k in l.hand&&l.hand[k]!==m.manual[k]))};
 const recipe=o=>JSON.stringify([o.pierces||[],o.soft_len||0,...(o.soft_len?[o.soft_speed,o.soft_height||0]:[])]);          // slow start and pierce, as part of a material
 let moreOpen=false;
-function manual(){const l=doc.layers.find(l=>l.id===active&&l.role==='cut')||doc.layers.find(l=>l.role==='cut'&&l.on), h=l&&handOf(l); $('manual').textContent=h?`Set by hand: focus ${h.focus}, air ${h.psi} PSI${h.psi>S.max_psi?' (over your compressor)':''}, nozzle ${h.nozzle}`:'Set by hand: pick a material'}
+const nozzleName=n=>n?.replace(/^ordinary (.+)/,'$1 cutting');      // Studio shows its "ordinary" nozzle as "Cutting nozzle"
+function manual(){const l=doc.layers.find(l=>l.id===active&&l.role==='cut')||doc.layers.find(l=>l.role==='cut'&&l.on), h=l&&handOf(l); const over=h?.psi>S.max_psi; $('manual').replaceChildren(...[['Focus',h?.focus],['Air',h&&`${h.psi} PSI`,over],['Nozzle',nozzleName(h?.nozzle)]].map(([a,v,bad])=>el('div',{title:bad?'More than your compressor gives':'Set this at the machine'},el('dt',{textContent:a}),el('dd',{textContent:v??'–',className:bad?'bad':''}))))}
 function settings(){
   const l=doc.layers.find(l=>l.id===active)||doc.layers[0]; manual(); $('layerName').textContent=l.name; const box=$('settings');
   if(l.role!=='cut'){box.replaceChildren(el('p',{className:'note',textContent:'Never cut.'})); return}

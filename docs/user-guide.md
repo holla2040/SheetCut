@@ -62,14 +62,14 @@ Then open one of your own drawings: drop a DXF, SVG, LightBurn, Illustrator or P
 
 ## The real cutter
 
-Bottom right, under **Machine control**, with **Real** picked. Type its address, as shown in xTool Studio, and press **Connect**. The address `127.0.0.1` gives you the practice cutter, to try the panel.
+Bottom right, under **Machine control**, with **Real** picked. Type its address, as shown in xTool Studio, and press **Connect** on the title line. After that it connects by itself whenever SheetCut opens. It stays connected; a lesson lets go of the cutter and connects again afterwards. The address `127.0.0.1` gives you the practice cutter, to try the panel.
 
 - **▶** sends the job. Then press the button on the machine: nothing in SheetCut starts a cut. It won't load if the air is more than 5 PSI off, the lid is open, there's an alarm, xTool Studio is open on this PC, or the job lies on metal that's already cut out. **Focus, nozzle and the sheet's position are up to you;** the panel shows what to set by hand.
 - **■ is not an emergency stop.** It cancels the job over the network. **⏸** isn't built yet.
-- **Jog** with the arrow keys on the panel; **P** parks the head at the back. The head is raised before every move, and won't move with the lid open. You can also push it by hand: the position follows.
-- **The camera buttons** are in the bar at the top. For the close-up, click its button, then click the spot to look at: the head goes there first. Click the button twice to look where the head is now. Esc leaves aiming. The snapshot parks the head, takes two photos and swaps the background. Live view is one still after another, and stops during a job.
+- **Jog** with the arrow keys on the panel; **P** parks the head at the back and takes a new bed snapshot. The head is raised before every move, and won't move with the lid open. You can also push it by hand: the position follows.
+- **The camera buttons** are in the bar at the top, with **Park** left of the snapshot. Park takes a snapshot too, without asking. For the close-up, click its button, then click the spot to look at: the head goes there first. Click the button twice to look where the head is now. Esc leaves aiming. The snapshot parks the head, takes two photos and swaps the background. Live view is one still after another, and stops during a job.
 - **A different firmware** than the one this was written for asks you once before loading.
-- **Restarting SheetCut:** the page reloads by itself, keeps your drawing, and connects again if it was connected.
+- **Restarting SheetCut:** the page reloads by itself, keeps your drawing, and connects again.
 - **Bed photo correction:** `jobs/camera.json` holds `scale`, `x` and `y`, measured from holes at known positions. The photo shows a spot at p mm at p + (x, y) + scale × (p − 305). Without the file, the photo is only good to about 3 mm.
 - Closing SheetCut takes a waiting job off the cutter; that hasn't been tried on Windows yet, so look at the machine. A cut that's running carries on, and goes on the map as "how it ended isn't known".
 
