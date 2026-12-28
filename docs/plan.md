@@ -13,13 +13,13 @@ The app is `SheetCut.cmd` on Windows, or `app/server.py` on Linux; see `docs/use
 **Words:** a **snapshot** comes from the cutter's own cameras: the **bed snapshot** is the app's background, the **close-up snapshot** is one patch.
 A **picture** is an image file you bring in yourself, such as artwork to trace.
 
-Added 2026-12-27, roughly in the order to do them. None is started.
+Added 2026-12-27, roughly in the order to do them.
 
-**Bugs first: the top two can ruin metal**
+**Bugs: fixed 2026-12-28**
 
-- [ ] **Fit on stock can place a part over an existing hole,** if that hole was cut with tabs or overcut.
-- [ ] **Mirrored DXF ellipses, splines and old-style polylines** can come in at the wrong place.
-- [ ] **A chosen start point can move** when the shape is resized.
+- [x] **Fit on stock could place a part over an existing hole,** if that hole was cut with tabs, overcut, or a curved lead-in of 2 mm or more. The job check's warning missed them too.
+- [x] **Mirrored DXF ellipses, splines and old-style polylines** came in at the wrong place.
+- [x] **A chosen start point moved** when a rectangle was resized.
 
 **Camera and machine**
 

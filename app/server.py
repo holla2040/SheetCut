@@ -6,6 +6,7 @@ It answers only this PC, on 127.0.0.1, unless started with --host 0.0.0.0. It ha
 to the pretend one in emulator.py. Needs Python 3.10 or newer and numpy.
 """
 import argparse
+import itertools
 import json
 import math
 import re
@@ -37,6 +38,7 @@ TOKEN = secrets.token_urlsafe(24)
 MAX_BODY = 120_000_000
 NAMES = {"22ga": "22 ga steel, air", "22ga-studio": "22 ga steel, Studio's settings"}
 WEB = {"/screen_test.js": "text/javascript", "/style.css": "text/css", "/geom.js": "text/javascript", "/tools.js": "text/javascript", "/app.js": "text/javascript", "/assistant.js": "text/javascript"}
+PAGES = {p: (HERE / "web" / p[1:]).read_bytes() for p in ("/index.html", *WEB)}     # read once, so an update can't mix a new page with an old program
 
 
 # ------------------------------------------------------------ what the screen sends
@@ -170,7 +172,7 @@ def do_nest(q, bed):
         raise g.JobError("there is no stock outline to place on")
     fixed = [p + [p[0]] for s in flat(shapes_in(dict(geos=q["geos"], shapes=q["avoid"])), 0.05) for p in s]
     gap, margin = planner.number(q["gap"], "gap", 0, 100), planner.number(q["margin"], "margin", 0, 100)
-    ok = stock.free(sheet, bed.used_lines() if q.get("used", True) else [], margin)
+    ok = stock.free(sheet, bed.used() if q.get("used", True) else [], margin)
     if fixed:
         ok &= ~near(stock.used([[p] for p in fixed]), gap)
     turns = {"none": (0,), "half": (0, 180), "quarter": (0, 90, 180, 270), "any": tuple(range(0, 360, 30))}[q.get("turns", "quarter")]
@@ -225,6 +227,12 @@ def saved_jobs():
     return [dict(name=f.name.removesuffix(".mfab.json"), time=int(f.stat().st_mtime), gcode=(JOBS / f"{f.name.removesuffix('.mfab.json')}.gcode.txt").exists()) for f in fs[:200]]
 
 
+def cut_out(name, moves):
+    """A finished job for the bed map: the lines it cut, and the outlines of the metal that came out."""
+    flat = lambda ps: [[round(float(v), 3) for q in p for v in q] for p in ps]
+    return dict(name=name, lines=[m[2:] for m in planner.lines(moves) if m[0] == "cut"], solid=flat(stock.rings(stock.chains(moves))))
+
+
 class Bed:
     """The photo, the sheet, and what has been cut out of it, for real and in practice."""
 
@@ -240,23 +248,25 @@ class Bed:
         for c in self.conf["cuts"]:
             if "rect" in c:
                 x, y, w, h = c["rect"]
-                out.append(dict(name=c["name"], lines=[[x, y, x + w, y, x + w, y + h, x, y + h, x, y]]))
+                out.append(cut_out(c["name"], [("cut", p, q, 1) for p, q in itertools.pairwise([(x, y), (x + w, y), (x + w, y + h), (x, y + h), (x, y)])]))
                 continue
             f, (dx, dy) = ROOT / c["file"], c.get("move", (0, 0))
             try:
                 moves, _ = g.check(f.read_bytes())
             except (OSError, g.JobError, UnicodeDecodeError) as e:
-                out.append(dict(name=f"{f.name}: can't be shown ({e})", lines=[]))
+                out.append(dict(name=f"{f.name}: can't be shown ({e})", lines=[], solid=[]))
                 continue
-            out.append(dict(name=c.get("name", f.name), lines=[[round(v + (dy if i % 2 else dx), 3) for i, v in enumerate(m[2:])] for m in planner.lines(moves) if m[0] == "cut"]))
+            out.append(cut_out(c.get("name", f.name), [(k, (a[0] + dx, a[1] + dy), (b[0] + dx, b[1] + dy), v) for k, a, b, v in moves]))
         return out
 
     def practise(self, jobs):
-        self.practice = [dict(name=f"Practice cut {i + 1}", lines=[m[2:] for m in planner.lines(j) if m[0] == "cut"]) for i, j in enumerate(jobs)]
+        self.practice = [cut_out(f"Practice cut {i + 1}", j) for i, j in enumerate(jobs)]
         return self.practice
 
-    def used_lines(self):
-        return [[list(zip(x[::2], x[1::2]))] for c in self.real + self.practice for x in c["lines"]]
+    def used(self):
+        """Mask of the metal that's gone."""
+        P = lambda k: [list(zip(x[::2], x[1::2])) for c in self.real + self.practice for x in c[k]]
+        return stock.used([P("lines")], P("solid"))
 
 
 def materials():
@@ -374,16 +384,15 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(403, dict(error="not allowed"))
         try:
             if path == "/":
-                page = (HERE / "web/index.html").read_text(encoding="utf8").replace("%TOKEN%", TOKEN)
-                return self.reply(200, page.encode(), "text/html; charset=utf-8")
+                return self.reply(200, PAGES["/index.html"].replace(b"%TOKEN%", TOKEN.encode()), "text/html; charset=utf-8")
             if path in WEB:
-                return self.reply(200, (HERE / "web" / path[1:]).read_bytes(), WEB[path] + "; charset=utf-8")
+                return self.reply(200, PAGES[path], WEB[path] + "; charset=utf-8")
             if path == "/bed.jpg":
                 return self.reply(200, self.bed.image(), "image/jpeg")
             if path == "/state":
                 c = self.bed.conf
                 return self.reply(200, dict(materials=materials(), cuts=self.bed.real, taken=c["taken"], stock=c["stock"], stock_note=c["stock_note"],
-                                            bed=g.BED, max_psi=g.MAX_PSI))
+                                            bed=g.BED, max_psi=g.MAX_PSI, version=2))
             if path == "/fonts":
                 return self.reply(200, dict(fonts=fonts.names()))
             if path == "/jobs":

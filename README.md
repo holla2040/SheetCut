@@ -47,7 +47,7 @@ It works on the open drawing. It can't save, load a job or change a material. Mo
 
     for t in app/test_*.py tools/test_*.py; do python3 -B "$t"; done
 
-They use a fake cutter. `app/web/screen_test.js` tests the screen: its first line says how to run it.
+They use a fake cutter. `app/test_screen.py` tests the screen in a real browser and needs Playwright; without it, that one is skipped.
 
 ## License
 

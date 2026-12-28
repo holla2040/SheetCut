@@ -171,6 +171,46 @@ class Rules(unittest.TestCase):
         self.assertEqual(data.count(b"breakPointStart"), 4)
 
 
+class UsedMetal(unittest.TestCase):
+    """However a hole was cut, the metal inside it is gone."""
+
+    def gone(self, *shapes, **kw):
+        cuts = stock.chains(g.check(make(*shapes, **kw)[0])[0])
+        return stock.rings(cuts), stock.used([cuts]).sum() * stock.STEP ** 2
+
+    def test_every_way_of_cutting_a_disc(self):
+        for kw in (dict(), dict(lead=3), dict(lead=0), dict(lead_shape="curved"), dict(lead=2, lead_shape="curved"), dict(lead=3, lead_shape="curved"), dict(lead=6, lead_shape="curved"),
+                   dict(overcut=2), dict(lead=0, overcut=2), dict(tabs=2), dict(tabs=3, tab_size=2, overcut=2, lead=3, lead_shape="curved")):
+            r, a = self.gone(disc(200, 200, 20), **kw)
+            self.assertEqual(len(r), 1, kw)
+            self.assertAlmostEqual(abs(clip.area(r[0])), math.pi * 20.042 ** 2, delta=2, msg=str(kw))    # the disc, without its lead-in
+            self.assertTrue(1250 < a < 1360, (kw, a))
+
+    def test_square_corners_and_holes(self):
+        for kw in (dict(), dict(overcut=3), dict(tabs=4), dict(start="side", lead=3, lead_shape="curved")):
+            r, _ = self.gone(square(100, 100, 40, 30), disc(120, 115, 5), **kw)
+            self.assertEqual(sorted(round(abs(clip.area(p))) for p in r), [77, 1206], kw)
+
+    def test_an_open_line_and_a_half_cut_outline_take_nothing_out(self):
+        self.assertEqual(self.gone(dict(paths=[d.polyline([(10, 10), (50, 10), (50, 40)], False)], layer=1))[0], [])
+        whole = stock.chains(g.check(make(square(100, 100, 40))[0])[0])[0]
+        self.assertEqual(stock.rings([whole[:4]]), [])
+
+    def test_a_shared_side_closes_along_the_neighbor(self):
+        a = [(0, 0), (10, 0), (10, 30), (0, 30), (0, 0)]
+        for cuts, want in (([a, [(10, 0), (25, 0), (25, 30), (10, 30)]], [300, 450]),                                     # one shared side
+                           ([a, [(10, 5), (25, 5), (25, 20), (10, 20)]], [300, 225]),                                    # partway along it
+                           ([a, [(10, 0), (20, 0), (20, 30), (10, 30)], [(0, 30), (0, 50), (10, 50), (10, 30)],
+                             [(20, 30), (20, 50), (10, 50)]], [300, 300, 200, 200])):                                     # the last of four touches two
+            self.assertEqual([round(abs(clip.area(r))) for r in stock.rings(cuts)], want)
+
+    def test_nothing_is_placed_over_a_hole_with_tabs_or_overcut(self):
+        sheet = [[(90, 90), (190, 90), (190, 190), (90, 190)]]
+        for kw in (dict(tabs=2), dict(overcut=2), dict(lead=3, lead_shape="curved")):
+            ok = stock.free(sheet, [stock.chains(g.check(make(disc(140, 140, 40), **kw)[0])[0])], 1)
+            self.assertEqual(stock.nest([[[(0, 0), (40, 0), (40, 40), (0, 40)]]], ok, 1), [None], kw)
+
+
 class Many(unittest.TestCase):
     def test_800_parts_with_holes(self):
         shapes = []

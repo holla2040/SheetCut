@@ -1,5 +1,7 @@
 """What metal is left, and where parts fit on it."""
+import heapq
 import math
+from collections import defaultdict
 
 import numpy as np
 
@@ -62,21 +64,145 @@ def fatten(m, r):
     return out > 0
 
 
-def used(cuts):
-    """Mask of the bed already cut away: everything inside earlier outer outlines, plus the cuts themselves."""
+def chains(moves):
+    """Each cut as one run of points. Tabs belong to the run: the metal inside is spoken for, even if it still hangs on."""
+    out, pos = [], None
+    for kind, a, b, _ in moves:
+        if kind == "rapid":
+            if math.dist(a, b) > 1e-6:          # after a tab the file has a move to where it already is
+                pos = None
+            continue
+        if pos is None or math.dist(pos, a) > 1e-3:
+            out.append([tuple(a)])
+        out[-1].append(tuple(b))
+        pos = b
+    return out
+
+
+def loop(p, close=1.5):
+    """The closed outline inside one cut, without its lead-in, overcut or lead-out. None if it doesn't close."""
+    if len(p) < 4:
+        return None
+    a = np.asarray(p, float)
+    lo, hi = a.min(0), a.max(0)
+    enough = max(1e-3, 1e-4 * float(np.prod(np.maximum(hi - lo, 1e-3))))
+    near = defaultdict(list)
+    for j, q in enumerate(np.floor(a / 0.01).astype(int).tolist()):
+        near[tuple(q)].append(j)
+    for i, (x, y) in enumerate(np.floor(a / 0.01).astype(int).tolist()):        # the first point it comes back to
+        for j in sorted(j for dx in (-1, 0, 1) for dy in (-1, 0, 1) for j in near.get((x + dx, y + dy), ()) if j > i + 2):
+            if math.dist(p[i], p[j]) < 0.005 and abs(clip.area(p[i:j])) > enough:
+                return [tuple(q) for q in p[i:j]]
+    # the end may run past the start partway along a side
+    s, e = a[2:-1], a[3:]
+    d = e - s
+    t = np.clip(((a[0] - s) * d).sum(1) / np.maximum((d * d).sum(1), 1e-18), 0, 1)
+    for k in np.flatnonzero(np.hypot(*(s + d * t[:, None] - a[0]).T) < 0.01):
+        if abs(clip.area(p[:k + 3])) > enough:
+            return [tuple(q) for q in p[:k + 3]]
+    return [tuple(q) for q in p] if math.dist(p[0], p[-1]) < close else None
+
+
+def rings(cuts):
+    """Outlines of the metal that cuts have taken out. A cut that starts and ends on earlier ones closes along them."""
+    out, left = [], []
+    for p in cuts:
+        r = loop(p)
+        if r:
+            out.append(r)
+        elif len(p) > 1:
+            left.append(p)
+    for p in left:                              # a side shared with a neighbor was cut with the neighbor
+        r = along_others(p, out)
+        if r:
+            out.append(r)
+    return out
+
+
+def along_others(p, done, tol=0.05):
+    """Close an open cut by the shortest way along finished outlines. None if its ends don't both lie on some."""
+    ends, close = (p[0], p[-1]), []
+    if not all(any(_off(q, r) < tol for r in done) for q in ends):
+        return None
+    x0, y0, x1, y1 = *map(min, zip(*p)), *map(max, zip(*p))
+    for r in done:
+        a = np.asarray(r)
+        if (a.min(0) <= (x1 + 1, y1 + 1)).all() and (a.max(0) >= (x0 - 1, y0 - 1)).all():
+            close.append(a)
+    # points on each outline: its corners, the ends of this cut, and where outlines meet
+    near = [np.array(ends)] + close
+    links, name = defaultdict(list), lambda q: (round(q[0] / tol), round(q[1] / tol))
+    for a in close:
+        b = np.roll(a, -1, 0)
+        d = b - a
+        L2 = np.maximum((d * d).sum(1), 1e-18)
+        stops = [(i, 0.0, a[i]) for i in range(len(a))]
+        for o in near:
+            if o is a or len(o) * len(a) > 4_000_000:
+                continue
+            for q in o:
+                t = ((q - a) * d).sum(1) / L2
+                on = np.flatnonzero((t > 0) & (t < 1) & (np.hypot(*(a + d * t[:, None] - q).T) < tol))
+                stops += [(int(i), float(t[i]), q) for i in on]
+        stops.sort(key=lambda s: s[:2])
+        for (_, _, u), (_, _, v) in zip(stops, stops[1:] + stops[:1]):
+            n = math.dist(u, v)
+            links[name(u)].append((n, name(v), tuple(v)))
+            links[name(v)].append((n, name(u), tuple(u)))
+
+    def find(q):
+        k = name(q)
+        return next((c for dx in (0, -1, 1) for dy in (0, -1, 1) if (c := (k[0] + dx, k[1] + dy)) in links), None)
+    s, e = find(ends[1]), find(ends[0])
+    if s is None or e is None or s == e:
+        return None
+    best, came, heap = {s: 0.0}, {}, [(0.0, s)]
+    while heap:
+        n, k = heapq.heappop(heap)
+        if k == e:
+            way = []
+            while k != s:
+                k, q = came[k]
+                way.append(q)
+            r = [tuple(map(float, q)) for q in [*p, *way[::-1][:-1]]]
+            return r if len(r) > 2 and abs(clip.area(r)) > 1e-2 else None
+        if n > best[k]:
+            continue
+        for m, to, q in links[k]:
+            if n + m < best.get(to, math.inf):
+                best[to], came[to] = n + m, (k, q)
+                heapq.heappush(heap, (n + m, to))
+    return None
+
+
+def _off(q, ring):
+    """How far a point is from an outline."""
+    a = np.asarray(ring)
+    d = np.roll(a, -1, 0) - a
+    t = np.clip(((q - a) * d).sum(1) / np.maximum((d * d).sum(1), 1e-18), 0, 1)
+    return float(np.hypot(*(a + d * t[:, None] - q).T).min())
+
+
+def used(cuts, solid=None):
+    """Mask of the bed already cut away: the metal inside earlier cuts, plus the cuts themselves.
+
+    cuts: for each job, a list of cuts as points. solid: the outlines from rings(), if already worked out.
+    """
     m = np.zeros((N, N), bool)
     for ps in cuts:
         m |= edge(ps, 0, 0, N, N, closed=False)
-        for p in ps:
-            if len(p) > 3 and math.dist(p[0], p[-1]) < 1.5 or len(p) > 4 and math.dist(p[1], p[-1]) < 0.05:
-                m |= fill([p], 0, 0, N, N)
+    for r in [r for ps in cuts for r in rings(ps)] if solid is None else solid:
+        m |= fill([r], 0, 0, N, N)
     return m
 
 
 def free(stock, cuts, margin):
-    """Mask of usable metal: inside the stock outlines, `margin` mm away from their edges and from earlier cuts."""
+    """Mask of usable metal: inside the stock outlines, `margin` mm away from their edges and from earlier cuts.
+
+    cuts: a mask from used(), or what used() takes.
+    """
     m = fill(stock, 0, 0, N, N)
-    bad = ~m | edge(stock, 0, 0, N, N) | used(cuts)
+    bad = ~m | edge(stock, 0, 0, N, N) | (cuts if isinstance(cuts, np.ndarray) else used(cuts))
     n = int(math.ceil(margin / STEP))
     bad = fatten(bad, margin / STEP)[n:N + n, n:N + n] if n else bad
     return ~bad

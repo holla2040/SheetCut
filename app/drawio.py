@@ -221,7 +221,7 @@ def read_dxf(text, units=None):
                     poly[0].append((num(10), num(20), num(42)))
                 continue
             if poly is not None and kind == "SEQEND":
-                segs, closed = bulges(*poly), poly[1]
+                segs, closed, kind, back = bulges(*poly[:2]), poly[1], "POLYLINE", poly[2]
                 poly = None
             elif first.get(67) == "1" and depth == 0:
                 continue
@@ -237,7 +237,7 @@ def read_dxf(text, units=None):
             elif kind == "ELLIPSE":
                 a, b = num(41), num(42, 2 * math.pi)
                 b += 2 * math.pi if b <= a else 0
-                M, r = (num(11), num(21)), num(40)
+                M, r = (num(11), num(21)), num(40) * (-1 if num(230, 1) < 0 else 1)     # seen from behind, it runs the other way
                 segs = [tuple((num(10) + M[0] * x - M[1] * r * y, num(20) + M[1] * x + M[0] * r * y) for x, y in s)
                         for s in arc(0, 0, 1, a, b - a)]
                 closed = b - a > 2 * math.pi - 1e-6
@@ -255,7 +255,7 @@ def read_dxf(text, units=None):
             elif kind == "POLYLINE":
                 if int(num(70)) & (16 | 64):
                     raise g.JobError("a POLYLINE is a mesh; flatten the drawing first")
-                poly = ([], bool(int(num(70)) & 1))
+                poly = ([], bool(int(num(70)) & 1), num(230, 1) < 0 and not int(num(70)) & 8)
                 continue
             elif kind == "SPLINE":
                 segs, closed = spline(d, num)
@@ -284,7 +284,8 @@ def read_dxf(text, units=None):
                 continue
             segs = [s for s in segs or [] if math.dist(s[0], s[3]) > 1e-9 or math.dist(s[0], s[1]) > 1e-9]
             if segs:
-                flip = -1 if num(230, 1) < 0 and kind != "LINE" else 1
+                # a mirrored entity counts X backwards, except these, which always give their real place (as 3D polylines do)
+                flip = -1 if (back if kind == "POLYLINE" else num(230, 1) < 0 and kind not in ("LINE", "ELLIPSE", "SPLINE")) else 1
                 closed = closed or (len(segs) > 1 and math.dist(segs[0][0], segs[-1][3]) < 1e-6)
                 shapes.append([moved(joined(segs, closed), lambda x, y: put(x * flip, y))])
 

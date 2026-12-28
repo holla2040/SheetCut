@@ -82,7 +82,7 @@ function undo(from,to){if(!from.length) return; to.push([doc,sel]); [doc,sel]=fr
 function pick(list){const have=new Set(doc.shapes.map(s=>s.id)); sel=[...new Set(list)].filter(i=>have.has(i)); const s=shape(sel[sel.length-1]); if(s&&layerOf(s).role==='cut') active=s.layer; panels(); draw()}
 function changed(){const have=new Set(doc.shapes.map(s=>s.id)); sel=sel.filter(i=>have.has(i)); if(!doc.layers.some(l=>l.id===active&&l.role!=='stock')) active=doc.layers.find(l=>l.role==='cut').id; tool?.changed?.(); panels(); draw(); check(); keepSafe()}
 const xf=(s,M)=>{                                    // move, scale or turn a shape; plain rectangles keep their corner radius
-  const m=G.mul(M,s.m); if(s.t==='rect'&&!m[1]&&!m[2]&&(Math.abs(m[0])!==1||Math.abs(m[3])!==1)) return {...s,m:[Math.sign(m[0]),0,0,Math.sign(m[3]),m[4],m[5]],p:{...s.p,w:s.p.w*Math.abs(m[0]),h:s.p.h*Math.abs(m[3])}}; return {...s,m}};
+  const m=G.mul(M,s.m); if(s.t==='rect'&&!m[1]&&!m[2]&&(Math.abs(m[0])!==1||Math.abs(m[3])!==1)) return {...s,m:[Math.sign(m[0]),0,0,Math.sign(m[3]),m[4],m[5]],p:{...s.p,w:s.p.w*Math.abs(m[0]),h:s.p.h*Math.abs(m[3])},...(s.start?{start:[s.start[0]*Math.abs(m[0]),s.start[1]*Math.abs(m[3])]}:{})}; return {...s,m}};
 const transform=M=>edit(s=>xf(s,M));
 
 // ------------------------------------------------ keeping, saving, opening
@@ -150,7 +150,7 @@ const clock=s=>s<90?`${Math.round(s)} s`:s<5400?`${(s/60).toFixed(1)} min`:`${(s
 function worries(){                                 // things a file check can't refuse, but you'd want to know
   const out=[], c=cutting(), stock=doc.shapes.filter(s=>layerOf(s).role==='stock');
   const off=[], hit=new Set(), sheet=stock.map(pathOf), sp=stock.flatMap(s=>geoOf(s).paths.map(p=>G.flat(G.mapPath(p,s.m),.1)));
-  const old=[...S.cuts,...practiceCuts].flatMap(q=>(q.solid??=solids(q)));
+  const old=[...S.cuts,...practiceCuts].flatMap(q=>(q.gone??=solids(q)));
   for(const s of c){const b=boxOf(s); if(!b) continue; const pts=geoOf(s).paths.flatMap(p=>G.flat(G.mapPath(p,s.m),.1)), st=Math.max(1,Math.floor(pts.length/150));
     let o=false,h=false; for(let i=0;i<pts.length;i+=st){const [x,y]=pts[i]; if(sp.length&&!sp.some(q=>inPoly(q,x,y))) o=true; if(!h) for(const q of old) if(x>=q.b[0]&&x<=q.b[2]&&y>=q.b[1]&&y<=q.b[3]&&inPoly(q.p,x,y)){h=true; break}}
     if(!h) for(const q of old) if(q.p.length&&b.x<=q.b[0]&&b.x+b.w>=q.b[2]&&b.y<=q.b[1]&&b.y+b.h>=q.b[3]&&inPoly(pts,q.p[0][0],q.p[0][1])){h=true;break}
@@ -161,7 +161,7 @@ function worries(){                                 // things a file check can't
   const hand=[...new Set(c.map(s=>{const m=S.materials[layerOf(s).material]; return m?`focus ${m.manual.focus}, ${m.manual.psi} PSI`:''}).filter(Boolean))]; if(hand.length>1) out.push(`the layers need different hand settings (${hand.join(' / ')}); cut them as separate jobs`);
   return out;
 }
-const solids=c=>c.lines.map(a=>{let p=[]; for(let i=0;i<a.length;i+=2) p.push([a[i],a[i+1]]); const d=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]); if(p.length>4&&d(p[1],p[p.length-1])<.05) p=p.slice(1); else if(p.length<4||d(p[0],p[p.length-1])>1.5) p=[]; return {p,b:p.length?[Math.min(...p.map(q=>q[0])),Math.min(...p.map(q=>q[1])),Math.max(...p.map(q=>q[0])),Math.max(...p.map(q=>q[1]))]:[1,1,0,0]}});
+const solids=c=>c.solid.map(a=>{const p=[]; for(let i=0;i<a.length;i+=2) p.push([a[i],a[i+1]]); const b=G.box([G.line(p,true)]); return {p,b:[b.x,b.y,b.x+b.w,b.y+b.h]}});     // outlines of the metal that's gone; app/stock.py works them out
 function inPoly(p,x,y){let r=false; for(let i=0,j=p.length-1;i<p.length;j=i++) if((p[i][1]>y)!==(p[j][1]>y)&&x<(p[j][0]-p[i][0])*(y-p[i][1])/(p[j][1]-p[i][1])+p[i][0]) r=!r; return r}
 
 // ------------------------------------------------ drawing the bed
@@ -169,7 +169,7 @@ const photo=new Image(); let due=false;
 const draw=()=>{if(!due){due=true; requestAnimationFrame(paint)}};
 const toScreen=(x,y)=>[(x-view.x)*view.k,(y-view.y)*view.k], mm=e=>{const r=canvas.getBoundingClientRect(); return [view.x+(e.clientX-r.left)/view.k,view.y+(e.clientY-r.top)/view.k]};
 const cutPaths=c=>c.p2d??=(()=>{const a=new Path2D(); for(const l of c.lines){a.moveTo(l[0],l[1]); for(let i=2;i<l.length;i+=2) a.lineTo(l[i],l[i+1])} return a})();
-const solidPath=c=>c.fill??=(()=>{const a=new Path2D(); for(let {p} of c.solid??=solids(c)) if(p.length){if(G.area(p)<0) p=[...p].reverse(); a.moveTo(...p[0]); for(const q of p) a.lineTo(...q); a.closePath()} return a})();
+const solidPath=c=>c.fill??=(()=>{const a=new Path2D(); for(let {p} of c.gone??=solids(c)) if(p.length){if(G.area(p)<0) p=[...p].reverse(); a.moveTo(...p[0]); for(const q of p) a.lineTo(...q); a.closePath()} return a})();
 function paint(){
   due=false; if(!S) return; const r=canvas.getBoundingClientRect(), dpr=devicePixelRatio||1, W=Math.round(r.width*dpr), H=Math.round(r.height*dpr); if(canvas.width!==W||canvas.height!==H){canvas.width=W; canvas.height=H}
   const px=1/view.k; ctx.setTransform(1,0,0,1,0,0); ctx.fillStyle='#0e0f10'; ctx.fillRect(0,0,W,H); ctx.setTransform(dpr*view.k,0,0,dpr*view.k,-view.x*view.k*dpr,-view.y*view.k*dpr);

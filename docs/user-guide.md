@@ -99,9 +99,7 @@ Then open one of your own drawings: drop a DXF, an SVG or a picture onto the bed
 
 ## Known bugs
 
-- **Fit on stock can place a part over a hole that's already there,** if that hole was cut with tabs or overcut. Check by eye.
-- Mirrored DXF ellipses, splines and old-style polylines can come in at the wrong place.
-- After you scale or resize a shape, its chosen start point can move, and text height and corner radius can show the old size.
+- After you scale or resize a shape, text height and corner radius can show the old size.
 - **Remove repeated shapes** can also remove a different shape of the same size and position, such as a mirror image. Undo brings it back.
 - Ctrl+W welds, but in a normal browser tab it closes the tab. Use **Shape > Weld into one**.
 - A badly made SVG can use up the memory of the PC running the app.

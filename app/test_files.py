@@ -71,6 +71,26 @@ class Files(unittest.TestCase):
         self.assertTrue(any(math.dist(p, (5, -5)) < 1e-6 for p in d.flatten(got[1][0])))
         self.assertAlmostEqual(abs(clip.area(d.flatten(got[2][0]))), math.pi * 25, delta=0.1)
 
+    def test_dxf_mirrored(self):
+        """Seen from behind (230 = -1), flat entities count X backwards; ellipses, splines and 3D polylines give their real place."""
+        t = lambda *v: "\n".join(map(str, v)) + "\n"
+        one = lambda *e: d.read("a.dxf", t(0, "SECTION", 2, "HEADER", 9, "$INSUNITS", 70, 4, 0, "ENDSEC", 0, "SECTION", 2, "ENTITIES", *e, 0, "ENDSEC", 0, "EOF"))[0][0][0]
+        box = lambda p: [round(f(v), 2) + 0.0 for f in (min, max) for v in zip(*d.flatten(p, 0.001))]
+        z = (210, 0, 220, 0, 230, -1)
+        old = lambda flags, *head: (0, "POLYLINE", 70, flags, *head, 0, "VERTEX", 10, 10, 20, 0, 0, "VERTEX", 10, 30, 20, 0, 0, "VERTEX", 10, 30, 20, 5, 0, "SEQEND")
+        self.assertEqual(box(one(0, "CIRCLE", 10, 20, 20, 0, 40, 5, *z)), [-25, -5, -15, 5])
+        self.assertEqual(box(one(0, "LWPOLYLINE", 70, 0, *z, 10, 10, 20, 0, 10, 30, 20, 5)), [-30, -5, -10, 0])
+        self.assertEqual(box(one(*old(1, *z))), [-30, -5, -10, 0])
+        self.assertEqual(box(one(*old(1))), [10, -5, 30, 0])
+        self.assertEqual(box(one(*old(9, *z))), [10, -5, 30, 0])
+        self.assertEqual(box(one(0, "SPLINE", 70, 0, 71, 3, *z, 11, 10, 21, 0, 11, 20, 21, 0, 11, 30, 21, 0)), [10, 0, 30, 0])
+        self.assertEqual(box(one(0, "LINE", 10, 10, 20, 0, 11, 30, 21, 5, *z)), [10, -5, 30, 0])
+        whole = (0, "ELLIPSE", 10, 20, 20, 0, 11, 10, 21, 0, 40, 0.5)
+        self.assertEqual(box(one(*whole, 41, 0, 42, 2 * math.pi, *z)), [10, -5, 30, 5])
+        quarter = lambda *more: [tuple(round(v, 3) + 0.0 for v in p) for p in d.flatten(one(*whole, 41, 0, 42, math.pi / 2, *more))[::1000] + d.flatten(one(*whole, 41, 0, 42, math.pi / 2, *more))[-1:]]
+        self.assertEqual(quarter(), [(30, 0), (20, -5)])
+        self.assertEqual(quarter(*z), [(30, 0), (20, 5)])           # the same angles, the other way round
+
     def test_svg_clones(self):
         s = ('<svg xmlns="http://www.w3.org/2000/svg" width="50mm" height="50mm" viewBox="0 0 50 50"><defs><circle id="c" r="2"/></defs>'
              '<use href="#c" x="10" y="20"/><use href="#c" x="30" y="20" transform="translate(1 1)"/></svg>')

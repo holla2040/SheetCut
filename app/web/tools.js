@@ -260,12 +260,12 @@ addEventListener('keydown',e=>{
 addEventListener('keyup',e=>{if(e.key===' '){space=false; canvas.style.cursor='default'}});
 addEventListener('dragover',e=>{e.preventDefault(); document.body.classList.add('over')}); addEventListener('dragleave',e=>{if(!e.relatedTarget) document.body.classList.remove('over')});
 addEventListener('drop',async e=>{e.preventDefault(); document.body.classList.remove('over'); for(const f of [...e.dataTransfer.files]) await openFile(f)});
-addEventListener('beforeunload',()=>{try{localStorage.setItem('metalfab-now',JSON.stringify({name:jobName,doc:pack()}))}catch{}});
+addEventListener('beforeunload',()=>{if(S) try{localStorage.setItem('metalfab-now',JSON.stringify({name:jobName,doc:pack()}))}catch{}});
 new ResizeObserver(()=>whole?wholeBed():draw()).observe(canvas);
 
 // ------------------------------------------------ start
 (async()=>{
-  try{S=await call('/state')}catch(e){return oops(e)}
+  try{const s=await call('/state'); if(s.version!==2) throw Error('SheetCut was updated while it was running. Close its window and start it again, then reload this page; your drawing is kept.'); S=s}catch(e){return oops(e)}
   blank(); tool=TOOLS.select; practicePanel(); photo.onload=draw; fetch('/bed.jpg',{headers:{'X-Token':TOKEN}}).then(r=>r.blob()).then(b=>photo.src=URL.createObjectURL(b)).catch(()=>{});
   try{const k=JSON.parse(localStorage.getItem('metalfab-now')); if(k?.doc?.shapes?.some(s=>!['stock','guide'].includes(s.layer))){unpack(k.doc); jobName=k.name||''; savedAs=k.savedAs||null; saved=null}}catch{}
   changed(); hint(); wholeBed(); call('/fonts').then(r=>{fontList=r.fonts; shapePanel()}).catch(oops); try{seenPractice(await call('/practice')); practiceCuts=(await call('/practice',{do:'cuts'})).cuts; draw()}catch{}

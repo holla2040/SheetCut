@@ -100,7 +100,7 @@ class Web(unittest.TestCase):
         q["stock"] = [{"geo": "sheet"}]
         got = [p for p in self.ok("/nest", q)["places"] if p]
         self.assertGreater(len(got), 15)
-        used = s.stock.used(s.Handler.bed.used_lines())
+        used = s.Handler.bed.used()
         for t, x, y in got:
             m = s.stock.fill(s.stock.spin([[(0, 0), (40, 0), (40, 30), (0, 30)]], t), -x, -y, s.stock.N, s.stock.N)
             self.assertTrue(m.any())

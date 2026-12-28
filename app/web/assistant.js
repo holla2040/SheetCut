@@ -25,7 +25,7 @@ const byHand=()=>[...new Set(cutting().map(s=>layerOf(s).material))].filter(k=>S
 
 const DO={
 get_status(){return {drawing:jobName||'Untitled',saved:doc===saved,shapes:doc.shapes.length,cut_shapes:cutting().length,selected:sel.slice(0,200),bed:{w:BED,h:BED},stock:boxNow(stockBox()),stock_note:S.stock_note,bed_snapshot_taken:S.taken,drawing_on:active,
-  already_cut:[...S.cuts,...practiceCuts].map(c=>{const b=G.joinBox((c.solid??=solids(c)).filter(q=>q.p.length).map(q=>({x:q.b[0],y:q.b[1],w:q.b[2]-q.b[0],h:q.b[3]-q.b[1]}))); return {name:c.name,box:boxNow(b)}}),set_by_hand:byHand()}},
+  already_cut:[...S.cuts,...practiceCuts].map(c=>{const b=G.joinBox((c.gone??=solids(c)).map(q=>({x:q.b[0],y:q.b[1],w:q.b[2]-q.b[0],h:q.b[3]-q.b[1]}))); return {name:c.name,box:boxNow(b)}}),set_by_hand:byHand()}},
 get_layers(){return {layers:doc.layers.map(layerInfo),materials:Object.entries(S.materials).map(([id,m])=>({id,title:m.title,locked:!!m.tested,speed:m.speed,power:m.power,height:m.height,kerf:m.kerf,lead:m.lead,start:m.start,...m.manual}))}},
 get_shapes(q){let l=q.ids?find(q.ids,false):doc.shapes; if(q.layer){layer(q.layer); l=l.filter(s=>s.layer===q.layer)} if(q.selected) l=l.filter(s=>sel.includes(s.id)); const a=q.offset||0; return {total:l.length,offset:a,shapes:l.slice(a,a+(q.limit||100)).map(tell)}},
 async export_shapes(q){const o=outgoing(find(q.ids,false)); o.shapes.forEach(s=>s.layer=s.name); const t=(await call('/export',{...o,format:'svg'})).text; if(t.length>1e6) no('that SVG is over 1 MB; ask for fewer shapes'); return {svg:t}},
