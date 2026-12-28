@@ -1,6 +1,6 @@
 # Shop test list
 
-Written 2026-12-28 at the office. Everything here was built and tested on the practice cutter only. **SheetCut has never been connected to the real machine, and it has never moved the head.**
+Written 2026-12-28, before SheetCut had been connected to the real machine, and **worked through there the same day**. Each part has its result. Two tests were skipped, and say so.
 
 Do the parts in order. Stop at the first thing that looks wrong and write it down. Tick as you go; add a few words under **Result**.
 Commands are for Linux; on Windows use `py -3` instead of `python3`. `<ip>` is the cutter's address, as shown in xTool Studio.
@@ -19,7 +19,7 @@ Result: 2026-12-28, Windows PC at the shop. Runs on port 8610; xTool Studio not 
 
 - [x] `python3 tools/metalfab_head.py <ip> where` prints firmware `40.70.014.00.ht2`, the lid, and the head's X, Y, Z. Compare with the machine.
 - [x] Open the lid and run it again: it should say open. Close it.
-- [x] In the app, right panel, **The real cutter**: type the address, **Connect**. Air, lid and head should match the machine.
+- [x] In the app, right panel, **Machine control > MetalFab**: type the address, **Connect**. Air, lid and head should match the machine.
 
 Result: `where` gave firmware 40.70.014.00.ht2, lid closed, head X 336.43, Y 0.063, Z 0. Lid opened: it said open. Air, lid and head in the app all match the machine.
 

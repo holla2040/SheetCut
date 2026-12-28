@@ -278,7 +278,8 @@ class Machine(Runner):
 
     def short(self, c):
         j = self.job or {}
-        if not j.get("seconds") or time.time() - j.get("began", time.time()) >= j["seconds"] / 2:
+        early = bool(j.get("seconds")) and time.time() - j.get("began", time.time()) < j["seconds"] / 2
+        if not early:
             return None
         try:
             ready = c.ask("GET", "/v1/device/machineInfo").get("is_cap_calibration")
@@ -287,7 +288,7 @@ class Machine(Runner):
         if ready is False:
             j["uncut"] = True               # it stops at the first cut, before the laser comes on
             return "Nothing was cut. The cutter stopped with an error, because the height sensor isn't calibrated"
-        return "The cutter stopped early, with an error. Look at the sheet"
+        return None if self.pretend else "The cutter stopped early, with an error. Look at the sheet"      # the pretend one runs faster than life
 
     def over(self, result, started):
         j, self.job = self.job, None

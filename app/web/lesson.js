@@ -10,7 +10,7 @@ const settled=()=>made&&!textNow.size&&!checking, oneTag=()=>settled()&&made.par
 // Each step: what the card says, what glows, how it knows it's done, and what "Show me" does.
 const button=id=>({target:()=>$(id),show:()=>$(id).click()});
 const STEPS={
-load:{n:1,title:'This is a sheet of steel, from above',body:'The orange lines are where the laser will cut: a name tag that says BOB. Press ▶ to send it to the practice cutter.',...button('pLoad'),done:()=>state()==='ready'&&'press'},
+load:{n:1,title:'This is a sheet of steel, from above',body:'The blue lines are where the laser will cut: a name tag that says BOB. Press ▶ to send it to the practice cutter.',...button('pLoad'),done:()=>state()==='ready'&&'press'},
 press:{n:1,title:'Loaded, but nothing is cutting yet',body:'Press the round button. On the real machine, this button is on the machine. Only it starts a cut.',...button('pPress'),done:()=>state()==='cutting'?'cut':state()==='finished'&&'fell'},
 cut:{n:1,title:'Cutting',body:'The laser goes right through the steel. It cuts the insides first and the outside of the tag last, so the tag stays put until the end.',done:()=>state()==='finished'&&'fell'},
 fell:{n:2,enter:()=>Loose.show({fall:true}),ready:()=>apart&&Loose.done(),title:'The middles fell out',body:'The middles of the B, the O and the B were cut all the way round. Nothing was holding them.',next:['Fix it','bridge']},

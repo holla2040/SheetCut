@@ -4,7 +4,7 @@ A drawing and job-planning app for the xTool MetalFab 800 W laser cutter, with t
 Unofficial, and not supported by xTool.
 
 **Nothing here can start a cut: that takes the button on the machine.** The app has a practice cutter that runs on the same PC. It can also connect to the
-real one to load a job, move the head and take snapshots, but only from the computer it runs on. **That part has only been tried on the practice cutter.**
+real one to load a job, move the head and take snapshots, but only from the computer it runs on. It was tried on the real machine on 2026-12-28, on 22 ga steel only: [the results](docs/shop-test.md).
 
 ## Run it
 
@@ -27,9 +27,11 @@ It works on the open drawing. It can't save, use the cutter or change a material
 
 | | |
 |---|---|
+| [docs/features.md](docs/features.md) | Everything it does, with screenshots. Also as a [PDF](docs/SheetCut-features.pdf) |
 | [docs/user-guide.md](docs/user-guide.md) | How to use the app |
 | [docs/plan.md](docs/plan.md) | What's built, what's next, safety rules |
 | [docs/characterization.md](docs/characterization.md) | Everything measured about the machine: G-code, network, cameras, test cuts |
+| [docs/shop-test.md](docs/shop-test.md) | What was tried on the real machine, and the results |
 | [docs/software-research.md](docs/software-research.md) | Other software and projects |
 
 ## Folders

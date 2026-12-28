@@ -187,7 +187,8 @@ Login needed no pairing button on this firmware.
 | Red dot offset | 0.00 |
 | Flame alarm | off |
 
-It is not known whether the height-sensor flag clears at each power-up. Read it again after calibrating, then after a restart.
+The height-sensor flag doesn't last. It was true after a calibration on 2026-12-26, false on 2026-12-27, false again on 2026-12-28 before calibrating, and true after. [read]
+It probably clears when the machine is switched off, but that wasn't tested by itself. See section 13.
 
 ## 7. Recorded session, 2026-12-27: two 30 x 30 mm squares
 
@@ -379,7 +380,7 @@ First photos: `captures/2026-12-27-camera/`.
   light 2 at 255, light 3 off; wait 0.5 s; snap; both lights back on. [read, in logs]
 - **A finished move** is reported as a `CONTROLLER` / `GO_TO` message with `z` or `xy`. **The lid** is reported as `GAP` / `OPEN` or `CLOSE`, and as `gap_is_open` in
   `GET /v1/device/machineInfo`. [read, in logs]
-- `tools/metalfab_head.py` and the app copy that order, at 1500 mm/min for a jog and 3000 to park. **Not tried on the machine yet.**
+- `tools/metalfab_head.py` and the app copy that order, at 1500 mm/min for a jog and 3000 to park. Tried on the machine on 2026-12-28.
 
 - **Connecting woke the cutter** from sleep to idle. The head did not move. [tested]
 - **Close-up scale:** about 11.7 pixels per mm, measured on the 30 mm squares, with its sides roughly in line with bed X and Y. [measured]
@@ -619,10 +620,24 @@ Studio's cancel is `PUT /v1/processing/state`, `action: stop` [read].
 
 - `app/bed.json` holds the flattened photo, the sheet outline and every known cut. It is the first sheet and never changes; later changes and other sheets are in `jobs/sheets`. Fit on stock keeps clear of all of them.
 - **The skull cut on 2026-12-26** is on it too: box X 345.4 to 445.4, Y 206.9 to 300 mm. The head partly hid it in the photo; the position comes from matching the drawing to the visible holes.
-- The front right corner of the sheet is hidden by the arm and left out until checked by eye.
+- The front right corner of the sheet is held in the clamp, which the head can't hit.
 - With kerf 0.084 the skull now plans fully (147 cuts). The clean cut was made with kerf off, so the kerf version is **not proven on metal**.
 
 - **The `22ga` numbers are locked** in the app, and `app/test_app.py` fails if they change. Try other numbers on a copy.
+
+## 13. First cuts from SheetCut (2026-12-28)
+
+All on 22 ga steel with the `22ga` preset. The full list is in [shop-test.md](shop-test.md).
+
+- **An uncalibrated height sensor stops the job at its first cut** with alarm E104 (`FOLLOW_CAP`, `OPERATION_FAILED`), after about a second. The cutter still sends `WORK_FINISHED`. The alarm is
+  only in the history, `alarmInfo`, so a job that ends far too early is the sign to look for. [read]
+- **Calibrating:** PUT `/v1/peripheral/param` with `type: calibration`, `action: start`, the head over solid metal. It takes about 15 s and pushes `CAP_CALIBRATION` progress, then a result: 98 was a success. [read]
+- **Size:** a 30 mm square with a 10 mm hole measured 29.92 x 29.97 mm, hole 9.95 mm. The edges looked perfect (user). Four 25 mm squares with shared cut lines were within 0.05 mm (user).
+- **Lead-ins, on 30 mm holes:** straight 1 mm left no dross. Curved 3 mm left a bit where the circle starts, the same with and without a 1.5 mm lead-out (user). One plate only.
+- **Loose pieces:** on six 22 mm squares with holes the head went round the ones already cut free, and nothing tipped (user).
+- **Air:** 96 to 98 PSI before each cut. The lowest reading during a cut was 85 PSI. [read]
+- **File connection:** the cutter seems to hang up on a file connection that sits idle, so the next photo failed with "closed the file channel". A fresh connection for each photo after a pause is the fix. [estimated]
+- **Live view from repeated stills:** about 0.8 pictures a second (user).
 
 ## Sources
 

@@ -262,8 +262,6 @@ function realCut(j,px,close){                       // where the laser really go
   ctx.fillStyle=CUTLINE; ctx.strokeStyle='#000'; ctx.lineWidth=px;
   for(const [x,y,u,v,w] of j.leads||[]){const d=Math.hypot(x-u,y-v); if(!d) continue; const ex=(x-u)/d, ey=(y-v)/d; ctx.beginPath();
     if(d*view.k>=9) ctx.arc(x,y,3*px,0,7); else if(w*view.k>30){const h=10*px, s=4*px; ctx.moveTo(u,v); ctx.lineTo(u+ex*h-ey*s,v+ey*h+ex*s); ctx.lineTo(u+ex*h+ey*s,v+ey*h-ex*s); ctx.closePath()} else continue; ctx.fill(); ctx.stroke()}
-  const r=canvas.getBoundingClientRect(), k=devicePixelRatio||1, y=r.height-76; ctx.save(); ctx.setTransform(k,0,0,k,(r.width-238)*k,0); ctx.fillStyle='#000c'; ctx.fillRect(8,y-8,222,76); ctx.font='12px Segoe UI, sans-serif'; ctx.textBaseline='middle';
-  for(const [i,c,t] of [[0,doc.layers.find(l=>l.role==='cut'&&l.on)?.color,'Your drawing (layer color)'],[1,CUTLINE,'Laser path and lead-in'],[2,JOG,'Jog, laser off'],[3,JOG,'First cut starts here']]){ctx.strokeStyle=c; ctx.lineWidth=i?2:4; ctx.setLineDash(i===2?[6,4]:[]); ctx.beginPath(); if(i<3){ctx.moveTo(16,y+3+i*18); ctx.lineTo(44,y+3+i*18); ctx.stroke()} else {ctx.arc(30,y+3+i*18,6,0,7); ctx.fillStyle='#fff'; ctx.fill(); ctx.beginPath(); ctx.arc(30,y+3+i*18,3,0,7); ctx.fillStyle=c; ctx.fill()} ctx.fillStyle='#fff'; ctx.fillText(t,52,y+3+i*18)} ctx.restore();
 }
 function timeDraw(moves,t,px){                  // the job as cut up to time t
   let now=0, head=null; const cut=new Path2D(), go=new Path2D(), todo=new Path2D(), starts=[];

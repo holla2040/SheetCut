@@ -5,7 +5,7 @@
     python metalfab_head.py <ip> park               head up, then to the back, as Studio does before a snapshot
 
 Every move raises the head first, needs a resting machine, a closed lid and no alarm, and is checked afterwards.
-The requests were copied from Studio's log on 2026-12-26. NOT TRIED FROM HERE YET, except the stills and reads.
+The requests were copied from Studio's log on 2026-12-26. Tried on the machine on 2026-12-28.
 """
 import sys
 import time

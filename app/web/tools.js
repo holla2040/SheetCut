@@ -52,7 +52,7 @@ const drawing={
   draw(px){if(!this.on) return; if(!this.none()){const s=this.make(); drawPaths(geoOf(s).paths.map(q=>G.mapPath(q,s.m)),px); this.across?.(px)} Sizer.show(this.sizes())}};
 // ------------------------------------------------ tools
 const TOOLS={
-select:{name:'Select',key:'v',hint:'Drag to move. Corners scale, sides stretch, the round handle turns. Shift adds to the selection, Alt-drag a box picks from every visible layer. Right-click while dragging turns 90°.',
+select:{name:'Select',key:'v',hint:'Drag to move. Corners scale. Sides stretch. The round handle turns. Shift adds to the selection. Alt-drag a box picks from every visible layer. Right-click while dragging turns 90°.',
   items(){                                          // each selected shape or group by itself, when there's more than one. Tiny ones on the screen have no handles, or you couldn't grab the shape
     const seen=new Set(), o=[]; if(sel.length<2) return o; const on=new Set(sel); for(const s of picked()) if(!seen.has(s.id)){const ids=family(s).filter(i=>on.has(i)); ids.forEach(i=>seen.add(i)); o.push({ids,box:G.joinBox(ids.map(i=>boxOf(shape(i))))})} return o.length>1?o.filter(q=>q.box&&Math.max(q.box.w,q.box.h)*view.k>=30):[]},
   handles(){const b=selBox(); return b?[...this.around(b),...this.items().flatMap(q=>this.around(q.box).map(h=>({...h,...q})))]:[]},      // the outer ones first, so they win where two sit on the same spot
@@ -165,7 +165,7 @@ function roundTool(name,key,f,circle=false){return {...drawing,name,key,hint:'Dr
   big(){return this.r>3/view.k}, none(){return this.r>1e-3?'':circle?'d':'r'}, sizes(){return [{...(circle?{k:'d',label:'Diameter',v:2*this.r}:{k:'r',label:'Radius',v:this.r}),...(circle?{at:this.a,mid:true}:{at:[this.a[0],this.a[1]-this.r]})}]},
   across(px){if(!circle) return; const [x,y]=this.a, r=this.r, h=Math.min(8*px,r/2); ctx.save(); ctx.translate(x,y); ctx.rotate(-Math.PI/4); ctx.strokeStyle='#ffd23d'; ctx.lineWidth=1.5*px; ctx.beginPath(); ctx.moveTo(-r,0); ctx.lineTo(r,0); for(const k of [-1,1]){ctx.moveTo(k*(r-h),-h/2); ctx.lineTo(k*r,0); ctx.lineTo(k*(r-h),h/2)} ctx.stroke(); ctx.restore()},      // edge to edge at 45°, so it's plainly the diameter
   make(){const [t,p]=f(this.r); return newShape(t,{p,m:G.mul(G.move(...this.a),G.turn(this.t))})}}}
-const hint=t=>$('hint').textContent=t??tool?.hint??'';
+const hint=t=>{$('hint').textContent=t??''; $('tips').querySelector('ul').replaceChildren(...(tool?.hint||'').split(/(?<=\.)\s+/).map(q=>el('li',{textContent:q})))};      // the box is for sizes and what to click next. A tool's own tips are behind the question mark
 function useTool(id){if(player) endPreview(); tool?.stop?.(); tool=TOOLS[id]; guides=[]; canvas.style.cursor=id==='select'||id==='node'?'default':'crosshair'; tool.start?.(); hint(); panels(); draw()}
 for(const k in TOOLS){const t=TOOLS[k]; $('tools').append(toolButtons[k]=el('button',{title:`${t.name} (${t.key.toUpperCase()})`,'aria-label':t.name,innerHTML:svgIcon(ICON[k]),onclick:()=>{useTool(k); canvas.focus({preventScroll:true})}}))}
 
@@ -317,7 +317,8 @@ $('file').onchange=async()=>{const f=[...$('file').files]; $('file').value=''; f
 // ------------------------------------------------ mouse and keys
 let panning=null;
 let turned=false; canvas.addEventListener('mousedown',e=>{if(e.button===2&&e.buttons&1&&!player&&!apart&&!panning&&tool.quarter?.(mm(e),e)) turned=true});      // turned: that right click opens no menu
-canvas.addEventListener('pointerdown',e=>{turned=false; canvas.focus({preventScroll:true}); canvas.setPointerCapture(e.pointerId); if(e.button===1||space||(e.button===0&&apart)){panning=[e.clientX,e.clientY,view.x,view.y]; e.preventDefault(); return} if(e.button===0){if(player) endPreview(); tool.down(mm(e),e)}});
+$('tips').addEventListener('pointerenter',()=>$('tips').style.setProperty('--yours',doc.layers.find(l=>l.role==='cut'&&l.on)?.color||'#3b82f6'));
+canvas.addEventListener('pointerdown',e=>{turned=false; $('tips').classList.remove('open'); canvas.focus({preventScroll:true}); canvas.setPointerCapture(e.pointerId); if(e.button===1||space||(e.button===0&&apart)){panning=[e.clientX,e.clientY,view.x,view.y]; e.preventDefault(); return} if(e.button===0){if(player) endPreview(); tool.down(mm(e),e)}});
 canvas.addEventListener('pointermove',e=>{const p=mm(e); $('where').textContent=`X ${p[0].toFixed(1)}  Y ${p[1].toFixed(1)} mm`; if(panning){whole=false; view.x=panning[2]-(e.clientX-panning[0])/view.k; view.y=panning[3]-(e.clientY-panning[1])/view.k; draw(); return} if(!player&&!apart) tool.move(p,e)});
 const release=e=>{if(panning){panning=null; return} if(e.button===0&&!player&&!apart) tool.up(mm(e),e)}; canvas.addEventListener('pointerup',release); canvas.addEventListener('pointercancel',()=>{panning=null; tool.cancel?.()});
 canvas.addEventListener('dblclick',e=>{if(!player&&!apart) tool.dbl?.(mm(e),e)}); canvas.addEventListener('contextmenu',e=>e.preventDefault()); canvas.addEventListener('auxclick',e=>e.preventDefault());
@@ -326,6 +327,7 @@ addEventListener('keydown',e=>{
   if($('dlg').open) return; if(lesson) return e.key==='Escape'?document.activeElement?.blur():undefined; const a=document.activeElement, typing=/^(INPUT|TEXTAREA|SELECT)$/.test(a?.tagName)&&!['checkbox','range','color'].includes(a.type), k=e.key.toLowerCase(), combo=(e.ctrlKey||e.metaKey?'ctrl+':'')+(e.altKey?'alt+':'')+(e.shiftKey?'shift+':'')+k;
   if(k==='escape'){if(openMenu) shut(); else if(typing) a.blur(); else if(apart) Loose.hide(); else if(player) endPreview(); else if(!tool.cancel?.()&&tool.id!=='select') useTool('select'); return}
   if(typing&&!['ctrl+s','ctrl+o','ctrl+shift+s'].includes(combo)) return;
+  if(e.key==='?'){$('tips').classList.toggle('open'); return}
   if(k==='tab'&&Sizer.open){e.preventDefault(); Sizer.enter(); return}
   if(k===' '&&a===canvas){space=true; canvas.style.cursor='grab'; e.preventDefault(); return}
   if(k==='enter'&&tool.enter&&a===canvas){tool.enter(); return} if(k==='backspace'){e.preventDefault(); if(!tool.back?.()) keys.get('delete')(); return}

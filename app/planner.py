@@ -402,7 +402,7 @@ def plan(shapes, layers, pieces=False):
         ready += [q for step in steps for q in step]
     ready += [build(k) for k in range(len(cut)) if k not in sharing]
     if sharing:
-        notes.append(f"{len(sharing)} parts share cut lines with a neighbor. That hasn't been tried on metal yet")
+        notes.append(f"{len(sharing)} parts share cut lines with a neighbor")
 
     lines = []
     for p, k, layer in opened:

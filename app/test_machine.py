@@ -60,7 +60,9 @@ class Requests(unittest.TestCase):
         light = lambda **k: H.fine("PUT", H.PARAM, {"type": "fill_light"}, {"action": "set_bri", "idx": 2, "value": 0, **k})
         self.assertTrue(light())
         self.assertFalse(light(idx=9) or light(value=300) or light(action="start"))
-        for bad in (("PUT", H.PARAM, {"type": "calibration"}, {"action": "start"}), ("PUT", "/v1/device/configs", {}, {}), ("POST", "/v1/platform/camera/live", {}, {}),
+        self.assertTrue(H.fine("PUT", H.PARAM, {"type": "calibration"}, {"action": "start"}))          # the height sensor, and only exactly that
+        for bad in (("PUT", H.PARAM, {"type": "calibration"}, {"action": "start", "power": 1}), ("PUT", H.PARAM, {}, {"action": "start"}), ("PUT", H.PARAM, {"type": "laser_head"}, {"action": "start"}),
+                    ("PUT", "/v1/processing/state", {"action": "start"}, {}), ("PUT", "/v1/device/configs", {}, {}), ("POST", "/v1/platform/camera/live", {}, {}),
                     ("PUT", "/v1/filetransfer/download", {}, {"filetype": 5, "filename": "/etc/passwd"}), ("PUT", "/v1/filetransfer/download", {}, {"filetype": 5, "filename": "/tmp/../etc/x"})):
             self.assertFalse(H.fine(*bad), bad)
 
@@ -249,6 +251,59 @@ class Jobs(Rig):
         self.wait("stopped")
         self.assertEqual(len(self.written), 1)
 
+    def test_height_sensor(self):
+        """It's calibrated from the app, a job is refused without it, and one that stops because of it isn't written down as cut."""
+        self.m.connect("127.0.0.1")
+        self.emu.calibrated = False
+        with self.assertRaisesRegex(g.JobError, "height sensor"):
+            self.load()
+        self.m.move(dict(calibrate=[300, 200]))
+        self.assertTrue(self.emu.calibrated and self.m.now["calibrated"])
+        self.assertEqual(self.emu.head[:2], [300, 200])
+        self.emu.bad_sensor = True
+        with self.assertRaises(g.JobError):
+            self.m.move(dict(calibrate=[300, 200]))
+        self.emu.bad_sensor, self.emu.calibrated = False, True
+        self.load()
+        self.wait("ready")
+        self.emu.calibrated = False
+        self.emu.press()
+        self.wait("failed")
+        self.assertIn("Nothing was cut", self.m.log[-1]["text"])
+        self.assertEqual(self.written, [])
+
+    def test_browser_closed(self):
+        """A job that's waiting comes off, unless a page asks again, as after a refresh. A cut that's running carries on."""
+        self.m.connect("127.0.0.1")
+        self.load()
+        self.wait("ready")
+        self.m.left(0.6)
+        time.sleep(0.4)
+        self.m.asked = time.time()                      # a refresh
+        time.sleep(0.6)
+        self.assertEqual(self.m.state, "ready")
+        self.m.left(0.4)
+        self.wait("cancelled")
+        self.assertEqual(self.written, [])
+        while self.m.c is None:
+            time.sleep(0.05)
+        self.emu.set(rate=1)
+        self.load()
+        self.wait("ready")
+        self.emu.press()
+        self.wait("cutting")
+        self.m.left(0.2)
+        time.sleep(0.8)
+        self.assertEqual(self.m.state, "cutting")
+
+    def test_photo_after_a_pause(self):
+        """The cutter hangs up on an idle file connection, so the next photo gets a new one."""
+        self.m.connect("127.0.0.1")
+        self.m.look("main")
+        self.m.c.files.s.close()
+        self.assertEqual(self.m.look("main")["count"], 1)
+
+    @unittest.skipIf(sys.platform == "win32", "Windows ends it at once, with no goodbye")
     def test_told_to_end(self):
         """Ended the way a service or a closed terminal ends it, the program still goes through its goodbyes."""
         p = subprocess.Popen([sys.executable, "-B", "app/server.py", "--no-browser", "--port", "0"], cwd=s.ROOT, stdout=subprocess.PIPE, text=True)

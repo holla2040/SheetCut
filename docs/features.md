@@ -1,0 +1,435 @@
+# SheetCut features
+
+SheetCut is a drawing and job-planning app for the **xTool MetalFab 800 W laser cutter**. You draw or open a part, place it on the sheet that's really on the bed, check it, and load it onto the cutter.
+It runs on your own PC, with the screen in your browser. It's an independent alternative to xTool Studio for cutting sheet metal, and the source is open (MIT license).
+
+It's for people who own this cutter, or are thinking about one, and want to plan cuts on whole or partly used sheets. You can try nearly all of it without a cutter, on the built-in practice cutter.
+
+- **SheetCut isn't affiliated with or supported by xTool.**
+- **Nothing in it can start a cut.** It loads the job; only the button on the machine starts it.
+- **It's new.** Its first cuts on the real machine were on 2026-12-28. [What has been tried on the real machine](#what-has-been-tried-on-the-real-machine) says what has and hasn't been proven.
+
+All sizes are in mm, speeds in mm/s and air pressure in PSI.
+
+![The main screen: parts and the laser path in green, jogs in magenta, Keep out areas in red, and earlier cuts](images/main.jpg)
+
+*A used sheet on the real machine. Blue and green are the parts and the laser path, magenta the jogs between cuts, red the Keep out areas. The six black squares with rings are earlier cuts.*
+
+## Contents
+
+1. [Drawing](#drawing)
+2. [Editing and arranging](#editing-and-arranging)
+3. [Text](#text)
+4. [Opening, saving and exporting](#opening-saving-and-exporting)
+5. [Layers](#layers)
+6. [Cut settings and materials](#cut-settings-and-materials)
+7. [Placing parts on the sheet](#placing-parts-on-the-sheet)
+8. [Sheets and the map of old cuts](#sheets-and-the-map-of-old-cuts)
+9. [Cameras](#cameras)
+10. [Checks and preview](#checks-and-preview)
+11. [Running the machine](#running-the-machine)
+12. [Safety](#safety)
+13. [Test pieces and kerf](#test-pieces-and-kerf)
+14. [Practice cutter and first lesson](#practice-cutter-and-first-lesson)
+15. [AI assistants (MCP)](#ai-assistants-mcp)
+16. [Command-line tools](#command-line-tools)
+17. [What has been tried on the real machine](#what-has-been-tried-on-the-real-machine)
+18. [Requirements and how to run it](#requirements-and-how-to-run-it)
+19. [Current limits](#current-limits)
+
+## Drawing
+
+The work area is the 610 x 610 mm bed, seen from above, with a mm grid. X runs left to right, and Y from the back to the front.
+
+| Tool | Key | What it does |
+|---|---|---|
+| Select | V | Moves, scales, stretches and turns shapes with handles |
+| Edit points | N | Moves, adds and removes points and curve handles |
+| Lines and curves | L | Click for corners, drag for curves. Shift keeps to 45° |
+| Smooth curve | B | Runs a smooth curve through the points you click |
+| Freehand | F | Hold and draw. The line is smoothed, and closes if you end near the start |
+| Rectangle | R | Corner radius can be changed afterwards |
+| Circle | C | Drawn from the center; you type the diameter |
+| Ellipse | E | Shift makes it a circle |
+| Polygon | G | 3 to 200 sides |
+| Star | J | 3 to 200 points, with an adjustable inner size |
+| Text | T | See [Text](#text) |
+| Trim | X | Removes a piece of a line, up to where other lines cross it |
+| Start point | K | Chooses where a shape's cut begins |
+| Measure | M | Distance in mm and inches, distance across and down, and angle |
+
+- **Type sizes while drawing.** Press Tab while drawing a rectangle, circle, ellipse, polygon or star, type the size, then press Enter.
+- **Sums and inches.** Number boxes take entries such as `100/3`, `1.5in` and `3/8"`.
+- **Snapping.** Shapes snap to corners, middles, centers and ends of other shapes, or to a 1, 5 or 10 mm grid. Alt ignores snapping for one move.
+- **Alignment guides** show when a shape you're moving lines up with its neighbors.
+- **Trace a picture.** Drop in a PNG, JPG, WebP or BMP. You set the darkness, the smoothing, the smallest speck to keep and the finished width, and see the outlines as you adjust. It can trace the light parts instead.
+- **Tips.** Point at the **?** at the top left of the work area, or press **?**. It shows tips for the tool you're using, and what each line color means.
+
+![Tips behind the question mark](images/tips.jpg)
+
+## Editing and arranging
+
+### Selecting and moving
+
+- Drag a box to the right to pick what's fully inside it, or to the left to pick whatever it touches.
+- Hold Alt while dragging the box to pick from every visible, unlocked layer.
+- When several shapes are selected, each one also gets its own handles.
+- Click the right button while dragging to turn what you're holding by 90°.
+- Arrow keys nudge by 1 mm, 10 mm with Shift, or 0.1 mm with Ctrl.
+- Boxes along the top set exact X, Y, width, height, scale and angle. X and Y are the back left corner of the selection.
+- Undo goes back up to 300 steps.
+- You can select all, the rest, everything on a layer, or only open lines.
+
+### Lining up and copying
+
+- Align left, right, back, front or centers. Several shapes line up with the last one picked; a single shape lines up with the bed.
+- Space shapes evenly, or match their width or height.
+- Flip, turn by 90°, or center on the bed or the sheet.
+- Group and ungroup. Groups can be inside other groups.
+- **Grid of copies:** up to 3,000, with set gaps. Every other row can shift by half, and every other copy can turn by 180°.
+- **Ring of copies:** up to 2,000 around a center, over a full circle or part of one.
+
+### Changing shapes
+
+- Weld shapes into one, subtract, keep the overlap, or keep all but the overlap.
+- **Offset** outward, inward or both, with round or sharp corners, up to 50 outlines at a time.
+- **Round corners**, on a whole shape or only the points you pick.
+- **Stencil bridges** leave strips of metal that hold loose middles, such as the inside of an O.
+- Join line ends that nearly touch, close open lines, break a shape apart, or make several into one.
+- Smooth and simplify a shape, staying within a distance you set.
+- Remove repeated shapes that lie on top of each other.
+
+## Text
+
+- Uses the TrueType fonts installed on the PC and turns them into outlines to cut.
+- You set the height of the capitals in mm (0.5 to 600), letter spacing, line spacing and alignment.
+- **Bend** wraps text around a circle, up to 350° either way.
+- **Text on a path** follows any line or shape. You choose the side, slide it along, and set its distance from the line.
+- **Stencil bridge** is a setting on the text, so the bridges stay when you change the words.
+- Letters that run into each other, as in script fonts, are joined into one outline.
+- It tells you which characters a font doesn't have.
+
+Some text fills itself in:
+
+| You type | You get |
+|---|---|
+| `{##}` | A number with that many digits. Grid of copies counts up from it |
+| `{date}` | The date. An older date gives a warning, and one command updates it |
+| `{Name}` | The value from a column called Name. Paste rows from a spreadsheet or CSV and you get one copy for each row |
+
+## Opening, saving and exporting
+
+| File | Open | Export | Notes |
+|---|---|---|---|
+| DXF | Yes | Yes | Reads lines, arcs, circles, ellipses, polylines, splines and blocks. Text files only, not binary DXF |
+| SVG | Yes | Yes | Curves stay curves. Clones are expanded. Text must be outlines |
+| LightBurn (`.lbrn`, `.lbrn2`) | Yes | | Outlines only. Tool layers, pictures, speeds and powers are left out |
+| PDF | Yes | | First page, at the size it prints. Hidden layers stay out |
+| Illustrator (`.ai`) | Yes | | Needs "Create PDF Compatible File". Older PostScript-based files have a reader too, tested only on a made-up sample |
+| PNG, JPG, WebP, BMP | Traced | | See [Drawing](#drawing) |
+| SheetCut job (`.mfab.json`) | Yes | Saved | The full drawing with its layers and settings |
+
+- Drop files on the bed or open them from the menu, several at once if you like.
+- If a drawing doesn't say what its units are, SheetCut asks.
+- It lists what it left out, such as text or pictures.
+- Export writes the selected shapes, or everything on the cut layers, in mm. DXF export turns curves into fine polylines and keeps plain circles as circles.
+- **Save** keeps the drawing and, if the job passes its check, the G-code beside it. It asks before replacing another job.
+- The open drawing is also kept in the browser, so it's still there after a refresh or restart.
+
+## Layers
+
+- Each cut layer has its own color, material and cut settings.
+- Layers are cut in order, and **Cut sooner** moves one up.
+- A layer can be renamed, hidden, locked, cloned, or left out of the cut.
+- Click a layer's name to move the selected shapes to it.
+- You work on one layer at a time, so shapes on other layers don't get picked by accident.
+
+Four kinds of layer are never cut:
+
+| Layer | For |
+|---|---|
+| Guides | Construction lines, and lines for text to follow |
+| Keep out | Areas that parts must stay clear of |
+| Already cut | What has been cut from this sheet |
+| Stock | The outline of the sheet, adjusted from the Sheet menu |
+
+## Cut settings and materials
+
+### Settings on each layer
+
+| Setting | Range | What it does |
+|---|---|---|
+| Speed | 1 to 400 mm/s | |
+| Power | 1 to 100 % | |
+| Height | 0.1 to 20 mm | Nozzle height above the sheet |
+| Kerf | 0 to 2 mm | Full width of the slot. Half goes on the scrap side |
+| Lead-in | 0 to 20 mm | Starts the cut in the scrap. Straight or curved |
+| Lead-out | 0 to 20 mm | Curves away into the scrap after the cut closes |
+| Outlines start | corner or mid-side | Where the outside of a part begins |
+| Cut side | automatic, inside, outside, on the line | Can also be set for one shape |
+| Tabs | 0 to 50 per part | Hold a part in the sheet. Outer outlines only |
+| Overcut | 0 to 20 mm | Runs on past the start |
+| Pierce | none, one or two steps | Power, time, height, duty, frequency and wait for each |
+| Slow start | 0 to 50 mm | A slower first stretch, at its own speed and height |
+
+### What it works out for you
+
+- **Inside or outside.** Holes are cut on their inside and parts on their outside, however deeply they're nested.
+- **Lead-ins** go on the scrap side and are shortened where there's little room.
+- **Order.** Holes are cut before the part around them, and the nearest cut usually comes next.
+- **Jogs around loose pieces.** A piece that's already cut free can tip up on a slat. The head goes around it where it can, and a cut may start somewhere else to make that possible. Pieces under 6 mm are ignored.
+- **Clean-up.** Loose line ends within 0.05 mm are joined, and an outline drawn twice is cut once.
+- **Shared cut lines.** Straight sides exactly one kerf apart are cut once. Not together with tabs.
+
+### Materials
+
+- A material holds the speed, power, height, kerf, lead-in, start, pierce and slow start, plus the focus, air pressure and nozzle you set by hand.
+- **One material is tested and locked: 22 ga steel (0.76 mm) with air.**
+
+  | Speed | Power | Height | Kerf | Lead-in | Focus | Air | Nozzle |
+  |---|---|---|---|---|---|---|---|
+  | 120 mm/s | 100 % | 0.3 mm | 0.084 mm | 1 mm, corner start | -3 | 100 PSI | ordinary 2 mm |
+
+- A second built-in entry has xTool Studio's own 22 ga settings. It isn't locked.
+- A locked material can't be changed or deleted in the app. **Copy to change** makes one you can experiment with.
+- When your own material cuts well, **Lock settings** locks it for good.
+- SheetCut warns you if one job mixes layers that need different focus or air settings.
+
+![The Layers and Cut settings panels](images/layers.jpg)
+
+## Placing parts on the sheet
+
+**Fit on stock** packs parts onto the metal that's left. It keeps clear of the sheet's edges, old cuts, Keep out areas and other parts.
+
+- Places the selected parts, or all of them, up to 3,000 at a time.
+- You set the gap between parts and the gap to edges and old cuts. They start at 3 mm and 4 mm.
+- Turning can be off, half turns, quarter turns or any 30° step.
+- Starts from the corner you choose.
+- Makes a set number of copies, or **as many as will fit**.
+- Works from the real shape of a part, not a box around it.
+- Holes stay with their part, and a group is placed as one part.
+- Can place copies of one part so they share cut lines.
+- Tells you how many parts didn't fit, and leaves those where they were.
+
+**Butt up to share cut lines** lines up a few parts by hand, one kerf apart.
+
+## Sheets and the map of old cuts
+
+SheetCut keeps a map of the sheet on the bed, so you can use up leftovers.
+
+- The map holds the sheet's outline, its bed snapshot and every cut made from it.
+- **Real cuts are added by themselves** when they end. Each one keeps its G-code, settings, time and air pressure readings.
+- You can record how a cut came out (clean, ridge, dross, not cut through) and add a note.
+- A job stopped partway counts as fully cut, to be safe.
+- You can take a cut off the map if it didn't really happen.
+- **New sheet** starts an empty map of the size you give.
+- **File > New**, with the cutter connected, is for a sheet you just put in. It parks the head, takes a snapshot, starts a new map, finds the sheet's edges and then looks for its holes.
+- **Find the holes in the sheet** marks holes from the snapshot on the Keep out layer. Sliders adjust it, a margin is added (0.5 mm to start with), and you can correct the result by hand.
+- **Adjust sheet outline** lets you drag the sheet's corners.
+
+![Find the holes in the sheet](images/find-holes.jpg)
+
+*Blue is the outline of the sheet, orange the holes it found.*
+
+## Cameras
+
+These use the cutter's own two cameras and need the cutter connected.
+
+- **Bed snapshot.** Parks the head at the back, takes two photos under different lights, combines them to reduce glare, and flattens them to bed mm. The result becomes the background you place parts on.
+- **Live view of the whole bed.** One still after another, about 0.8 per second on the real machine. The rate shows in the corner.
+- **Live close-up.** Click the spot you want and the head goes there. The picture covers 160 x 132 mm and is drawn in place on the bed.
+- **Photo correction.** An optional file can correct the bed photo for your machine. On the one machine measured, it brought that photo to within about 0.3 mm on average and 0.8 mm at worst. That covered only part of the bed. Without it, positions were 2 to 3 mm off at the right side.
+
+Don't place a part right up to an edge by eye. Leave a margin, or check with the close-up.
+
+## Checks and preview
+
+SheetCut builds the real cutting file after every change and checks it.
+
+**These stop the job:**
+
+- A part off the bed
+- Outlines that cross, touch, or cross themselves
+- Two cuts so close that the kerfs run into each other
+- No room for the lead-in on the outside of a part
+
+**These say "Check first":**
+
+- A part over metal that's already cut out, past the sheet's outline, or in a Keep out area. Loading on the real cutter is also refused if the job lies on a recorded cut
+- A jog with no way around loose pieces
+- Settings that don't match a locked material
+- Layers that need different hand settings
+- Text with an old date, or text longer than its line
+
+**These are notes:**
+
+- Metal thinner than 1 mm between cuts, with the places marked
+- Loose pieces narrower than the gap between the slats (about 48 mm), which can drop or tip up
+- Outlines too small or detailed to get near the set speed
+- Shortened lead-ins and open lines
+
+You also get the number of parts and cutouts, the cutting length, an estimated time and the average speed.
+
+**Ways to look at the job:**
+
+- **Path view** draws the real laser path in green, lead-ins included, and the jogs in magenta with arrows. A dot marks the first cut.
+- **Preview** plays the job at 1, 5, 20 or 100 times real speed, with a slider for the time.
+- **What comes loose** lifts off every piece that's cut free. It marks pieces inside a cutout that nothing holds, and parts still held by tabs.
+- **Filled view** shades the metal parts you'll end up with.
+
+![What comes loose](images/comes-loose.jpg)
+
+*Every piece that will be cut free.*
+
+## Running the machine
+
+The **Machine control** panel works only in a browser on the computer that runs SheetCut.
+
+- **Connect** with the cutter's network address. After that it connects by itself when SheetCut opens.
+- **Status:** air pressure, lid, head position, alarms, and time during a cut. Air turns red and blinks when it's more than 5 PSI off what the job wants. The lid does when it's open. Both are green when they're right.
+- **What to set by hand:** focus, air pressure and nozzle are shown for the layer you're on. SheetCut can't set them.
+- **Jog** by 1, 5, 10 or 50 mm. The head goes up before every move.
+- **Park** sends the head to the back and takes a new bed snapshot.
+- **Home** starts only after you press the button on the machine.
+- **Move to here:** right-click a spot on the bed and the head goes there, so you can check that the red dot lands where the map says.
+- **Calibrate the height sensor:** click a spot of solid metal. The marker is green over metal and red near a hole or edge. The spot is then marked on the drawing.
+- **Load (▶)** sends the job. The machine then waits for its button.
+- **Cancel (■)** takes the job off over the network. It is **not** an emergency stop.
+- **Dropped connection:** SheetCut keeps trying for about a minute to pick up a running job again. The cutter carries on by itself.
+
+![Machine control](images/machine-control.jpg)
+
+### Load is refused when
+
+- the height sensor isn't calibrated
+- the lid is open
+- the air is more than 5 PSI off
+- the cutter is busy or has an alarm
+- the job lies on metal that's already cut out
+- xTool Studio is open on the same Windows PC
+
+If the cutter's firmware isn't the version SheetCut was written for (40.70.014.00.ht2), it asks before loading.
+
+## Safety
+
+- **There is no start command** anywhere in the program. The part that talks to the cutter has a fixed list of requests it may send, and blocks everything else.
+- The lid, emergency stop and alarms stay with the machine. SheetCut never changes or bypasses them.
+- The head won't move during a job, with the lid open, or while there's an alarm.
+- The finished G-code is read back by a separate check that refuses unknown commands and anything off the bed.
+- If you close the browser while a job is waiting for the button, the job is taken off the cutter after about 5 seconds.
+- By default SheetCut answers only the PC it runs on. You can share it on your network for drawing and practice, but there's no login. Other computers can't use the real cutter.
+- The app only connects to private network addresses.
+
+**You still have to** set the focus, air and nozzle, make sure the sheet is where the map says, and stay with the machine while it cuts.
+
+## Test pieces and kerf
+
+- **Test pieces** makes a row of 2 to 10 squares, each cut with a different speed, power, height, focus or air pressure.
+- Squares are 20 to 150 mm. Small holes along the edges number them.
+- A locked material is copied first, so its own numbers don't change.
+- Focus and air are set by hand, so those pieces are cut one at a time. **Next test piece** moves on to the next.
+- **Work out the kerf** turns caliper measurements of a part, a hole or both into a kerf value.
+
+## Practice cutter and first lesson
+
+- **The practice cutter** runs on the same PC and uses the same loading code as the real one. You press a pretend button to start the cut.
+- It runs at 1, 10, 100 or 1,000 times real speed.
+- It can pretend an alarm, a rejected file, a pulled network cable or the wrong air pressure.
+- Practice cuts show on the map as used metal until you clear them.
+- **What comes loose** shows by itself after a practice cut finishes.
+- **Cut your first part** is a five-step lesson for people new to laser cutting. You cut a name tag, see the middles of the letters fall out, fix it with stencil bridges, and put your own name on it. Your own drawing is put away first and comes back afterwards.
+
+The practice cutter can't tell you whether a real cut will be clean.
+
+![The first lesson](images/lesson.jpg)
+
+## AI assistants (MCP)
+
+SheetCut has a built-in MCP server. An assistant that supports MCP, such as Claude Code, can work on the drawing you have open while you watch.
+
+- **It has 19 tools.** It can read the drawing, look at the bed, draw, add text, import SVG and DXF, move, copy, combine and delete shapes, fit parts on the sheet, set up layers, and check the job.
+- **It can't** save or open a job, use either cutter, change the sheet or its record of cuts, or change a material.
+- It can't change the speed, power, height or kerf of a locked material. It can change other cut settings, so review those before cutting.
+- Each change is one Undo step. It can undo only its own last change.
+- It waits while you have a dialog or preview open, or are in the middle of an edit.
+- Only an assistant on the same computer can connect. There's no password, so any program on that computer can use it while SheetCut is open.
+
+## Command-line tools
+
+These are in the `tools` folder and work without the app.
+
+| Tool | What it does |
+|---|---|
+| `metalfab_gcode.py` | Turns a DXF or SVG into G-code and a preview picture. Has kerf, lead-in, tabs, overcut, slow start and pierce. No network code |
+| `metalfab_load.py` | Checks a G-code file and loads it, then cancels (`--test`) or waits for the button on the machine (`--cut`) |
+| `metalfab_head.py` | Shows where the head is, moves it one step, or parks it. Asks before each move |
+| `metalfab_snap.py` | Takes one still from either camera, or reads a camera's calibration |
+| `metalfab_overlay.py` | Draws a cut path on a close-up snapshot. Needs ffmpeg |
+| `metalfab_read.py` | Reads the cutter's information and settings. Changes nothing |
+| `metalfab_stream.py` | Listens for video from the cutter. None has been seen so far |
+
+The repository also has [notes on everything measured about the machine](characterization.md): its G-code, network protocol, cameras and test cuts.
+
+## What has been tried on the real machine
+
+All of this was on one machine, with 22 ga steel and air. The full record is in [shop-test.md](shop-test.md).
+
+**Cut on 2026-12-28 with jobs from the app:**
+
+| Test | Result |
+|---|---|
+| 30 mm square with a 10 mm hole | Clean edges. Measured 29.92 x 29.97 mm, hole 9.95 mm |
+| Four 25 mm squares with shared cut lines | All whole and clean, within 0.05 mm of size |
+| Six 22 mm squares with holes | The head went around the loose pieces, and nothing tipped |
+| Straight 1 mm lead-in on a 30 mm hole | No dross |
+| Curved 3 mm lead-in, with and without a 1.5 mm lead-out | A bit of dross where the circle starts. The straight 1 mm lead-in is the better choice so far |
+
+**Also worked on the real machine:** connecting, status, jogging, parking, homing, bed snapshots, live view, close-up, height sensor calibration, loading, canceling a waiting job, and recording cuts on the map. It also refused to jog with the lid open, and to load with the wrong air pressure or on metal already cut.
+
+**Finding holes works, but needs checking.** It can miss holes under the reflection of the lights and mark places that aren't holes.
+
+**The day before,** the command-line tools cut 13 parts, one with 147 outlines. That's where the locked 22 ga settings come from.
+
+**Not proven on the real machine:**
+
+- Pierce and slow start, and any metal other than 22 ga steel
+- Test-piece sets
+- Tabs and overcut, which have no recorded test cut
+- Picking up a job after a dropped connection
+- Taking a waiting job off when the SheetCut program itself is closed
+- Canceling in the middle of a cut
+
+These have run on the practice cutter or in the automated tests only.
+
+## Requirements and how to run it
+
+- An xTool MetalFab 800 W cutter on your network. You don't need one to draw, plan and practice
+- A Windows or Linux PC with Python 3.10 or newer and numpy
+- A current web browser
+
+On Windows, install Python and numpy, then double-click `SheetCut.cmd`. Or, in a terminal:
+
+    pip install numpy
+    python3 app/server.py
+
+Your browser opens the app at `http://localhost:8610`. To use it from other PCs on your network:
+
+    python3 app/server.py --host 0.0.0.0 --no-browser
+
+To connect Claude Code on the same computer:
+
+    claude mcp add --transport http sheetcut http://localhost:8610/mcp
+
+The [user guide](user-guide.md) explains the rest. Close xTool Studio before connecting to the cutter, and work through the [shop test list](shop-test.md) before relying on SheetCut with your own machine.
+
+## Current limits
+
+- **One machine.** It has been used on a single MetalFab with one firmware version. Yours may differ.
+- **One locked material.** You have to test anything else yourself.
+- **Cutting only.** No engraving, fills, photo engraving, barcodes or rotary.
+- **No pause from the PC.** The pause button is there but doesn't work yet. Use the machine.
+- **No way back to an earlier sheet.** Its map stays in a file, but there's no menu to reopen it.
+- **Starting values are for one shop.** The first sheet on the map is the author's, so start a new one. The warning for too much air is fixed at 110 PSI.
+- **Times are estimates.** A job estimated at about 9 s took 12 s.
+- **Fonts:** TrueType only, from the usual Windows and Linux font folders.
+- **Curves** are sent to the cutter as short straight lines, not true arcs.

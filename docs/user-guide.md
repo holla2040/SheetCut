@@ -2,7 +2,7 @@
 
 Draw, place and practise cuts without the MetalFab, then load them onto it. Everything runs on your own PC, or one other PC on your network. **The app never starts a cut: only the button on the machine does.**
 
-**The real cutter's panel has only been tried on the practice cutter so far.** Go through `docs/shop-test.md` before relying on it.
+**Tried on the real machine on 2026-12-28:** connecting, the cameras, moving the head, calibrating the height sensor, and cutting 22 ga steel. What was tried, and what was skipped, is in `docs/shop-test.md`.
 
 ## At home, once
 
@@ -48,7 +48,7 @@ SheetCut has an MCP server, as LightBurn 2.3 does. An assistant such as Claude C
 **Help > Cut your first part** is a short lesson in the real screen. You cut a name tag on a practice cutter, see what goes wrong, fix it, and put your own name on it. The same offer shows once, the first time you open SheetCut in a browser.
 
 - Your own drawing, sheet and practice cuts are put away first, and come back when you leave. **Keep this tag** puts the tag on your sheet instead, clear of the old cuts.
-- It has a pretend cutter of its own. It won't start while the real cutter is connected.
+- It has a pretend cutter of its own. The real cutter is let go first, and connected again when you leave.
 
 ## Try this first
 
@@ -66,8 +66,9 @@ Bottom right, under **Machine control**, with **MetalFab** picked. Type its addr
 
 - **▶** sends the job. Then press the button on the machine: nothing in SheetCut starts a cut. It won't load if the air is more than 5 PSI off, the lid is open, there's an alarm, xTool Studio is open on this PC, or the job lies on metal that's already cut out. **Focus, nozzle and the sheet's position are up to you;** the panel shows what to set by hand.
 - **■ is not an emergency stop.** It cancels the job over the network. **⏸** isn't built yet.
+- **If a job is refused,** the reason stays in the message bar at the bottom.
 - **Jog** with the arrow keys on the panel; **P** parks the head at the back and takes a new bed snapshot. **H** homes it: it loads a laser-off job, and the head goes home once you press the blue button on the machine. **■** cancels. The head is raised before every move, and won't move with the lid open. You can also push it by hand: the position follows.
-- **The camera buttons** are in the bar at the top, with **Park** left of the snapshot. Park takes a snapshot too, without asking. For the close-up, click its button, then click the spot to look at: the head goes there first. Click the button twice to look where the head is now. Esc leaves aiming. The snapshot parks the head, takes two photos and swaps the background. Live view is one still after another, and stops during a job.
+- **The camera buttons** are in the bar at the top, with **Park** left of the snapshot. Park takes a snapshot too, without asking. For the close-up, click its button, then click the spot to look at: the head goes there first. Click the button twice to look where the head is now. Esc leaves aiming. The snapshot parks the head, takes two photos and swaps the background. Live view is one still after another, about 0.8 a second on the real cutter, with the FPS in the upper right corner. It stops during a job. If you press ▶ or calibrate while it's on, that waits for the picture being taken.
 - **A different firmware** than the one this was written for asks you once before loading.
 - **Restarting SheetCut:** the page reloads by itself, keeps your drawing, and connects again.
 - **Bed photo correction:** `jobs/camera.json` holds `scale`, `x` and `y`, measured from holes at known positions. The photo shows a spot at p mm at p + (x, y) + scale × (p − 305). Without the file, the photo is only good to about 3 mm.
@@ -104,19 +105,20 @@ The map belongs to the sheet on the bed: its outline, its snapshot and every cut
 | Exact size and position | Boxes along the top. They take sums and inches: `100/3`, `1.5in`, `3/8"` |
 | Select across layers | Hold **Alt** and drag a box, starting on an empty spot. It takes everything on every visible layer, Keep out and Already cut included. Hide or lock a layer to leave it out |
 | Turn while dragging | Keep the left button down and click the right one. Each click turns what you're dragging 90° clockwise |
+| Tips for the tool you're using | Point at the **?** at the top left of the work area, or press **?** |
 | Pan and zoom | Hold Space or the middle button and drag; wheel to zoom |
 
 **The bed shows three lines:** your drawing in its layer color, the jogs between cuts in dashed magenta with arrows for the direction, and the path the laser really takes, lead-in included, in bright green. An arrow marks the side each lead-in is on; zoom in and it becomes the real lead-in. A white dot marks where the first cut starts. **Hide path** at the top turns the path and jogs off. The jog from wherever the head is parked to the first cut isn't shown, because the head can be anywhere when you press the button.
 
 **A different lead-in or overcut for some shapes:** press **Clone layer**, change the settings on the copy, select the shapes, then click the copy's name under Layers.
 
-**Lead-in shape:** **curved** runs onto the line like a slip road instead of turning 90° onto it, so the head slows less on the finished edge. It affects holes, and parts that don't start at a square corner; a corner start already runs straight in. Where there's no room it stays straight. A longer lead-in, 2 or 3 mm, helps it most. **Not cut on metal yet.**
+**Lead-in shape:** **curved** runs onto the line like a slip road instead of turning 90° onto it, so the head slows less on the finished edge. It affects holes, and parts that don't start at a square corner; a corner start already runs straight in. Where there's no room it stays straight. **On 22 ga steel the straight 1 mm lead-in was cleaner:** in one test on 30 mm holes it left no dross, while a curved 3 mm one left a bit where the circle starts.
 
-**Lead-out:** after a cut closes, the laser runs on and curves away into the scrap, so the head doesn't stop on the finished edge. Off unless you give it a length; 1 to 2 mm is a sensible first try. **Not cut on metal yet.**
+**Lead-out:** after a cut closes, the laser runs on and curves away into the scrap, so the head doesn't stop on the finished edge. Off unless you give it a length. In the same test, 1.5 mm made no difference.
 
-**Jogs go round loose pieces.** A piece that is already cut free can tip up on a slat, and the head could hit it. Where there is no way round, the job says **Check first** and that jog is drawn in red. Tabs hold a piece down.
+**Jogs go round loose pieces.** A piece that is already cut free can tip up on a slat, and the head could hit it. Where there is no way round, the job says **Check first** and that jog is drawn in red. Tabs hold a piece down. Cut on metal on 2026-12-28: the head went round the loose pieces and nothing tipped.
 
-**Shared cut lines:** straight sides exactly one kerf apart are cut once. Tick **Share cut lines** in **Fit on stock** (copies of one part) or in Grid of copies, or select a few parts and use **Arrange > Butt up to share cut lines**. Tabs can't be used on those parts. **Not cut on metal yet.**
+**Shared cut lines:** straight sides exactly one kerf apart are cut once. Tick **Share cut lines** in **Fit on stock** (copies of one part) or in Grid of copies, or select a few parts and use **Arrange > Butt up to share cut lines**. Tabs can't be used on those parts. Cut on metal on 2026-12-28: four 25 mm squares came out whole and clean, within 0.05 mm.
 
 **Pierce and slow start** are for thicker metal, under Cut settings. They belong to the material, so they can't be changed on a locked one. **Not cut on metal yet.**
 
@@ -156,12 +158,12 @@ The map belongs to the sheet on the bed: its outline, its snapshot and every cut
 - Barcodes.
 - Corner-warp, mesh deform, rotary, print and cut.
 
-## Before any of this cuts real metal
+## Good to know
 
-- Files from this app pass the same checks as the ones that cut well on 2026-12-27, but **no file saved by this app has been cut yet**. Start with a small part.
-- The machine's arm hides the front right corner of the sheet in the bed snapshot (the background, taken by the cutter's camera). I left that corner out of the sheet's outline, the dashed blue line. **Sheet > Adjust sheet outline** lets you change it; pick it again when you're done. A new snapshot moves the arm out of the way.
-- Parts can be placed under the arm's shadow, where the snapshot shows nothing. Look at the sheet before you trust those spots.
-- The bed snapshot is from 2026-12-27. If the sheet has moved since, the old cuts on the map are in the wrong place: start a **New sheet** and use **Find the holes in the sheet**.
+- **What has been cut:** 22 ga steel only. A 30 mm square with a 10 mm hole measured 29.92 × 29.97 mm and 9.95 mm.
+- **If the sheet has moved,** the old cuts on the map are in the wrong place. Use **Find the holes in the sheet** again.
+- **The first bed snapshot** a new copy shows is of the author's sheet, taken 2026-12-28. Start a new sheet for yours.
+- **The outline is off?** **Sheet > Adjust sheet outline** lets you change it; pick it again when you're done.
 - Times are estimates.
 
 ## Known bugs

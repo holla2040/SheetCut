@@ -6,8 +6,8 @@ Draft, 2026-12-27.
 The app is `SheetCut.cmd` on Windows, or `app/server.py` on Linux; see `docs/user-guide.md`. It has a pretend cutter for practice.
 **Added later that evening:** the laser path and lead-ins drawn over the drawing, cloned layers, locked materials, and use from other PCs on the network.
 **Added after LightBurn's:** an MCP server, so an AI assistant can work on the open drawing. It has no tool for the cutter or the sheets, and must not get one.
-**Built 2026-12-28:** steps 3 to 6 below: connect, load, snapshots, sheets, history and test pieces. **All of that was tried only on the pretend cutter.** The app has never
-been connected to the real one, and no file saved by the app has been cut yet. Start with [shop-test.md](shop-test.md).
+**Built 2026-12-28:** steps 3 to 6 below: connect, load, snapshots, sheets, history and test pieces.
+**Tried on the real cutter the same day:** steps 3 to 5, on 22 ga steel. The results are in [shop-test.md](shop-test.md). Step 6, a second gauge, hasn't been tried.
 
 ## To do
 
@@ -22,28 +22,31 @@ Added 2026-12-27, roughly in the order to do them.
 - [x] **Mirrored DXF ellipses, splines and old-style polylines** came in at the wrong place.
 - [x] **A chosen start point moved** when a rectangle was resized.
 
-**Camera and machine: built 2026-12-28, tried only on the pretend cutter**
+**Camera and machine: built 2026-12-28, tried on the real cutter the same day**
 
 - [x] **New snapshot button.** Raises the head, parks it at the back, takes two photos under different lights as Studio does, flattens them with the
   cutter's own calibration and swaps the background.
-- [x] **Live camera view.** Repeated stills of the whole bed or the close-up. Whether the `media_stream` channel carries video is still unknown:
+- [x] **Live camera view.** Repeated stills of the whole bed or the close-up, about 0.8 a second. Whether the `media_stream` channel carries video is still unknown:
   run `tools/metalfab_stream.py` at the shop.
 - [x] **Jog the head from the app.** Steps of 1 to 50 mm at 1500 mm/min, always head up first, only when the cutter is resting with its lid closed.
-- [x] **Connect and Load.** Status, live air pressure, a checklist that clears after every load or change, Load and Cancel. The cut still starts with the button on the machine.
+- [x] **Connect and Load.** Status, live air pressure, Load and Cancel. Load stays off while the air is over 5 PSI out, the lid is open or the height sensor isn't calibrated. The cut still starts with the button on the machine.
 - [x] **Record of real cuts.** Each one goes on the sheet's map with its file, settings, air reading and result, and you add a note. A cut that was stopped partway counts as all cut.
 - [x] **More than one sheet.** Start a new one. Lining up on two points was removed on 2026-12-28: if a sheet moves, its holes are found again instead.
 
 **Who may use the cutter (decided 2026-12-28, change it if you disagree):** only a browser on the computer that runs SheetCut, because there is no login.
 Other PCs on the network can draw and use the practice cutter, but get no connect, camera, jog or Load.
 
-### Next: try it all at the machine
+- [x] **Calibrate the height sensor.** Without it the cutter stops at the first cut with error E104 and still reports the job as finished. A job that ends that way isn't recorded as cut.
+- [x] **Take a waiting job off when the browser is closed.** A refresh keeps it, and a running cut carries on.
+- [x] **Keep out and Already cut layers.** Keep out areas stay when a job is opened, and parts stay when the holes are found again.
 
-The list is in [shop-test.md](shop-test.md), in order, with ready-made jobs in `jobs` whose names start with "Shop".
+### At the machine
+
+[shop-test.md](shop-test.md) was worked through on 2026-12-28. Skipped, so still untested: closing the program itself with a job waiting, and losing the network during a cut.
 
 - [ ] **Fine-tune the bed photo correction.** Seen at the machine on 2026-12-28: it works well but is still a little off. The fit left about 0.3 mm on average, 0.8 mm at worst,
   and only used holes at X 276 to 608, Y 210 to 503. Holes over the rest of the bed would improve it. The values are in `jobs/camera.json`.
-- [ ] **Work on finding the holes in the sheet.** It should work without changing any settings. On the snapshot from 2026-12-28 it misses two stars and a square under the lights, where the tray
-  shines through, and marks a false strip along the back right edge. Try it again with the sheet moved.
+- [x] **Work on finding the holes in the sheet.** Used all day on 2026-12-28, and good enough. Holes in the lights' reflection can still be missed.
 
 **Tutorial: first version built 2026-12-28, to be redone later**
 
@@ -55,15 +58,15 @@ The list is in [shop-test.md](shop-test.md), in order, with ready-made jobs in `
 
 - [x] **Test-piece sets** (step 6, built 2026-12-28, not cut yet). **Test > Test pieces** varies speed, power, height, focus or air. A locked material
   is copied first. **Work out the kerf** turns caliper sizes into a kerf.
-- [x] **Jogs that avoid tip-ups** (built 2026-12-28, not tried on metal). A jog goes round pieces that are already loose, the order prefers a cut
+- [x] **Jogs that avoid tip-ups** (built and cut on metal 2026-12-28: the head went round the loose pieces and nothing tipped). A jog goes round pieces that are already loose, the order prefers a cut
   that can be reached without crossing one, and a cut may start on another corner or side so its end faces the next one. Where there is no way
   round, the job says "Check first" and the jog is red. Pieces under 6 mm are ignored, since they drop between the slats. The files still have no lift
   between cuts. Studio's estimator has a "leapfrog" lift turned on, but whether the machine lifts by itself is unknown; watch for it at the shop.
-- [x] **Curved lead-out** (built 2026-12-28, not tried on metal). A layer setting, off by default. Cut the curved lead-in on metal first.
+- [x] **Curved lead-in and lead-out** (built and cut on metal 2026-12-28). On 22 ga steel the straight 1 mm lead-in was cleaner than a curved 3 mm one, and a 1.5 mm lead-out made no difference. So both stay off by default.
 - [x] **More warnings** (built 2026-12-28): loose pieces that could tip up, metal under 1 mm between cuts, and detail too fine to get near the set speed.
   They are notes, not "Check first", because ordinary jobs have them. The 48 mm between slats was read off the bed snapshot.
 - [x] **Slow start and pierce settings** (built 2026-12-28, not tried on metal). Under Cut settings. They belong to the material, so a locked one keeps its own.
-- [x] **Shared cut lines** (built 2026-12-28, not tried on metal). Straight sides drawn exactly one kerf apart are cut once. The first part is cut all
+- [x] **Shared cut lines** (built and cut on metal 2026-12-28: four 25 mm squares, whole, clean and within 0.05 mm). Straight sides drawn exactly one kerf apart are cut once. The first part is cut all
   the way round; its neighbors start and end in that slot. Not with tabs.
 - [x] **Find the holes in the sheet from the snapshot** (built 2026-12-28, rewritten the same day after its first real photo). Brightness alone can't tell: slats and the shiny tray show through
   the holes, as bright as the sheet. The user sets the outline, and sharp edges and changes of color inside it mark the holes. Holes in the lights' reflection are still missed.
@@ -117,12 +120,12 @@ So the app is mostly a screen on top of parts that exist.
 | Air more than 5 PSI off | Kerf correction or lead-ins that don't fit |
 | Studio still connected | Freed part likely to tip on a slat |
 
-You also tick off focus, nozzle, clear sheet and closed lid each time. The app can't see those.
+Focus, nozzle and a clear sheet are up to you: the app can't see those, and shows what to set.
 
 ### Sheets and history
 
 - Each sheet keeps a record of what was cut where, so you can use up the leftovers.
-- If the sheet moves, you line it up again on two known edges or holes.
+- If the sheet moves, its holes are found again from a new snapshot.
 - Each cut is saved with its file, settings and air reading, and a note from you: clean, ridge, dross. That builds your materials list.
 
 ## How it would be built
@@ -147,7 +150,7 @@ You also tick off focus, nozzle, clear sheet and closed lid each time. The app c
 1. No start command, ever, and no `autoStart`.
 2. The lid, key, emergency stop and alarms stay with the machine. The app never bypasses or changes them.
 3. The Cancel button is not an emergency stop, and says so.
-4. The app moves the head only after someone ticks that they're at the machine with the bed clear, which runs out after 5 minutes. Never during a job, with the lid open or in alarm.
+4. The app moves the head only when someone clicks for it. Never during a job, with the lid open or in alarm.
 5. No firmware changes. If the firmware version isn't 40.70.014.00.ht2, the app warns before loading, because the protocol may have changed.
 
 ## Build order
@@ -172,7 +175,7 @@ Later, if you want them: automatic nesting, shared cut lines, text, power that d
 | The bed snapshot isn't accurate enough to place parts tightly | Measure it first against today's holes. Keep a margin, and use the close-up camera for tight spots |
 | The gantry hides part of the bed | Move it by hand before a snapshot, or combine two |
 | A firmware update changes the protocol | Hold off on updates, or repeat the load-and-cancel test after each one |
-| A network drop cancels a cut partway | Retry for a few seconds before giving up. Today's loader gives up at once |
+| A network drop cancels a cut partway | The app keeps trying to pick the job up again. Not tried on the real cutter |
 | The real motion limits differ from Studio's time estimate | Treat times and speeds as estimates until measured |
 
 ## Decisions for you
