@@ -91,7 +91,7 @@ async function lookOn(){                             // the live view is one sti
 }
 async function newSnapshot(park=false){              // Park takes one too, without asking
   if(!M?.connected) return say('bad','Connect to the cutter first, at the bottom right.'); if(taking) return; if(park&&liveCam) setLive(''); const r=park?{p:true}:await ask('New bed snapshot','Raises the head, moves it to the back so the arm is out of the way, and takes two photos. The lid has to be closed.',[{id:'p',label:'Move the head to the back first',type:'tick',value:true}],[['Take it','ok'],['Cancel','']]); if(!r) return;
-  taking=true; camButtons(); try{say('',park?'Parking, then taking a bed snapshot…':'Taking a bed snapshot…'); const s=await drive('snapshot',{park:r.p}); say('','Straightening it…'); await new Promise(q=>setTimeout(q,30)); const c=straighten(await photos(s),s.calib); await freshBed(await call('/sheet',{do:'photo',jpeg:await base64(c)})); show.photo=true; menuState(); draw(); sawMachine(await call('/machine')); say('ok','That\'s the new bed snapshot.',['If the sheet has moved since the old cuts were made, use Sheet > Line up the sheet.','It\'s only good to a few mm, so don\'t place parts by eye right up to an edge.'])}catch(e){oops(e)} taking=false; camButtons();
+  taking=true; camButtons(); try{say('',park?'Parking, then taking a bed snapshot…':'Taking a bed snapshot…'); const s=await drive('snapshot',{park:r.p}); say('','Straightening it…'); await new Promise(q=>setTimeout(q,30)); const c=straighten(await photos(s),s.calib); await freshBed(await call('/sheet',{do:'photo',jpeg:await base64(c)})); show.photo=true; menuState(); draw(); sawMachine(await call('/machine')); say('ok','That\'s the new bed snapshot.',['If the sheet has moved since the old cuts were made, start a new sheet and find its holes.','It\'s only good to a few mm, so don\'t place parts by eye right up to an edge.'])}catch(e){oops(e)} taking=false; camButtons();
 }
 
 // ------------------------------------------------ sheets
@@ -104,74 +104,77 @@ function ownStock(){                                 // is this drawing's sheet 
 function useSheet(){if(!ownStock()) return; const l=sheet(); if(!l) return; commit({layers:doc.layers.map(x=>x===l?{...x,lock:true}:x),shapes:[stockShape(),...doc.shapes.filter(s=>layerOf(s).role!=='stock')]})}
 async function sheetDo(q){const r=await call('/sheet',q); await freshBed(r); useSheet(); return r}
 async function outlineDone(){                         // after Adjust sheet outline
-  if(!ownStock()) return; const s=doc.shapes.filter(s=>layerOf(s).role==='stock'); if(s.length!==1||geoOf(s[0]).paths.length!==1) return; const r=await ask('Keep this outline?',`The sheet "${S.sheet.name}" can have this outline from now on, or only this drawing.`,[],[['Keep it for the sheet','y'],['Only this drawing','n']]); if(r?.button!=='y') return;
+  if(!ownStock()) return; const s=doc.shapes.filter(s=>layerOf(s).role==='stock'); if(s.length!==1||geoOf(s[0]).paths.length!==1) return;
   try{const pts=G.flat(G.mapPath(geoOf(s[0]).paths[0],s[0].m),.05).map(p=>[p[0],p[1]]); await sheetDo({do:'outline',stock:pts}); say('ok','The sheet has a new outline.')}catch(e){oops(e)}
 }
 async function newSheet(){
-  const r=await ask('New sheet','Starts an empty map. The sheet on the bed now is kept, so you can switch back.',[{id:'n',label:'Name, such as 16 ga half sheet',type:'text',wide:true},{id:'x',label:'Its left edge, X',value:0},{id:'y',label:'Its back edge, Y',value:0},{id:'w',label:'Width, mm',value:610},{id:'h',label:'Depth, mm',value:610}],[['Start it','ok'],['Cancel','']]); if(!r) return; if(!r.n.trim()||!(r.w>0&&r.h>0)||!isFinite(r.x+r.y)) return say('bad','Give the sheet a name and a size.');
+  const r=await ask('New sheet','Starts an empty map. For when you put another sheet on the bed, or move this one.',[{id:'n',label:'Name, such as 16 ga half sheet',type:'text',wide:true},{id:'x',label:'Its left edge, X',value:0},{id:'y',label:'Its back edge, Y',value:0},{id:'w',label:'Width, mm',value:610},{id:'h',label:'Depth, mm',value:610}],[['Start it','ok'],['Cancel','']]); if(!r) return; if(!r.n.trim()||!(r.w>0&&r.h>0)||!isFinite(r.x+r.y)) return say('bad','Give the sheet a name and a size.');
   try{await sheetDo({do:'new',name:r.n,stock:[[r.x,r.y],[r.x+r.w,r.y],[r.x+r.w,r.y+r.h],[r.x,r.y+r.h]]}); practiceCuts=[]; say('ok',`"${S.sheet.name}" is on the bed now.`,['Take a new bed snapshot to see it.'])}catch(e){oops(e)}
-}
-async function switchSheet(){
-  try{const l=(await call('/sheet',{do:'list'})).sheets.filter(s=>!s.now&&!s.bad); if(!l.length) return say('','There is only this one sheet. Sheet > New sheet starts another.'); const r=await ask('Switch sheet',`"${S.sheet.name}" is on the bed now, and is kept.`,[{id:'s',label:'Put on the bed',type:'select',wide:true,value:l[0].id,options:l.map(s=>[`${s.name} (${s.cuts} cuts)`,s.id])}],[['Switch','ok'],['Cancel','']]); if(!r) return;
-    await sheetDo({do:'switch',id:r.s}); practiceCuts=[]; say('ok',`"${S.sheet.name}" is on the bed map now.`,['It\'s drawn where it was when you last used it. If it isn\'t in exactly that place, use Sheet > Line up the sheet.'])}catch(e){oops(e)}
 }
 async function sheetCuts(){
   const l=S.history.filter(c=>!c.found).reverse(); if(!l.length) return say('','Nothing has been cut from this sheet yet.'); const a=await ask('Cuts on this sheet',`"${S.sheet.name}"`,[{id:'c',label:'Cut',type:'select',wide:true,value:l[0].id,options:l.map(c=>[`${c.when?c.when+'  ':''}${c.name}${c.verdict?': '+c.verdict:''}${c.off?' (not on the map)':''}`,c.id])}],[['Open','ok'],['Close','']]); if(!a) return; const c=l.find(x=>x.id===a.c), facts=[c.result&&{finished:'Finished',stopped:'Stopped partway, but all of it is on the map',cancelled:'Cancelled partway, but all of it is on the map',unknown:'The connection was lost, so how it ended isn\'t known'}[c.result],c.seconds&&clock(c.seconds),c.set?.focus!=null&&`focus ${c.set.focus}`,c.psi&&`air ${Math.round(c.psi[0])} to ${Math.round(c.psi[1])} PSI`,...(c.layers||[]).map(x=>`${x.material||x.name}: ${x.speed} mm/s, ${x.power}%, height ${x.height}, kerf ${x.kerf}`)].filter(Boolean);
   const r=await ask(c.name,facts.join('. ')||'Entered by hand, with no settings kept.',[{id:'v',label:'How it came out',type:'select',value:c.verdict||'',options:[['not said',''],['clean','clean'],['ridge','ridge'],['dross','dross'],['not cut through','not cut through']]},{id:'n',label:'Note',type:'text',value:c.note||'',wide:true},{id:'m',label:'Show it on the map, as metal that\'s gone',type:'tick',value:!c.off}],[['Keep','ok'],['Cancel','']]); if(!r) return;
   try{await sheetDo({do:'cut',id:c.id,verdict:r.v,note:r.n,off:!r.m}); say('ok','Kept.')}catch(e){oops(e)}
 }
-const LINEUP={id:'lineup',name:'Line up the sheet',hint:'',p:[],
-  steps:['Click a corner or hole on the map that you can also find on the real sheet.','Now click where it really is.','Click a second spot on the map, far from the first.','Now click where that one really is.'],
-  tell(){hint(this.steps[this.p.length])},
-  start(){this.p=[]; setTimeout(()=>this.tell())},
-  old(p){const extra=[]; for(const c of S.cuts) for(const q of (c.gone??=solids(c))) if(p[0]>q.b[0]-9&&p[0]<q.b[2]+9&&p[1]>q.b[1]-9&&p[1]<q.b[3]+9) extra.push(...q.p,[(q.b[0]+q.b[2])/2,(q.b[1]+q.b[3])/2]); return snapTo(p,undefined,extra)},
-  down(p,e){const q=this.p.length%2||e.altKey?p:this.old(p); guides=[]; this.put(q)},
-  put(q){this.p.push([q[0],q[1]]); draw(); shapePanel(); if(this.p.length<4) return this.tell(); this.done()},
-  async done(){const [a,b,c,d]=this.p; useTool('select'); const r=await ask('Line up the sheet','Moves the sheet\'s outline and all its old cuts on the map to match. Your drawing stays where it is.',[],[['Move the map','y'],['Cancel','']]); if(r?.button!=='y') return; try{const r=await sheetDo({do:'align',pairs:[[...a,...b],[...c,...d]]}); say(r.off>1?'bad':'ok',`Moved the map, turned by ${r.turn}°. The two spots agree to within ${r.off} mm.`,r.off>1?['That\'s a lot. Metal doesn\'t stretch, so one of the spots may be a little off. You can line it up again.']:[])}catch(e){oops(e)}},
-  move(p,e){this.at=this.p.length%2||e.altKey?p:this.old(p); draw()}, up(){guides=[]}, cancel(){if(this.p.length){this.p.pop(); this.tell(); draw(); shapePanel(); return true}}, stop(){guides=[]},
-  panel(){return [el('p',{className:'note',textContent:this.steps[this.p.length]||''}),...(this.p.length%2&&M?.now?.head?[el('button',{textContent:'It\'s under the red dot now',title:'Uses the head\'s position. Jog the head until the red pointer sits on the spot.',onclick:async()=>{try{M=await call('/machine'); this.put([M.now.head.x,M.now.head.y])}catch(e){oops(e)}}})]:[])]},
-  draw(px){const p=this.at&&this.p.length%2?[...this.p,this.at]:this.p; for(let i=0;i<p.length;i+=2){dot(...p[i],px,'#39d0ff',5,false); if(p[i+1]){ctx.strokeStyle='#ffd23d'; ctx.lineWidth=1.5*px; ctx.beginPath(); ctx.moveTo(...p[i]); ctx.lineTo(...p[i+1]); ctx.stroke(); dot(...p[i+1],px,'#ffd23d',5,false)}}}};
-function lineUp(){TOOLS.lineup=LINEUP; useTool('lineup'); panels()}
 
-// ------------------------------------------------ finding the sheet and its holes in the bed snapshot
+// ------------------------------------------------ finding the sheet's holes in the bed snapshot
 function boxMean(a,w,h,r){                          // average over a square, by running sums
   const t=new Float32Array(w*h), o=new Float32Array(w*h), k=2*r+1; for(let y=0;y<h;y++){let s=0; const q=y*w; for(let x=-r;x<=r;x++) s+=a[q+Math.min(w-1,Math.max(0,x))]; for(let x=0;x<w;x++){t[q+x]=s/k; s+=a[q+Math.min(w-1,x+r+1)]-a[q+Math.max(0,x-r)]}}
   for(let x=0;x<w;x++){let s=0; for(let y=-r;y<=r;y++) s+=t[Math.min(h-1,Math.max(0,y))*w+x]; for(let y=0;y<h;y++){o[y*w+x]=s/k; s+=t[Math.min(h-1,y+r+1)*w+x]-t[Math.max(0,y-r)*w+x]}} return o;
 }
 const grown=(m,w,h,r)=>boxMean(m,w,h,r).map(v=>v>1e-4?1:0), shrunk=(m,w,h,r)=>boxMean(m,w,h,r).map(v=>v>1-1e-4?1:0);
-function findSheet(img,o){                          // {w,h,d}: RGBA. -> {sheet, holes}, lines in pixels, or null
-  const {w,h,d}=img, n=w*h; let g=new Float32Array(n); for(let i=0;i<n;i++) g[i]=.299*d[4*i]+.587*d[4*i+1]+.114*d[4*i+2]; g=boxMean(g,w,h,1);
-  // how bright metal is around here: the bright end of each 10 mm block and its neighbors
-  const b=25, W=Math.ceil(w/b), H=Math.ceil(h/b), top=new Float32Array(W*H); for(let j=0;j<H;j++) for(let i=0;i<W;i++){const v=[]; for(let y=j*b;y<Math.min(h,j*b+b);y+=2) for(let x=i*b;x<Math.min(w,i*b+b);x+=2) v.push(g[y*w+x]); v.sort((a,c)=>a-c); top[j*W+i]=v[Math.floor(v.length*.85)]||0}
-  const near2=new Float32Array(W*H); for(let j=0;j<H;j++) for(let i=0;i<W;i++){let m=0; for(let y=Math.max(0,j-2);y<=Math.min(H-1,j+2);y++) for(let x=Math.max(0,i-2);x<=Math.min(W-1,i+2);x++) m=Math.max(m,top[y*W+x]); near2[j*W+i]=m}
-  let m=new Float32Array(n); for(let y=0;y<h;y++){const v=Math.min(H-1.001,Math.max(0,y/b-.5)), j=v|0, fy=v-j; for(let x=0;x<w;x++){const u=Math.min(W-1.001,Math.max(0,x/b-.5)), i=u|0, fx=u-i, q=j*W+i, L=(near2[q]*(1-fx)+near2[q+1]*fx)*(1-fy)+(near2[q+W]*(1-fx)+near2[q+W+1]*fx)*fy, k=y*w+x; m[k]=g[k]>L*o.level&&g[k]>45?1:0}}
-  m=shrunk(grown(m,w,h,2),w,h,2);                   // scratches closed up
-  m=grown(shrunk(m,w,h,o.slat),w,h,o.slat);         // slats, and strips no wider than them, dropped
-  const id=new Int32Array(n), stack=new Int32Array(n); let best=0, score=0, count=0; for(let s=0;s<n;s++) if(m[s]&&!id[s]){count++; let k=0, sum=0; stack[k++]=s; id[s]=count; while(k){const p=stack[--k], x=p%w; sum+=g[p]; for(const q of [x?p-1:-1,x<w-1?p+1:-1,p-w,p+w]) if(q>=0&&q<n&&m[q]&&!id[q]){id[q]=count; stack[k++]=q}} if(sum>score){score=sum; best=count}}
-  if(o.at){const p=Math.round(o.at[1])*w+Math.round(o.at[0]); if(id[p]) best=id[p]} if(!best) return null;
-  // two pixels of nothing all round, so an edge at the picture's edge still closes
-  const w2=w+4, h2=h+4, v=new Uint8Array(w2*h2).fill(255); for(let y=0;y<h;y++) for(let x=0;x<w;x++) if(id[y*w+x]===best) v[(y+2)*w2+x+2]=0; const lines=G.trace(v,w2,h2,128,1,30).map(l=>l.map(p=>[p[0]-2,p[1]-2])).sort((a,c)=>Math.abs(G.area(c))-Math.abs(G.area(a))); if(!lines.length) return null;
-  return {sheet:lines[0],holes:lines.slice(1).filter(l=>Math.sqrt(Math.abs(G.area(l)))>=o.least)};
+function pieces(m,w,h){                             // which piece of the mask each pixel belongs to, from 1. -> {id, count}
+  const n=w*h, id=new Int32Array(n), stack=new Int32Array(n); let count=0; for(let s=0;s<n;s++) if(m[s]&&!id[s]){count++; let k=0; stack[k++]=s; id[s]=count; while(k){const p=stack[--k], x=p%w; for(const q of [x?p-1:-1,x<w-1?p+1:-1,p-w,p+w]) if(q>=0&&q<n&&m[q]&&!id[q]){id[q]=count; stack[k++]=q}}} return {id,count};
+}
+function solve(A,b){                                // A x = b, by elimination
+  const n=b.length; for(let i=0;i<n;i++){let p=i; for(let r=i+1;r<n;r++) if(Math.abs(A[r][i])>Math.abs(A[p][i])) p=r; [A[i],A[p]]=[A[p],A[i]]; [b[i],b[p]]=[b[p],b[i]]; const d=A[i][i]||1e-9; for(let r=i+1;r<n;r++){const f=A[r][i]/d; if(f){for(let c=i;c<n;c++) A[r][c]-=f*A[i][c]; b[r]-=f*b[i]}}}
+  const x=Array(n).fill(0); for(let i=n-1;i>=0;i--){let v=b[i]; for(let c=i+1;c<n;c++) v-=A[i][c]*x[c]; x[i]=v/(A[i][i]||1e-9)} return x;
+}
+// Holes inside the sheet's outline. Brightness alone doesn't tell: slats and the tray show through the holes, as bright as the sheet. So the sheet is the big calm area whose
+// color changes only slowly, and a hole is what sharp edges or another color cut off from it. {w,h,d}: RGBA, rim: the outline in pixels. -> lines in pixels, or null
+function findHoles(img,o,rim){
+  const r0=G.box([G.line(rim,true)]), X=Math.max(0,Math.floor(r0.x)-3), Y=Math.max(0,Math.floor(r0.y)-3), w=Math.min(img.w,Math.ceil(r0.x+r0.w)+3)-X, h=Math.min(img.h,Math.ceil(r0.y+r0.h)+3)-Y, n=w*h; if(w<40||h<40) return null;
+  const c=el('canvas',{width:w,height:h}), q=c.getContext('2d',{willReadFrequently:true}); q.beginPath(); for(const p of rim) q.lineTo(p[0]-X,p[1]-Y); q.closePath(); q.fill(); const a=q.getImageData(0,0,w,h).data; let ins=new Float32Array(n); for(let i=0;i<n;i++) ins[i]=a[4*i+3]>127?1:0; ins=shrunk(ins,w,h,6);     // 2.4 mm off, for the sheet's own edge
+  const C=[0,1,2].map(k=>{const v=new Float32Array(n); for(let y=0;y<h;y++) for(let x=0;x<w;x++) v[y*w+x]=img.d[4*((y+Y)*img.w+x+X)+k]; return boxMean(v,w,h,1)}), E=new Float32Array(n);
+  for(let y=2;y<h-2;y++) for(let x=2;x<w-2;x++){const i=y*w+x; let gx=0, gy=0; for(const v of C){gx=Math.max(gx,Math.abs(v[i+2]-v[i-2])); gy=Math.max(gy,Math.abs(v[i+2*w]-v[i-2*w]))} E[i]=Math.hypot(gx,gy)}
+  const grain=boxMean(E.map(v=>Math.min(30,v)),w,h,20), calm=shrunk(grown(E.map((v,i)=>ins[i]&&v<Math.min(40,Math.max(14,4*grain[i]))?1:0),w,h,1),w,h,1);
+  const biggest=m=>{const {id,count}=pieces(shrunk(m,w,h,o.slat),w,h), sum=new Float64Array(count+1); for(let i=0;i<n;i++) if(id[i]) sum[id[i]]+=C[0][i]+C[1][i]+C[2][i]; let b=0; for(let i=1;i<=count;i++) if(sum[i]>sum[b]) b=i; return b&&sum[b]>n*6?id.map(v=>v===b?1:0):null};
+  const terms=(x,y)=>{const u=2*x/w-1, v=2*y/h-1, t=[]; for(let i=0;i<5;i++) for(let j=0;j<5-i;j++) t.push(u**i*v**j); return t}; let best=biggest(calm);
+  for(let turn=0;best&&turn<2;turn++){
+    // the sheet's color as a smooth surface, fitted to what counts as sheet so far; far-off pixels count less each time
+    const at=[]; for(let y=3;y<h;y+=9) for(let x=3;x<w;x+=9) if(best[y*w+x]) at.push([y*w+x,terms(x,y)]); if(at.length<60) return null; const dif=new Float32Array(n);
+    for(const v of C){let k=null; for(let pass=0;pass<6;pass++){const A=Array.from({length:15},()=>Array(15).fill(0)), b=Array(15).fill(0); for(const [i,t] of at){const val=Math.min(254,v[i]), e=k?1/Math.max(1,Math.abs(Math.min(254,t.reduce((s,z,j)=>s+z*k[j],0))-val)/6):1, g=e*e; for(let r=0;r<15;r++){b[r]+=g*t[r]*val; for(let z=0;z<15;z++) A[r][z]+=g*t[r]*t[z]}} k=solve(A,b)}
+      for(let y=0;y<h;y++){const Q=2*y/h-1, f=[0,0,0,0,0]; let z=0; for(let i=0;i<5;i++) for(let j=0;j<5-i;j++) f[i]+=k[z++]*Q**j; for(let x=0;x<w;x++){const u=2*x/w-1, i=y*w+x, want=Math.min(254,Math.max(0,(((f[4]*u+f[3])*u+f[2])*u+f[1])*u+f[0])); dif[i]=Math.max(dif[i],Math.abs(want-Math.min(254,v[i])))}}}
+    best=biggest(shrunk(grown(calm.map((v,i)=>v&&dif[i]<o.tol?1:0),w,h,1),w,h,1));
+  }
+  if(!best) return null; const metal=grown(best,w,h,o.slat), hole=grown(shrunk(metal.map((v,i)=>v||!ins[i]?0:1),w,h,1),w,h,1);
+  const w2=w+4, h2=h+4, v=new Uint8Array(w2*h2).fill(255); for(let y=0;y<h;y++) for(let x=0;x<w;x++) if(hole[y*w+x]) v[(y+2)*w2+x+2]=0;
+  // a piece of sheet inside a hole is loose or a slat, so only the outer lines count
+  const all=G.trace(v,w2,h2,128,1,30).map(l=>l.map(p=>[p[0]-2+X,p[1]-2+Y])).filter(l=>Math.sqrt(Math.abs(G.area(l)))>=o.least); return all.filter(l=>!all.some(k=>k!==l&&Math.abs(G.area(k))>Math.abs(G.area(l))&&inPoly(k,...l[0])));
 }
 function fewer(p,tol){                              // a closed line with only the corners it needs
   let far=0, a=0; for(let i=1;i<p.length;i++){const d=Math.hypot(p[i][0]-p[0][0],p[i][1]-p[0][1]); if(d>far){far=d; a=i}} const run=l=>{if(l.length<3) return l; const [s,e]=[l[0],l[l.length-1]], L=Math.hypot(e[0]-s[0],e[1]-s[1])||1; let m=0,k=0; for(let i=1;i<l.length-1;i++){const d=Math.abs((l[i][0]-s[0])*(e[1]-s[1])-(l[i][1]-s[1])*(e[0]-s[0]))/L; if(d>m){m=d; k=i}} return m>tol?[...run(l.slice(0,k+1)).slice(0,-1),...run(l.slice(k))]:[s,e]};
   return [...run(p.slice(0,a+1)).slice(0,-1),...run([...p.slice(a),p[0]]).slice(0,-1)];
 }
-const FOUND='found';
 async function findOnBed(){
-  if(!photo.naturalWidth) return say('bad','There is no bed snapshot to look at.'); const w=Math.min(1525,photo.naturalWidth), k=BED/w, src=el('canvas',{width:w,height:w}), g=src.getContext('2d',{willReadFrequently:true}); g.drawImage(photo,0,0,w,w); const img={w,h:w,d:g.getImageData(0,0,w,w).data}, o={level:.6,slat:7,least:15,at:null}; let got=null;
-  const cv=el('canvas',{width:w,height:w,className:'wide',style:'cursor:crosshair',title:'Click the metal if the wrong thing is marked'}), redo=()=>{got=findSheet(img,o); const q=cv.getContext('2d'); q.drawImage(src,0,0); if(!got) return; q.lineWidth=5; for(const [l,c] of [[got.sheet,'#39d0ff'],...got.holes.map(h=>[h,'#ff4d1a'])]){q.beginPath(); for(const p of l) q.lineTo(...p); q.closePath(); q.strokeStyle=c; q.stroke()}}; redo(); let wait; const later=()=>{clearTimeout(wait); wait=setTimeout(redo,150)};
-  cv.onclick=e=>{const r=cv.getBoundingClientRect(); o.at=[(e.clientX-r.left)/r.width*w,(e.clientY-r.top)/r.height*w]; redo()}; const slide=(l,key,min,max,f=v=>v)=>el('label',{},l,el('input',{type:'range',min,max,value:key==='level'?o[key]*100:o[key],oninput:e=>{o[key]=f(+e.target.value); later()}}));
-  const r=await ask('Find the sheet and its holes','Blue is the sheet and orange its holes. Click the metal if the wrong thing is marked. You can correct both before they count.',[{id:'m',label:'Extra margin, mm',value:2}],[['Use these','ok'],['Cancel','']],el('div',{className:'wide',style:'display:grid;gap:8px'},cv,slide('How dark a hole can be','level',30,90,v=>v/100),slide('Ignore strips narrower than','slat',2,14),slide('Ignore holes smaller than','least',5,60))); clearTimeout(wait); if(!r) return; redo(); if(!got) return say('bad','No sheet was found. Is there one on the bed, and is the arm out of the way?'); if(!(r.m>=0&&r.m<=20)) return say('bad','The margin can be 0 to 20 mm.');
-  const mmOf=l=>fewer(l,1/k).map(p=>[p[0]*k,p[1]*k]), old=S.cuts.filter(c=>!S.history.find(h=>h.id===c.id)?.found).flatMap(c=>c.gone??=solids(c)); let known=0;
-  // where the job that cut a hole is on the map, its exact shape is better than the photo's
-  const holes=got.holes.map(mmOf).filter(h=>h.length>2).filter(h=>{const b=G.box([G.line(h,true)]), c=[b.x+b.w/2,b.y+b.h/2], a=Math.abs(G.area(h)); const hit=old.some(q=>c[0]>q.b[0]&&c[0]<q.b[2]&&c[1]>q.b[1]&&c[1]<q.b[3]&&Math.abs(Math.abs(G.area(q.p))-a)<.35*a); known+=hit; return !hit});
-  try{const grow=async(ps,d)=>d?(await call('/offset',{...outgoing(ps.map(p=>pathShape([G.line(p,true)]))),d,join:'miter'})).paths:ps, out=await grow([mmOf(got.sheet)],-r.m), inn=holes.length?await grow(holes,r.m):[]; if(!out.length) return say('bad','Nothing is left of the sheet with that margin.'); const big=out.reduce((a,b)=>Math.abs(G.area(b))>Math.abs(G.area(a))?b:a);
-    const mk=(p,name)=>pathShape([G.line(p,true)],{layer:FOUND,name}), layers=[...doc.layers.filter(l=>l.id!==FOUND),{id:FOUND,name:'Found in the snapshot',color:'#ffd23d',...DEFAULTS,role:'guide'}]; commit({layers,shapes:[...doc.shapes.filter(s=>s.layer!==FOUND),mk(big,'sheet'),...inn.map(p=>mk(p,'hole'))]}); active=FOUND; pick([]);
-    say('ok',`Found the sheet and ${inn.length} hole(s) that aren't on the map.`,['Correct them: drag points, delete what isn\'t a hole, or draw what was missed on this layer. Then Sheet > Use what was found.',...(known?[`${known} more match cuts already on the map, so their exact shapes are used.`]:[]),'Parts of the sheet hidden by the arm are left out.'])}catch(e){oops(e)}
+  if(!photo.naturalWidth) return say('bad','There is no bed snapshot to look at.'); if(adjusting()) return say('bad','Finish adjusting the sheet outline first.');
+  const w=Math.min(1525,photo.naturalWidth), k=BED/w, src=el('canvas',{width:w,height:w}), g=src.getContext('2d',{willReadFrequently:true}); g.drawImage(photo,0,0,w,w); const img={w,h:w,d:g.getImageData(0,0,w,w).data}, o={tol:28,slat:3,least:15}, rim=S.stock.map(p=>[p[0]/k,p[1]/k]); let got=null;
+  const b=G.box([G.line(rim,true)]), x0=Math.max(0,b.x-20), y0=Math.max(0,b.y-20), cw=Math.min(w,b.x+b.w+20)-x0, ch=Math.min(w,b.y+b.h+20)-y0, cv=el('canvas',{width:cw,height:ch,className:'wide'});
+  const redo=()=>{got=findHoles(img,o,rim); const q=cv.getContext('2d'); q.setTransform(1,0,0,1,-x0,-y0); q.drawImage(src,0,0); q.lineWidth=4; for(const [l,c] of [[rim,'#39d0ff'],...(got||[]).map(h=>[h,'#ff4d1a'])]){q.beginPath(); for(const p of l) q.lineTo(...p); q.closePath(); q.strokeStyle=c; q.stroke()}}; redo(); let wait; const later=()=>{clearTimeout(wait); wait=setTimeout(redo,250)};
+  const slide=(l,key,min,max)=>el('label',{},l,el('input',{type:'range',min,max,value:o[key],oninput:e=>{o[key]=+e.target.value; later()}}));
+  const r=await ask('Find the holes in the sheet','Blue is the sheet\'s outline and orange the holes. If the blue is off, cancel and use Sheet > Adjust sheet outline first. They go on the Keep out layer, where you can correct them.',[{id:'m',label:'Extra margin, mm',value:2}],[['Use these','ok'],['Cancel','']],el('div',{className:'wide',style:'display:grid;gap:8px'},cv,slide('How much the metal\'s color can vary','tol',8,70),slide('Ignore strips narrower than','slat',1,14),slide('Ignore holes smaller than','least',5,60))); clearTimeout(wait); if(!r) return; redo(); if(!got) return say('bad','No sheet was seen inside the outline. Is the outline in the right place, and is the arm out of the way?'); if(!(r.m>=0&&r.m<=20)) return say('bad','The margin can be 0 to 20 mm.');
+  const holes=got.map(l=>fewer(l,1/k).map(p=>[p[0]*k,p[1]*k])).filter(h=>h.length>2);       // all of them, also where an old cut on the map already covers it: what was marked is what you get
+  try{const inn=holes.length&&r.m?(await call('/offset',{...outgoing(holes.map(p=>pathShape([G.line(p,true)]))),d:r.m,join:'miter'})).paths:holes;
+    // holes from an earlier look are replaced; areas drawn by hand stay
+    const id=doc.layers.find(l=>l.role==='keep').id; commit({...doc,shapes:[...doc.shapes.filter(s=>!(s.layer===id&&s.name==='hole')),...inn.map(p=>pathShape([G.line(p,true)],{layer:id,name:'hole'}))]}); pick([]);
+    say('ok',inn.length?`Put ${inn.length} hole(s) on the Keep out layer.`:'No holes were found.',['Delete what isn\'t a hole, and draw what was missed on that layer.'])}catch(e){oops(e)}
 }
-async function useFound(){
-  const all=doc.shapes.filter(s=>s.layer===FOUND).flatMap(s=>geoOf(s).paths.filter(p=>p.closed).map(p=>G.flat(G.mapPath(p,s.m),.1).map(q=>[q[0],q[1]]))).sort((a,b)=>Math.abs(G.area(b))-Math.abs(G.area(a))); if(!all.length) return say('bad','Use Sheet > Find the sheet and its holes first.');
-  const r=await ask('Use what was found',`The largest outline becomes the sheet "${S.sheet.name}", and the other ${all.length-1} become holes in it. Cuts already on the map stay.`,[],[['Use it','y'],['Go back','']]); if(r?.button!=='y') return;
-  try{const x=await call('/sheet',{do:'found',stock:all[0],holes:all.slice(1)}); commit({layers:doc.layers.filter(l=>l.id!==FOUND),shapes:doc.shapes.filter(s=>s.layer!==FOUND)}); await freshBed(x); useSheet(); say('ok','The sheet has a new outline and holes.')}catch(e){oops(e)}
-}
+
+// ------------------------------------------------ right-click on the bed: send the head there, to see where the red dot lands
+const spot=el('div',{className:'menu',id:'spot',hidden:true}); document.body.append(spot); const unspot=()=>spot.hidden=true;
+canvas.addEventListener('contextmenu',e=>{
+  if(aiming||lesson) return; const p=mm(e).map(v=>R(v,2)); if(p.some(v=>v<0||v>BED)) return unspot(); const why=!M?.connected?'Connect to the cutter first':BUSYSTATES.includes(M.state)||M.busy?'Not while the cutter is busy':'';
+  spot.replaceChildren(el('button',{disabled:!!why,title:why||'The head goes up, then moves so the red dot lands here',onclick:()=>{unspot(); canvas.focus({preventScroll:true}); jog({to:p})}},el('span',{textContent:'Move to here'}),el('kbd',{textContent:`X ${R(p[0],1)}  Y ${R(p[1],1)}`})));
+  spot.hidden=false; spot.style.left=Math.min(e.clientX,innerWidth-spot.offsetWidth-6)+'px'; spot.style.top=Math.min(e.clientY,innerHeight-spot.offsetHeight-6)+'px';
+});
+addEventListener('pointerdown',e=>{if(!spot.contains(e.target)) unspot()},true); addEventListener('wheel',unspot,{capture:true,passive:true}); addEventListener('keydown',e=>{if(e.key==='Escape'&&!spot.hidden){e.stopImmediatePropagation(); unspot()}},true);

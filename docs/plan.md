@@ -25,13 +25,13 @@ Added 2026-12-27, roughly in the order to do them.
 **Camera and machine: built 2026-12-28, tried only on the pretend cutter**
 
 - [x] **New snapshot button.** Raises the head, parks it at the back, takes two photos under different lights as Studio does, flattens them with the
-  cutter's own calibration and swaps the background. **Sheet > Line up the sheet** moves the outline and old cuts to match.
+  cutter's own calibration and swaps the background.
 - [x] **Live camera view.** Repeated stills of the whole bed or the close-up. Whether the `media_stream` channel carries video is still unknown:
   run `tools/metalfab_stream.py` at the shop.
 - [x] **Jog the head from the app.** Steps of 1 to 50 mm at 1500 mm/min, always head up first, only when the cutter is resting with its lid closed.
 - [x] **Connect and Load.** Status, live air pressure, a checklist that clears after every load or change, Load and Cancel. The cut still starts with the button on the machine.
 - [x] **Record of real cuts.** Each one goes on the sheet's map with its file, settings, air reading and result, and you add a note. A cut that was stopped partway counts as all cut.
-- [x] **More than one sheet.** New, switch, and line up on two points.
+- [x] **More than one sheet.** Start a new one. Lining up on two points was removed on 2026-12-28: if a sheet moves, its holes are found again instead.
 
 **Who may use the cutter (decided 2026-12-28, change it if you disagree):** only a browser on the computer that runs SheetCut, because there is no login.
 Other PCs on the network can draw and use the practice cutter, but get no connect, camera, jog or Load.
@@ -42,6 +42,8 @@ The list is in [shop-test.md](shop-test.md), in order, with ready-made jobs in `
 
 - [ ] **Fine-tune the bed photo correction.** Seen at the machine on 2026-12-28: it works well but is still a little off. The fit left about 0.3 mm on average, 0.8 mm at worst,
   and only used holes at X 276 to 608, Y 210 to 503. Holes over the rest of the bed would improve it. The values are in `jobs/camera.json`.
+- [ ] **Work on finding the holes in the sheet.** It should work without changing any settings. On the snapshot from 2026-12-28 it misses two stars and a square under the lights, where the tray
+  shines through, and marks a false strip along the back right edge. Try it again with the sheet moved.
 
 **Tutorial: first version built 2026-12-28, to be redone later**
 
@@ -63,9 +65,8 @@ The list is in [shop-test.md](shop-test.md), in order, with ready-made jobs in `
 - [x] **Slow start and pierce settings** (built 2026-12-28, not tried on metal). Under Cut settings. They belong to the material, so a locked one keeps its own.
 - [x] **Shared cut lines** (built 2026-12-28, not tried on metal). Straight sides drawn exactly one kerf apart are cut once. The first part is cut all
   the way round; its neighbors start and end in that slot. Not with tabs.
-- [x] **Find the sheet and its holes from the snapshot** (built 2026-12-28). Brightness is judged against the metal nearby, so uneven light doesn't matter, and narrow
-  strips such as slats are dropped. It found the sheet in the snapshot from 2026-12-27; **holes were tried only on a made-up photo,** because that snapshot
-  shows hardly any. What it finds is drawn for you to correct first, with a margin of 2 mm. Where a cut on the map matches a hole, the exact shape is used.
+- [x] **Find the holes in the sheet from the snapshot** (built 2026-12-28, rewritten the same day after its first real photo). Brightness alone can't tell: slats and the shiny tray show through
+  the holes, as bright as the sheet. The user sets the outline, and sharp edges and changes of color inside it mark the holes. Holes in the lights' reflection are still missed.
 
 **Drawing**
 

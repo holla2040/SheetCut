@@ -77,11 +77,11 @@ Bottom right, under **Machine control**, with **Real** picked. Type its address,
 
 The map belongs to the sheet on the bed: its outline, its snapshot and every cut.
 
-- **Sheet > New sheet** starts an empty map. **Switch sheet** brings back a leftover with its old cuts.
-- **Line up the sheet** when it isn't exactly where the map shows it: click a corner on the map, then where it really is, then the same for a second one far away. For the real spot you can also jog the head until the red dot is on it and press **It's under the red dot now**.
+- **Sheet > New sheet** starts an empty map.
 - **Real cuts are added by themselves** when they end. A cut that was stopped partway counts as all cut. **Cuts on this sheet** is where you say how one came out, or take it off the map.
-- **Find the sheet and its holes** looks for them in the bed snapshot and draws them for you to correct. **Use what was found** puts them on the map. The snapshot is only good to a few mm, so a margin is added. If the arm hides part of the sheet, that part is left out.
-- **An older drawing keeps its own sheet outline.** The message along the bottom says so, and **Use the current sheet** swaps it.
+- **Find the holes in the sheet** looks inside the sheet's outline in the bed snapshot, and puts what it finds on the **Keep out** layer, where you can correct it. Set the outline first with **Adjust sheet outline**. The snapshot is only good to a few mm, so a margin is added. Holes in the lights' reflection can be missed: draw those yourself.
+- **Keep out areas:** click the **Keep out** layer and draw round the area with any drawing tool, such as Freehand. **Fit on stock** stays out of it, and a part placed over it gets a warning. It belongs to the drawing, not the sheet.
+- **Move to here:** right-click a spot on the bed, and the head goes there, so you can see whether the red dot lands where the map says.
 
 ## Finding things
 
@@ -96,7 +96,7 @@ The map belongs to the sheet on the bed: its outline, its snapshot and every cut
 | Text along a line, today's date | Shape menu |
 | One copy per row of a list | **Arrange > Fill text from a list** |
 | Try speeds, powers, heights, focus or air on scrap | Test menu |
-| Start, switch or line up a sheet, new snapshot | Sheet menu |
+| Start a new sheet, its outline, its holes | Sheet menu |
 | Exact size and position | Boxes along the top. They take sums and inches: `100/3`, `1.5in`, `3/8"` |
 | Pan and zoom | Hold Space or the middle button and drag; wheel to zoom |
 
@@ -155,7 +155,7 @@ The map belongs to the sheet on the bed: its outline, its snapshot and every cut
 - Files from this app pass the same checks as the ones that cut well on 2026-12-27, but **no file saved by this app has been cut yet**. Start with a small part.
 - The machine's arm hides the front right corner of the sheet in the bed snapshot (the background, taken by the cutter's camera). I left that corner out of the sheet's outline, the dashed blue line. **Sheet > Adjust sheet outline** lets you change it; pick it again when you're done. A new snapshot moves the arm out of the way.
 - Parts can be placed under the arm's shadow, where the snapshot shows nothing. Look at the sheet before you trust those spots.
-- The bed snapshot is from 2026-12-27. If the sheet has moved since, the old cuts on the map are in the wrong place: use **Sheet > Line up the sheet**.
+- The bed snapshot is from 2026-12-27. If the sheet has moved since, the old cuts on the map are in the wrong place: start a **New sheet** and use **Find the holes in the sheet**.
 - Times are estimates.
 
 ## Known bugs

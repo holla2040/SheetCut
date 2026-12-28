@@ -20,7 +20,7 @@ button.icon svg,#tools svg{width:20px;height:20px;fill:none;stroke:currentColor;
 #menus{display:flex}#menus>div{position:relative}#menus>div>button{border-color:transparent;background:none}
 .menu{position:absolute;top:100%;left:0;z-index:20;min-width:270px;max-height:78vh;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:7px;padding:5px;box-shadow:0 8px 28px #0005}
 .menu button{display:flex;justify-content:space-between;gap:24px;width:100%;border:0;background:none;text-align:left}.menu button:hover:not(:disabled),.menu button:focus{background:var(--hover)}
-.menu kbd{font:inherit;color:var(--soft)}.menu hr{border:0;border-top:1px solid var(--line);margin:5px 0}
+#spot{position:fixed;min-width:0;width:max-content}.menu kbd{font:inherit;color:var(--soft)}.menu hr{border:0;border-top:1px solid var(--line);margin:5px 0}
 #docname{color:var(--soft);margin-left:8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #anchor{display:grid;grid-template-columns:repeat(3,10px);gap:1px}#anchor button{width:10px;height:10px;min-height:0;padding:0;border-radius:2px}#anchor button[aria-checked=true]{background:var(--accent);border-color:var(--accent)}
 #arrange,#cams{display:flex;gap:2px}

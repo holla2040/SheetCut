@@ -74,7 +74,7 @@ class Bed:
         try:
             self.conf = self.read(now)
         except (OSError, ValueError, KeyError, g.JobError) as e:
-            self.trouble = f"The sheet you used last couldn't be opened ({e}). This is the first one. Pick another under Sheet > Switch sheet"
+            self.trouble = f"The sheet you used last couldn't be opened ({e}). This is the first one"
             try:
                 self.conf = self.read("first")
             except (OSError, ValueError, KeyError, g.JobError):         # keep the damaged file, and start again from the original under another name

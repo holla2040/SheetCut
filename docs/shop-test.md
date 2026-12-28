@@ -38,10 +38,9 @@ Result: `step Y 10` moved 10 mm to the front, as expected. The head was already 
 ## 4. Cameras
 
 - [x] **Bed snapshot:** the camera button right of Snap. The arm goes to the back, two photos, new background. Is the front right corner of the sheet visible now?
-- [x] Do the old holes on the map sit on the holes in the photo? How far off, in mm? If the sheet has moved: **Sheet > Line up the sheet**.
+- [x] Do the old holes on the map sit on the holes in the photo? How far off, in mm?
 - [ ] **Live view** of the bed and the close-up: the other two camera buttons. Roughly how many seconds per picture?
-- [ ] **Line up with the red dot:** Sheet > Line up the sheet, jog until the dot is on a corner, **It's under the red dot now**. Is it better than clicking on the photo?
-- [ ] **Sheet > Find the sheet and its holes.** Does it find the real holes? This has only seen a made-up photo.
+- [ ] **Sheet > Find the holes in the sheet.** Does it find the real holes? The first version, on 2026-12-28, wasn't even close: slats and the shiny tray show through the holes, as bright as the sheet. Rewritten the same day to look inside the outline you set. Needs more work: see `docs/plan.md`.
 - [x] `python3 tools/metalfab_stream.py <ip>`: does the cutter send video? The channel opened and stayed silent for 10 s. It may want a request first, so it's still not known.
 
 Result: the 11:13 snapshot worked. The arm is out of the way and the front right area is visible up to the right edge of the photo. The sheet runs past that edge; the user says its corner is in the clamp.
@@ -49,7 +48,7 @@ Result: the 11:13 snapshot worked. The arm is out of the way and the front right
 
 ## 5. Load, cancel, then the first cut
 
-22 ga steel, focus -3, 100 PSI, ordinary 2 mm nozzle. Open each job with **File > Open saved job**, then **Sheet > Use the current sheet** if it says the outline differs,
+22 ga steel, focus -3, 100 PSI, ordinary 2 mm nozzle. Open each job with **File > Open saved job**,
 then **Fit on stock**, because the sheet or the map may have changed since it was saved.
 
 - [ ] **Shop 1 coupon** (30 mm square, 10 mm hole, about 3 s). **▶**, and **don't press the button**. The machine should show it's ready.
