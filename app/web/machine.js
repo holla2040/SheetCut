@@ -26,7 +26,11 @@ async function loadCutter(){                         // the program checks the a
   if(!canLoad()) return; const h=handOf(firstLayer())||{}, now=doc, more={}; if(!M.firmware_ok){const r=await ask('Load anyway?',`The cutter's software is ${M.now.firmware}. SheetCut was only tried on ${M.firmware}.`,[],[['Load','ok'],['Cancel','']]); if(!r||now!==doc||!canLoad()) return; more.other_firmware=true}
   try{const r=await drive('load',{...job(),name:jobName||'Untitled',psi:h.psi,set:{focus:h.focus,psi:h.psi,nozzle:h.nozzle},...more}); liveCam=''; overlay=null; say('',`Sending. Focus ${h.focus}, air ${h.psi} PSI, nozzle ${nozzleName(h.nozzle)}.`); sawMachine(r)}catch(e){oops(e)}
 }
-async function jog(more){try{say('','Moving the head…'); const r=await drive('move',more); M.now.head=r.head; say('ok',`The head is at X ${r.head.x}, Y ${r.head.y}.`); machinePanel()}catch(e){oops(e)}}
+async function jog(more){try{say('',more.home?'Press the blue button on the machine to home.':'Moving the head…'); const r=await drive('move',more); M.now.head=r.head; say('ok',`The head is at X ${r.head.x}, Y ${r.head.y}.`); machinePanel()}catch(e){oops(e)}}
+let homing=false;                                    // waiting for the button on the machine, or on the way home
+async function homeHead(){                          // ■ calls it off, as long as the button hasn't been pressed
+  if(homing) return; homing=true; setLive(''); await jog({home:true}); homing=false; machinePanel();
+}
 const setLive=cam=>{if(cam!=='deep') awaited=null; liveCam=cam; overlay=null; draw(); machinePanel(); lookOn()};
 // Aiming the close-up: a rectangle the size of its picture follows the mouse, and a click sends the head there.
 const NEAR={x:5,y:-95,w:160,h:132};                  // the picture, from the head
@@ -59,19 +63,19 @@ function machinePanel(force=false){
   const box=$('machine'); $('mConn').hidden=!S?.here; if(!S?.here){box.replaceChildren(el('p',{className:'note',textContent:'The real cutter can only be used from the computer SheetCut runs on, because there is no login. Open it there at http://localhost.'})); return} if(!M) return;
   const busy=BUSYSTATES.includes(M.state), key=JSON.stringify([M.connected,busy]), con=$('mConn'); if(busy) practising=false;
   $('pMachine').classList.toggle('practice',practising); $('mReal').setAttribute('aria-pressed',!practising); $('mPractice').setAttribute('aria-pressed',practising); $('mPractice').disabled=busy; con.textContent=practising?'Nothing real is cut':joining?'Connecting…':M.connected?'Connected':'Connect'; con.className=practising?'plain':M.connected?'plain on':'main'; con.disabled=practising||M.connected||joining; con.title=practising||M.connected?'':'Connect to the cutter';
-  $('mDoing').textContent=practising||!M.connected||busy?'':M.busy?M.busy[0].toUpperCase()+M.busy.slice(1)+'…':M.now.mode==='P_SLEEP'?'Asleep':'';      // up here, so the panel doesn't change height
+  $('mDoing').textContent=!practising&&M.connected&&/^(moving|homing)/i.test(M.busy)?'Moving…':'';      // only while the head moves. Up here, so the panel doesn't change height
   if(force||key!==panelKey){panelKey=key; const b=(t,f,o={})=>el('button',{textContent:t,onclick:f,...o});
     if(!M.connected){address=M.ip; box.replaceChildren(el('div',{className:'fields'},field('Address',M.ip,v=>address=v.trim(),{text:true,live:true,id:'mIp',title:'As shown in xTool Studio. 127.0.0.1 is the practice cutter, to try this panel.'})),el('ul',{id:'mLog',className:'log'})); $('mIp').onkeydown=e=>{if(e.key==='Enter'){address=e.target.value.trim(); joinCutter()}}}
     else{const k=(t,name,f)=>b(t,f,{'aria-label':name,title:name}), go=(axis,s)=>()=>jog({axis,mm:s*stepMm});
       box.replaceChildren(el('p',{className:'state',id:'mState'}),el('dl',{id:'mNow'}),el('div',{id:'mPlay'},b('▶',loadCutter,{id:'mLoad',className:'main','aria-label':'Load',title:'Sends the job. The cut starts when you press the button on the machine.'}),
-          b('⏸',()=>{},{id:'mPause',disabled:true,'aria-label':'Pause',title:'Pausing from the PC isn\'t built yet. Use the button on the machine.'}),b('■',async()=>{try{sawMachine(await drive('cancel'))}catch(e){oops(e)}},{id:'mCancel',disabled:!busy,'aria-label':'Cancel',title:'Cancels the job over the network. This is not an emergency stop.'})),
+          b('⏸',()=>{},{id:'mPause',disabled:true,'aria-label':'Pause',title:'Pausing from the PC isn\'t built yet. Use the button on the machine.'}),b('■',async()=>{try{if(homing) return void await drive('move',{home:'cancel'}); sawMachine(await drive('cancel'))}catch(e){oops(e)}},{id:'mCancel',disabled:!busy,'aria-label':'Cancel',title:'Cancels the job over the network. This is not an emergency stop.'})),
         ...(busy?[el('progress',{id:'mBar',max:1,value:0}),el('p',{className:'note',textContent:'■ is not an emergency stop.'})]:[
-        el('div',{id:'jog'},el('div',{id:'keys'},k('P','Park at the back and take a bed snapshot',()=>newSnapshot(true)),k('▲','Back',go('y',-1)),el('span'),k('◀','Left',go('x',-1)),k('▼','Front',go('y',1)),k('▶','Right',go('x',1))),
+        el('div',{id:'jog'},el('div',{id:'keys'},k('P','Park at the back and take a bed snapshot',()=>newSnapshot(true)),k('▲','Back',go('y',-1)),k('H','Home, once you press the blue button on the machine',homeHead),k('◀','Left',go('x',-1)),k('▼','Front',go('y',1)),k('▶','Right',go('x',1))),
           el('div',{className:'side'},el('select',{'aria-label':'Each step',onchange:e=>stepMm=+e.target.value},...[1,5,10,50].map(v=>el('option',{value:v,textContent:v+' mm',selected:v===stepMm})))))]),
       el('ul',{id:'mLog',className:'log'}))}}
   if($('mState')){$('mState').textContent=(M.pretend?'Practice: ':'')+(busy||M.state!=='idle'?CSTATE[M.state]:M.resting||M.busy?(M.pretend?'Resting':''):'Busy with another job');
     const n=M.now, want=handOf(firstLayer())?.psi, off=n.psi!=null&&want&&Math.abs(n.psi-want)>5; $('mNow').replaceChildren(...[['Air',n.psi==null?'reading…':`${Math.round(n.psi)} PSI`,off,off?`This job wants ${want} PSI`:''],['Lid',{open:'Open',closed:'Closed'}[n.lid]||'Unknown',n.lid==='open'],...(n.head?[['Head',`X ${R(n.head.x,1)}  Y ${R(n.head.y,1)}`]]:[]),...(n.alarm?[['Alarm',n.alarm,true,'',true]]:[]),...(M.job.at!=null?[['Time',`${clock(M.job.at)} of about ${clock(M.job.seconds)}`,false,'',true]]:[])].map(([a,t,bad,title='',wide])=>el('div',{title,className:wide?'wide':''},el('dt',{textContent:a}),el('dd',{textContent:t,className:bad?'bad':''}))))}
-  if($('mBar')) $('mBar').value=M.job.at&&M.job.seconds?Math.min(1,M.job.at/M.job.seconds):0; if($('mLoad')) $('mLoad').disabled=!canLoad(); if($('mLog')) $('mLog').replaceChildren(...M.log.slice(-1).filter(l=>!/^Connected/.test(l.text)).map(l=>el('li',{textContent:`${l.t}  ${l.text}`})));
+  if($('mBar')) $('mBar').value=M.job.at&&M.job.seconds?Math.min(1,M.job.at/M.job.seconds):0; if($('mLoad')) $('mLoad').disabled=!canLoad(); if($('mCancel')) $('mCancel').disabled=!busy&&!homing; if($('mLog')) $('mLog').replaceChildren(...M.log.slice(-1).filter(l=>!/^Connected/.test(l.text)).map(l=>el('li',{textContent:`${l.t}  ${l.text}`})));
 }
 async function backToCutter(r){                      // when the page opens: connect to the last cutter used
   await sawMachine(r); if(r.connected||!r.ip||!S?.here||joining) return; await joinCutter();

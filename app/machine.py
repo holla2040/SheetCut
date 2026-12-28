@@ -167,9 +167,19 @@ class Machine(Runner):
             self.hold.release()
 
     def move(self, q):
-        """One step, park, or straight to a spot. The lid, alarms and whether the cutter is busy are checked before every part of it."""
+        """One step, park, home, or straight to a spot. The lid, alarms and whether the cutter is busy are checked before every part of it."""
+        if q.get("home") == "cancel":
+            self.give_up = True
+            return {}
         if q.get("park"):
             at = self._alone("moving", lambda c: c.park())
+        elif q.get("home"):
+            if not self.pretend and studio_open():
+                raise g.JobError("xTool Studio is open on this PC. Close it first")
+            self.give_up = False
+            at = self._alone("loading", lambda c: c.home(lambda: self.give_up, lambda t: setattr(self, "busy", t)))
+            if at is None:
+                raise g.JobError("not homed: the button on the machine wasn't pressed")
         elif "to" in q:                 # where a close-up was aimed
             x, y = q["to"]
             if any(not isinstance(v, (int, float)) or isinstance(v, bool) for v in (x, y)):
@@ -278,6 +288,9 @@ class Machine(Runner):
 
     def leave(self):
         """SheetCut is closing. A job that is only waiting for the button is taken off again, and a cut that's under way goes on the map now."""
+        self.give_up = True                 # a home that's waiting for the button
+        if self.hold.acquire(timeout=25):
+            self.hold.release()
         if self.state in BUSY and not self.started:
             self.cancel()
             end = time.time() + 25

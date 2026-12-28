@@ -66,7 +66,7 @@ Bottom right, under **Machine control**, with **Real** picked. Type its address,
 
 - **▶** sends the job. Then press the button on the machine: nothing in SheetCut starts a cut. It won't load if the air is more than 5 PSI off, the lid is open, there's an alarm, xTool Studio is open on this PC, or the job lies on metal that's already cut out. **Focus, nozzle and the sheet's position are up to you;** the panel shows what to set by hand.
 - **■ is not an emergency stop.** It cancels the job over the network. **⏸** isn't built yet.
-- **Jog** with the arrow keys on the panel; **P** parks the head at the back and takes a new bed snapshot. The head is raised before every move, and won't move with the lid open. You can also push it by hand: the position follows.
+- **Jog** with the arrow keys on the panel; **P** parks the head at the back and takes a new bed snapshot. **H** homes it: it loads a laser-off job, and the head goes home once you press the blue button on the machine. **■** cancels. The head is raised before every move, and won't move with the lid open. You can also push it by hand: the position follows.
 - **The camera buttons** are in the bar at the top, with **Park** left of the snapshot. Park takes a snapshot too, without asking. For the close-up, click its button, then click the spot to look at: the head goes there first. Click the button twice to look where the head is now. Esc leaves aiming. The snapshot parks the head, takes two photos and swaps the background. Live view is one still after another, and stops during a job.
 - **A different firmware** than the one this was written for asks you once before loading.
 - **Restarting SheetCut:** the page reloads by itself, keeps your drawing, and connects again.

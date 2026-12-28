@@ -19,6 +19,7 @@ FIRMWARE = "40.70.014.00.ht2"       # the only version any of this was tried on
 SLOW, PARK = 1500, 3000             # mm/min; Studio itself uses 9600
 STEP = 50.0
 PARAM = "/v1/peripheral/param"
+HOMES = ({"action": "go_home_z", "waitTime": 0}, {"action": "go_home", "waitTime": 0})      # as Studio sends them, head up first
 SHOTS = {"main": "global_calib.json", "deep": "local_calib.json"}
 
 
@@ -39,6 +40,8 @@ def fine(method, url, params, data):
         return params == {"type": "laser_head"} and data == {"action": "get_coord"}
     if what == ("PUT", PARAM) and params == {"type": "fill_light"}:
         return set(data) == {"action", "idx", "value"} and data["action"] == "set_bri" and data["idx"] in (2, 3) and n(data["value"], 0, 255)
+    if what == ("PUT", PARAM) and params == {"type": "laser_head"} and data in HOMES:
+        return True
     if what == ("PUT", PARAM) and params == {"type": "laser_head"}:
         where = {k: v for k, v in data.items() if k in "xyz"}
         return (data.get("action") == "go_to" and set(data) - set(where) == {"action", "f", "waitTime"} and n(data["f"], 60, PARK) and data["waitTime"] == 30000
@@ -48,7 +51,7 @@ def fine(method, url, params, data):
 
 class Head(Cutter):
     def __init__(self, ip, port=28900):
-        self.lid, self.arrived = None, set()
+        self.lid, self.arrived, self.homed = None, set(), set()
         super().__init__(ip, port)
         info = self.ask("GET", "/v1/device/machineInfo")
         self.firmware = str((info.get("firmware") or {}).get("package_version") or "unknown")[:40]
@@ -71,6 +74,8 @@ class Head(Cutter):
                 self.lid = "open" if d["type"] == "OPEN" else "closed"
             elif d.get("module") == "CONTROLLER" and d.get("type") == "GO_TO":
                 self.arrived.add(str(d.get("info")))
+            elif d.get("module") == "CONTROLLER" and d.get("type") == "AXIS_HOME_FINISHED":
+                self.homed.add(str(d.get("info")))
         self.events = [e for e in self.events if e[1].get("module") not in ("GAP", "CONTROLLER", "LASER_HEAD")]
 
     # ---- moving
@@ -120,6 +125,67 @@ class Head(Cutter):
         if not -0.5 <= at <= BED + 0.5:
             raise JobError("that would run into the end of the bed")
         return self.go(**{axis: min(max(at, 0.0), BED)})
+
+    def button(self, given_up, tell):
+        """Loads a job that does nothing, laser off, so the button on the machine lights up and has to be pressed. -> was it?
+
+        Its only move is a G0 to where the head already is. There's no laser, height or gas command in it."""
+        at = self.where()
+        data = "G90\nG0 F3000\nG0 X{:.4f} Y{:.4f} F3000\n".format(*(min(max(at[k], 0.0), BED) for k in "xy")).encode("ascii")
+        if self.files:
+            self.files.s.close()
+        started = False
+        try:
+            self.load(data)
+            tell("press the blue button")
+            end = time.time() + 600
+            while True:
+                mode, _ = self.status()
+                for e in self.job_events():
+                    started = started or e == "WORK_STARTED"
+                    if e in ("WORK_STOPED", "EMERGENCY_STOP"):
+                        self.loaded = False
+                        raise JobError("stopped at the machine, so the head wasn't homed")
+                if mode.get("mode") in RESTING:
+                    self.loaded = False
+                    return started
+                if not started and (given_up() or time.time() > end):
+                    self.cancel()
+                    return False
+                time.sleep(0.2)
+        except BaseException:
+            if self.loaded:
+                self.cancel()
+            raise
+        finally:
+            if self.files:
+                self.files.s.close()
+            self.files = None
+
+    def home(self, given_up=lambda: False, tell=lambda t: None):
+        """Homes once the button on the machine is pressed, so someone is standing there. -> where it is, or None if it wasn't pressed
+
+        The head goes up first, then to its home in X and Y. The cutter picks the speed and the way there."""
+        self.resting()
+        if not self.button(given_up, tell):
+            return None
+        tell("homing")
+        for what, z in zip(HOMES, (True, False)):
+            self.resting()
+            self.homed.clear()
+            self.ask("PUT", PARAM, {"type": "laser_head"}, dict(what))
+            end, last, still = time.time() + 90, None, 0
+            while still < 3:                    # it says "finished", perhaps once for each of X and Y, so wait until it also stands still
+                if time.time() > end:
+                    raise JobError("the cutter never said it was home. Look at the machine before moving it again")
+                time.sleep(0.2)
+                _, alarms = self.status()
+                if alarms and alarms != "[]":
+                    raise JobError("the cutter has an alarm, so it didn't finish going home. Look at the machine")
+                at = self.where()
+                still = still + 1 if last and all(abs(at[k] - last[k]) < 0.05 for k in "xyz") and any((i == "z") == z for i in self.homed) else 0
+                last = at
+        return self.where()
 
     def park(self):
         return self.go(y=0, f=PARK)

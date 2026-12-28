@@ -248,6 +248,10 @@ class Emulator:
         self._push("CONTROLLER", "GO_TO", axes)
         self._push("LASER_HEAD", "IDLE")
 
+    def _home(self, axes, to):
+        self._travel(axes, to)
+        self._push("CONTROLLER", "AXIS_HOME_FINISHED", axes)
+
     def _parts(self, r, url, data, par):
         """Head, lights and cameras. -> its answer, or None if it isn't one of those."""
         if url.endswith("/device/machineInfo"):
@@ -255,6 +259,10 @@ class Emulator:
         if url.endswith("/peripheral/param") and par.get("type") == "laser_head":
             if r["method"] == "GET":
                 return dict(zip("xyz", (round(v, 3) for v in self.head)))
+            if data.get("action") in ("go_home", "go_home_z"):
+                z = data["action"] == "go_home_z"
+                threading.Thread(target=self._home, args=("z" if z else "xy", {"z": 0.0} if z else {"x": 610.0, "y": 0.0}), daemon=True).start()
+                return {}
             if data.get("action") == "go_to":
                 to = {k: float(data[k]) for k in "xyz" if k in data}
                 self._push("LASER_HEAD", "BUSY")

@@ -410,6 +410,13 @@ Still open: accuracy across the rest of the patch, and on thicker sheet.
 - Against 14 holes at known positions, the straightened bed photo is 0.74 % too small around a point near the middle, and about 0.5 mm off there. That's 2 to 3 mm at the right side. [measured]
 - Correcting for it leaves 0.3 mm on average and 0.8 mm at worst. All the holes were at X 276 to 608 and Y 210 to 503, so elsewhere it's an extension of the same fit. [measured]
 
+### Homing
+
+- The cutter reports its button as `BUTTON` / `SHOERT_PRESS` (its spelling), but the button isn't lit without a job, and a press then didn't reach SheetCut. So SheetCut loads a job with one G0 to
+  where the head already is, waits until it has been started at the machine and is over, and then sends the home. The user homed the head this way on 2026-12-28. [tested]
+- Studio's MetalFab module homes with `PUT /v1/peripheral/param?type=laser_head`: `{action: go_home_z, waitTime: 0}` for the head's height and `{action: go_home, waitTime: 0}` for X and Y. [read]
+- A finished home is reported as `CONTROLLER` / `AXIS_HOME_FINISHED`, with `z` for the height. What it says for X and Y, and where the head ends up, hasn't been seen yet. [read]
+
 ### Nozzle names in xTool Studio
 
 - For this machine Studio shows **Cutting nozzle** (`ordinary_nozzle`), **Double-layer nozzle** (`doublelayer_nozzle`) and **SaveGas nozzle** (`telescopic_cutting_nozzle`). A general
