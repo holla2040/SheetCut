@@ -40,7 +40,7 @@ TOKEN = secrets.token_urlsafe(24)
 MAX_BODY = 120_000_000
 NAMES = {"22ga": "22 ga steel, air", "22ga-studio": "22 ga steel, Studio's settings"}
 EXTRA = ("pierces", "soft_len", "soft_speed", "soft_height")       # a material has these only if it uses them
-WEB = {"/screen_test.js": "text/javascript", "/style.css": "text/css", "/geom.js": "text/javascript", "/tools.js": "text/javascript", "/app.js": "text/javascript", "/extra.js": "text/javascript", "/machine.js": "text/javascript", "/assistant.js": "text/javascript"}
+WEB = {"/screen_test.js": "text/javascript", "/loose.js": "text/javascript", "/lesson.js": "text/javascript", "/style.css": "text/css", "/geom.js": "text/javascript", "/tools.js": "text/javascript", "/app.js": "text/javascript", "/extra.js": "text/javascript", "/machine.js": "text/javascript", "/assistant.js": "text/javascript"}
 PAGES = {p: (HERE / "web" / p[1:]).read_bytes() for p in ("/index.html", *WEB)}     # read once, so an update can't mix a new page with an old program
 
 
@@ -293,7 +293,7 @@ def on_close(f):
 # ------------------------------------------------------------ the web part
 
 class Handler(BaseHTTPRequestHandler):
-    bed, port, run, window, cutter = None, 0, None, None, None
+    bed, port, run, window, cutter, lessons = None, 0, None, None, None, None
 
     def log_message(self, *a):
         pass
@@ -422,28 +422,35 @@ class Handler(BaseHTTPRequestHandler):
         except (g.JobError, OSError, KeyError, ValueError) as e:
             self.reply(400, dict(error=str(e)))
 
-    def practise(self, q):
-        do, emu = q["do"], self.run.emu
+    def practise(self, q, run, bed=None):
+        """bed: where practice cuts are kept. A lesson has none, so its cuts never reach the sheet."""
+        do, emu = q["do"], run.emu
         if do == "load":
             data, _ = planner.make(shapes_in(q), q["layers"])
-            self.run.load(data, planner.number(q["psi"], "air", 0, 150))
+            run.load(data, planner.number(q["psi"], "air", 0, 150))
         elif do == "press":
             if not emu.press():
                 raise g.JobError("nothing is loaded and ready, so the button does nothing")
         elif do == "stop":
             emu.stop()
         elif do == "cancel":
-            self.run.cancel()
+            run.cancel()
         elif do == "set":
             emu.set(**{k: v for k, v in q["values"].items() if k in ("psi", "rate", "alarm", "reject", "offline")})
         elif do == "cuts":
-            return dict(cuts=self.bed.practise(emu.done_jobs))
+            return dict(cuts=bed.practise(emu.done_jobs) if bed else [])
         elif do == "clear":
             emu.done_jobs.clear()
-            return dict(cuts=self.bed.practise([]))
-        else:
+            return dict(cuts=bed.practise([]) if bed else [])
+        elif do != "info":
             raise g.JobError("unknown practice step")
-        return self.run.info()
+        return run.info()
+
+    def lesson(self, q):
+        if q["do"] == "end":
+            self.lessons.end(q["key"])
+            return {}
+        return self.practise(q, self.lessons.get(q["key"]))
 
     def do_POST(self):
         if self.path == "/mcp":
@@ -472,7 +479,11 @@ class Handler(BaseHTTPRequestHandler):
             elif self.path == "/nest":
                 r = do_nest(q, self.bed)
             elif self.path == "/practice":
-                r = self.practise(q)
+                r = self.practise(q, self.run, self.bed)
+            elif self.path == "/lesson":
+                r = self.lesson(q)
+            elif self.path == "/loose":
+                r = dict(pieces=planner.plan(shapes_in(q), q["layers"], pieces=True)[1]["pieces"])
             elif self.path == "/machine":
                 if not self.here():
                     return self.away()
@@ -512,6 +523,7 @@ def start(port=8610, tries=10, host="127.0.0.1"):
         sys.exit(f"ports {port} to {port + tries - 1} are all in use")
     Handler.shared = host != "127.0.0.1"
     Handler.port, Handler.bed, Handler.run, Handler.window = srv.server_address[1], sheets.Bed(ROOT, JOBS), practice.Practice(), assistant.Window()
+    Handler.lessons = practice.Lessons()
     Handler.cutter = machine.Machine(JOBS / "machine.json", Handler.run.emu.port, Handler.bed.record)
     return srv
 

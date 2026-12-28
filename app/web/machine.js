@@ -25,10 +25,17 @@ function checklist(){
   const h=handOf(firstLayer())||{}, warn=made?[...worries(),...made.warnings]:[]; return [['focus',`Focus is set to ${h.focus??'?'}`],['nozzle',`Nozzle: ${h.nozzle||'?'}`],['sheet','The sheet is where the map shows it, flat, with nothing on it'],['lid','The lid is closed'],['studio','xTool Studio is closed'],
     ...(warn.length?[['notes',`I've read what to check first: ${warn.join('; ')}`]]:[]),...(M&&!M.firmware_ok?[['firmware',`The cutter's software is ${M.now.firmware}. SheetCut was only tried on ${M.firmware}. Load anyway`]]:[])];
 }
-function canLoad(){return !!(made&&M?.connected&&M.resting&&!M.busy&&!BUSYSTATES.includes(M.state)&&M.now.lid!=='open'&&!M.now.alarm&&ticked===doc&&checklist().every(([k])=>ticks[k]))}
-async function loadCutter(){const h=handOf(firstLayer()); try{const r=await drive('load',{...job(),name:jobName||'Untitled',psi:h.psi,set:{focus:h.focus,psi:h.psi,nozzle:h.nozzle},warnings:worries().length>0,ticks}); ticks={}; liveCam=''; overlay=null; sawMachine(r)}catch(e){oops(e)}}
+function canLoad(){return !!(!lesson&&made&&M?.connected&&M.resting&&!M.busy&&!BUSYSTATES.includes(M.state)&&M.now.lid!=='open'&&!M.now.alarm&&ticked===doc&&checklist().every(([k])=>ticks[k]))}
+async function loadCutter(){if(lesson) return; const h=handOf(firstLayer()); try{const r=await drive('load',{...job(),name:jobName||'Untitled',psi:h.psi,set:{focus:h.focus,psi:h.psi,nozzle:h.nozzle},warnings:worries().length>0,ticks}); ticks={}; liveCam=''; overlay=null; sawMachine(r)}catch(e){oops(e)}}
 async function jog(more){try{say('','Moving the head…'); const r=await drive('move',{...more,clear:isClear()}); M.now.head=r.head; clear=Date.now(); say('ok',`The head is at X ${r.head.x}, Y ${r.head.y}.`); machinePanel()}catch(e){oops(e)}}
+const setLive=cam=>{liveCam=cam; overlay=null; draw(); machinePanel(); lookOn()};
+const CAMS=[['','New bed snapshot','M4 8h3l2-3h6l2 3h3v11H4zM12 10a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z'],['main','Live view of the whole bed','M3 7h12v10H3zM15 11l6-3v8l-6-3z'],['deep','Live close-up, near the head','M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM15.5 15.5L21 21M7.5 8.5h4v4h-4zM11.5 10l2-1v3l-2-1']];
+function camButtons(){                               // on the toolbar, next to Snap
+  const box=$('cams'); if(!box.children.length) box.append(...CAMS.map(([cam,name,d])=>{const b=el('button',{className:'icon',innerHTML:`<svg viewBox="0 0 24 24"><path d="${d}"/></svg>`,onclick:()=>{if(!M?.connected){$('pMachine').open=true; $('pMachine').scrollIntoView(); return say('bad','Connect to the cutter first, in the panel on the right.')} cam?setLive(liveCam===cam?'':cam):newSnapshot()}}); b.setAttribute('aria-label',name); return b}));
+  const busy=BUSYSTATES.includes(M?.state), why=S&&!S.here?'Only on the computer SheetCut runs on':busy?'Not while a job is on the cutter':''; CAMS.forEach(([cam,name],i)=>{const b=box.children[i], on=!!cam&&liveCam===cam; b.disabled=!!why||!cam&&taking; b.title=name+(why?`. ${why}`:on?'. Click to stop':''); if(cam) b.setAttribute('aria-pressed',on)});
+}
 function machinePanel(force=false){
+  camButtons();
   const box=$('machine'); if(!S?.here){box.replaceChildren(el('p',{className:'note',textContent:'The real cutter can only be used from the computer SheetCut runs on, because there is no login. Open it there at http://localhost.'})); return} if(!M) return;
   if(ticked!==doc){ticks={}; ticked=doc} const busy=BUSYSTATES.includes(M.state), list=checklist(), key=JSON.stringify([M.connected,busy,M.state==='ready',isClear(),liveCam,list,M.busy!=='']); 
   if(force||key!==panelKey||shownTicks!==ticks){panelKey=key; shownTicks=ticks; const b=(t,f,o={})=>el('button',{textContent:t,onclick:f,...o});
@@ -36,7 +43,7 @@ function machinePanel(force=false){
     else box.replaceChildren(el('p',{className:'state',id:'mState'}),el('dl',{id:'mNow'}),...(busy?[el('progress',{id:'mBar',max:1,value:0}),el('div',{className:'row',style:'margin:8px 0'},b('Cancel',async()=>{try{sawMachine(await drive('cancel'))}catch(e){oops(e)}},{id:'mCancel'})),el('p',{className:'note',textContent:'Cancel goes over the network. It is not an emergency stop: use the one on the machine if anything looks wrong.'})]:[
         ...list.map(([k,t])=>tick1(t,!!ticks[k],v=>{ticks[k]=v; machinePanel()})),el('div',{className:'row',style:'margin:8px 0'},b('Load',loadCutter,{id:'mLoad',className:'main',title:'Sends the job. The cut starts when you press the button on the machine.'})),
         el('details',{className:'more',open:!!liveCam||isClear(),id:'mMore'},el('summary',{textContent:'Camera and head'}),
-          el('div',{className:'fields'},field('Live view',liveCam,v=>{liveCam=v; overlay=null; draw(); lookOn()},{wide:true,options:[['Off',''],['Whole bed','main'],['Close-up, near the head','deep']]})),el('div',{className:'row'},b('New snapshot…',newSnapshot)),
+          el('div',{className:'fields'},field('Live view',liveCam,setLive,{wide:true,options:[['Off',''],['Whole bed','main'],['Close-up, near the head','deep']]})),el('div',{className:'row'},b('New snapshot…',newSnapshot)),
           tick1('I\'m at the machine and the bed is clear',isClear(),v=>{clear=v?Date.now():0; machinePanel()}),
           el('div',{className:'fields'},field('Each step, mm',stepMm,v=>stepMm=+v,{options:[1,5,10,50].map(v=>[v+' mm',v])})),
           el('div',{className:'row'},...[['Left','x',-1],['Right','x',1],['Back','y',-1],['Front','y',1]].map(([t,axis,s])=>b(t,()=>jog({axis,mm:s*stepMm}),{disabled:!isClear()})),b('Park at the back',()=>jog({park:true}),{disabled:!isClear()})))]),
@@ -56,7 +63,7 @@ async function lookOn(){                             // the live view is one sti
 }
 async function newSnapshot(){
   if(!M?.connected) return say('bad','Connect to the cutter first, in the panel on the right.'); const r=await ask('New bed snapshot','Raises the head, moves it to the back so the arm is out of the way, and takes two photos. The lid has to be closed.',[{id:'p',label:'Move the head to the back first',type:'tick',value:true},{id:'c',label:'I\'m at the machine and the bed is clear',type:'tick',value:isClear()}],[['Take it','ok'],['Cancel','']]); if(!r) return;
-  taking=true; try{say('','Taking a bed snapshot…'); const s=await drive('snapshot',{park:r.p,clear:r.c}); if(r.c) clear=Date.now(); say('','Straightening it…'); await new Promise(q=>setTimeout(q,30)); const c=straighten(await photos(s),s.calib); await freshBed(await call('/sheet',{do:'photo',jpeg:await base64(c)})); show.photo=true; menuState(); draw(); sawMachine(await call('/machine')); say('ok','That\'s the new bed snapshot.',['If the sheet has moved since the old cuts were made, use Sheet > Line up the sheet.','It\'s only good to a few mm, so don\'t place parts by eye right up to an edge.'])}catch(e){oops(e)} taking=false;
+  taking=true; camButtons(); try{say('','Taking a bed snapshot…'); const s=await drive('snapshot',{park:r.p,clear:r.c}); if(r.c) clear=Date.now(); say('','Straightening it…'); await new Promise(q=>setTimeout(q,30)); const c=straighten(await photos(s),s.calib); await freshBed(await call('/sheet',{do:'photo',jpeg:await base64(c)})); show.photo=true; menuState(); draw(); sawMachine(await call('/machine')); say('ok','That\'s the new bed snapshot.',['If the sheet has moved since the old cuts were made, use Sheet > Line up the sheet.','It\'s only good to a few mm, so don\'t place parts by eye right up to an edge.'])}catch(e){oops(e)} taking=false; camButtons();
 }
 
 // ------------------------------------------------ sheets

@@ -10,6 +10,9 @@ async function call(path,body){
   if(!r) throw Error('The program has stopped. Start it again from its icon, then reload this page; your drawing is kept.');
   const d=await r.json(); if(!r.ok) throw Object.assign(Error(d.error||'Something went wrong'),d); return d;
 }
+// The pretend cutter. A lesson has one to itself; an answer that comes back after a lesson starts or ends is dropped.
+let lesson=null;
+async function pretend(body){const l=lesson, r=await (l?call('/lesson',{key:l.key,...(body||{do:'info'})}):call('/practice',body)); return l===lesson?r:new Promise(()=>{})}
 function say(kind,head,items=[]){
   const b=document.createElement('b'); b.className=kind; b.textContent=b.title=head; $('say').replaceChildren(b);
   if(items.length){const u=document.createElement('ul'); for(const t of items){const l=document.createElement('li'); l.textContent=t; u.append(l)} $('say').append(u); b.textContent+=`  (${items.length} note${items.length>1?'s':''}: point here)`; u.className='fresh'; setTimeout(()=>u.className='',7000)}
@@ -81,7 +84,7 @@ function add(shapes,select=true){commit({...doc,shapes:[...doc.shapes,...shapes]
 function swap(list,shapes){const off=new Set(list.map(s=>s.id)); let i=doc.shapes.findIndex(s=>off.has(s.id)); const rest=doc.shapes.filter(s=>!off.has(s.id)); if(i<0) i=rest.length; commit({...doc,shapes:[...rest.slice(0,i),...shapes,...rest.slice(i)]}); pick(shapes.map(s=>s.id))}
 function undo(from,to){if(!from.length) return; to.push([doc,sel]); [doc,sel]=from.pop(); changed()}
 function pick(list){const have=new Set(doc.shapes.map(s=>s.id)); sel=[...new Set(list)].filter(i=>have.has(i)); const s=shape(sel[sel.length-1]); if(s&&layerOf(s).role==='cut') active=s.layer; panels(); draw()}
-function changed(){const have=new Set(doc.shapes.map(s=>s.id)); sel=sel.filter(i=>have.has(i)); if(!doc.layers.some(l=>l.id===active&&l.role!=='stock')) active=doc.layers.find(l=>l.role==='cut').id; tool?.changed?.(); panels(); draw(); check(); keepSafe()}
+function changed(){Loose.hide(); const have=new Set(doc.shapes.map(s=>s.id)); sel=sel.filter(i=>have.has(i)); if(!doc.layers.some(l=>l.id===active&&l.role!=='stock')) active=doc.layers.find(l=>l.role==='cut').id; tool?.changed?.(); panels(); draw(); check(); keepSafe()}
 const xf=(s,M)=>{                                    // move, scale or turn a shape; plain rectangles keep their corner radius
   const m=G.mul(M,s.m); if(s.t==='rect'&&!m[1]&&!m[2]&&(Math.abs(m[0])!==1||Math.abs(m[3])!==1)) return {...s,m:[Math.sign(m[0]),0,0,Math.sign(m[3]),m[4],m[5]],p:{...s.p,w:s.p.w*Math.abs(m[0]),h:s.p.h*Math.abs(m[3])},...(s.start?{start:[s.start[0]*Math.abs(m[0]),s.start[1]*Math.abs(m[3])]}:{})}; return {...s,m}};
 const transform=M=>edit(s=>xf(s,M));
@@ -93,7 +96,7 @@ function unpack(d){
   const g={}; for(const k in d.geos) g[k]={paths:d.geos[k]}; const base=newLayer('x');
   past=[]; future=[]; sel=[]; doc={layers:d.layers.map(l=>({...base,...l,...(l.role==='guide'&&l.color===OLDGUIDE?{color:GUIDE}:{})})),shapes:d.shapes.map(s=>({...s,m:s.m||[1,0,0,1,0,0],group:s.group||[],...(s.geo?{geo:g[s.geo]}:{})})).filter(s=>s.geo||s.p)}; ids=Math.max(0,...doc.shapes.map(s=>s.id))+1; active=d.active||doc.layers[0].id; saved=doc;
 }
-let safe; function keepSafe(){clearTimeout(safe); safe=setTimeout(()=>{try{localStorage.setItem('metalfab-now',JSON.stringify({name:jobName,savedAs,doc:pack()}))}catch{}},800)}
+let safe; function keepSafe(){if(lesson) return; clearTimeout(safe); safe=setTimeout(()=>{try{localStorage.setItem('metalfab-now',JSON.stringify({name:jobName,savedAs,doc:pack()}))}catch{}},800)}
 function outgoing(shapes,more={}){const geos={}; return {geos,shapes:shapes.map(s=>{const g=geoOf(s),k=geoId(g); geos[k]=g.paths; const l=layerOf(s); return {geo:k,m:s.m,layer:s.layer,...(s.side&&s.side!=='auto'?{side:s.side}:{}),...(s.start?{start:s.start}:{}),color:l.color,name:l.name}}),...more}}
 const cutting=()=>doc.shapes.filter(s=>{const l=layerOf(s); return l.role==='cut'&&l.on});
 function job(){const c=cutting(), layers={}; for(const l of doc.layers) if(l.role==='cut'&&l.on) layers[l.id]=l; return {...outgoing(c),layers,ids:c.map(s=>s.id)}}
@@ -116,7 +119,7 @@ async function browse(){
     if(v&&await leave()) openJob(v.n)}catch(e){oops(e)}
 }
 const bytesOf=b=>{const u=new Uint8Array(b), out=[]; for(let i=0;i<u.length;i+=32768) out.push(String.fromCharCode(...u.subarray(i,i+32768))); return out.join('')};       // one character per byte
-async function openFile(f){
+async function openFile(f){if(lesson) return say('','Leave the lesson first, then open your file.');
   if(/\.(png|jpe?g|webp|bmp)$/i.test(f.name)) return traceFile(f);
   const text=/\.(pdf|ai)$/i.test(f.name)?bytesOf(await f.arrayBuffer()):await f.text();
   if(/\.json$/i.test(f.name)){try{const d=JSON.parse(text); if(!await leave()) return; unpack(d); jobName=f.name.replace(/(\.mfab)?\.json$/i,''); savedAs=null; changed(); wholeBed()}catch(e){say('bad',`${f.name} wasn't opened: ${e.message}`)} return}
@@ -156,6 +159,7 @@ function worries(){                                 // things a file check can't
   for(const s of c){const b=boxOf(s); if(!b) continue; const pts=geoOf(s).paths.flatMap(p=>G.flat(G.mapPath(p,s.m),.1)), st=Math.max(1,Math.floor(pts.length/150));
     let o=false,h=false; for(let i=0;i<pts.length;i+=st){const [x,y]=pts[i]; if(sp.length&&!sp.some(q=>inPoly(q,x,y))) o=true; if(!h) for(const q of old) if(x>=q.b[0]&&x<=q.b[2]&&y>=q.b[1]&&y<=q.b[3]&&inPoly(q.p,x,y)){h=true; break}}
     if(!h) for(const q of old) if(q.p.length&&b.x<=q.b[0]&&b.x+b.w>=q.b[2]&&b.y<=q.b[1]&&b.y+b.h>=q.b[3]&&inPoly(pts,q.p[0][0],q.p[0][1])){h=true;break}
+    if(!h) h=old.some(q=>crossing(s,q));               // a long straight side can cross a hole with no corner in it
     if(o) off.push(s.id); if(h) hit.add(s.id)}
   if(hit.size) out.push(`${hit.size} shape(s) overlap metal that's already cut out`); if(off.length) out.push(`${off.length} shape(s) go past the stock outline`);
   trouble=hit.size||off.length?{ids:new Set([...hit,...off]),warn:true}:null;
@@ -166,6 +170,11 @@ function worries(){                                 // things a file check can't
   return out;
 }
 const solids=c=>c.solid.map(a=>{const p=[]; for(let i=0;i<a.length;i+=2) p.push([a[i],a[i+1]]); const b=G.box([G.line(p,true)]); return {p,b:[b.x,b.y,b.x+b.w,b.y+b.h]}});     // outlines of the metal that's gone; app/stock.py works them out
+function crossing(s,q){                              // does any side of this shape run into that old hole?
+  const [x0,y0,x1,y1]=q.b, sd=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
+  return geoOf(s).paths.some(p=>{const l=G.flat(G.mapPath(p,s.m),.1), n=l.length; for(let i=p.closed?0:1;i<n;i++){const a=l[(i+n-1)%n], b=l[i]; if(Math.max(a[0],b[0])<x0||Math.min(a[0],b[0])>x1||Math.max(a[1],b[1])<y0||Math.min(a[1],b[1])>y1) continue;
+    for(let j=0,k=q.p.length-1;j<q.p.length;k=j++){const c=q.p[k], d=q.p[j]; if(sd(a,b,c)*sd(a,b,d)<0&&sd(c,d,a)*sd(c,d,b)<0) return true}} return false});
+}
 function inPoly(p,x,y){let r=false; for(let i=0,j=p.length-1;i<p.length;j=i++) if((p[i][1]>y)!==(p[j][1]>y)&&x<(p[j][0]-p[i][0])*(y-p[i][1])/(p[j][1]-p[i][1])+p[i][0]) r=!r; return r}
 
 // ------------------------------------------------ drawing the bed
@@ -177,10 +186,11 @@ const solidPath=c=>c.fill??=(()=>{const a=new Path2D(); for(let {p} of c.gone??=
 function paint(){
   due=false; if(!S) return; const r=canvas.getBoundingClientRect(), dpr=devicePixelRatio||1, W=Math.round(r.width*dpr), H=Math.round(r.height*dpr); if(canvas.width!==W||canvas.height!==H){canvas.width=W; canvas.height=H}
   const px=1/view.k; ctx.setTransform(1,0,0,1,0,0); ctx.fillStyle='#0e0f10'; ctx.fillRect(0,0,W,H); ctx.setTransform(dpr*view.k,0,0,dpr*view.k,-view.x*view.k*dpr,-view.y*view.k*dpr);
-  ctx.fillStyle='#17191b'; ctx.fillRect(0,0,BED,BED); if(show.photo&&photo.complete&&photo.naturalWidth) ctx.drawImage(photo,0,0,BED,BED); if(overlay){ctx.drawImage(overlay.c,overlay.x,overlay.y,overlay.w,overlay.h); ctx.strokeStyle='#ff2d2d'; ctx.lineWidth=2*px; ctx.strokeRect(overlay.x,overlay.y,overlay.w,overlay.h)}
+  ctx.fillStyle='#17191b'; ctx.fillRect(0,0,BED,BED); if(lesson) Lesson.steel(); if(show.photo&&photo.complete&&photo.naturalWidth) ctx.drawImage(photo,0,0,BED,BED); if(overlay){ctx.drawImage(overlay.c,overlay.x,overlay.y,overlay.w,overlay.h); ctx.strokeStyle='#ff2d2d'; ctx.lineWidth=2*px; ctx.strokeRect(overlay.x,overlay.y,overlay.w,overlay.h)}
   const seen=b=>b&&b.x<=view.x+r.width*px&&b.x+b.w>=view.x&&b.y<=view.y+r.height*px&&b.y+b.h>=view.y;
-  if(show.cuts) for(const c of [...S.cuts,...practiceCuts]){ctx.fillStyle=practiceCuts.includes(c)?'#4a2200cc':'#000b'; ctx.fill(solidPath(c)); ctx.strokeStyle=practiceCuts.includes(c)?'#ff9a4d':'#aab0b6'; ctx.lineWidth=px; ctx.stroke(cutPaths(c))}
+  if(show.cuts) for(const c of apart?S.cuts:[...S.cuts,...practiceCuts]){ctx.fillStyle=practiceCuts.includes(c)?'#4a2200cc':'#000b'; ctx.fill(solidPath(c)); ctx.strokeStyle=practiceCuts.includes(c)?'#ff9a4d':'#aab0b6'; ctx.lineWidth=px; ctx.stroke(cutPaths(c))}
   if(show.grid) grid(r,px);
+  if(apart) return Loose.paint(px);
   const on=new Set(sel), live=player||run?.live, list=doc.shapes.filter(s=>visible(s)&&seen(boxOf(s)));
   if(show.fill){const f=new Path2D(); for(const s of list) if(layerOf(s).role==='cut') f.addPath(pathOf(s)); ctx.fillStyle='#c9d2da66'; ctx.fill(f,'evenodd')}
   ctx.globalAlpha=live?.3:1; const real=!live&&show.path&&made, close=real&&nearLine();
@@ -224,7 +234,7 @@ function timeDraw(moves,t,px){                  // the job as cut up to time t
   for(const m of moves){const d=m[1], a=m[0]==='rapid'?go:cut, begin=now; now+=d; if(m[0]==='rapid'&&begin>t) continue;
     const pts=m, n=m.length; let end=n; if(now>t&&begin<=t){let L=0; for(let i=4;i<n;i+=2) L+=Math.hypot(m[i]-m[i-2],m[i+1]-m[i-1]); let go=L*(d?(t-begin)/d:1); a.moveTo(m[2],m[3]); for(let i=4;i<n;i+=2){const s=Math.hypot(m[i]-m[i-2],m[i+1]-m[i-1]); if(s>=go){const f=s?go/s:0; head=[m[i-2]+(m[i]-m[i-2])*f,m[i-1]+(m[i+1]-m[i-1])*f]; a.lineTo(...head); break} go-=s; a.lineTo(m[i],m[i+1])} if(m[0]!=='rapid'){todo.moveTo(m[2],m[3]); for(let i=4;i<n;i+=2) todo.lineTo(m[i],m[i+1])} continue}
     const p=begin>t?todo:a; p.moveTo(m[2],m[3]); for(let i=4;i<n;i+=2) p.lineTo(m[i],m[i+1]); if(m[0]!=='rapid'&&p===cut) starts.push([m[2],m[3]])}
-  ctx.lineWidth=px*1.2; ctx.strokeStyle='#5c6873'; ctx.stroke(todo); ctx.setLineDash([3*px,4*px]); ctx.lineWidth=px*.8; ctx.strokeStyle='#ffffff88'; ctx.stroke(go); ctx.setLineDash([]); ctx.lineWidth=px*1.8; ctx.strokeStyle='#ffd23d'; ctx.stroke(cut);
+  ctx.lineWidth=px*(lesson?1.6:1.2); ctx.strokeStyle=lesson?'#e8590c':'#5c6873'; ctx.stroke(todo); ctx.setLineDash([3*px,4*px]); ctx.lineWidth=px*.8; ctx.strokeStyle=lesson?'#0006':'#ffffff88'; ctx.stroke(go); ctx.setLineDash([]); ctx.lineWidth=px*(lesson?3:1.8); ctx.strokeStyle=lesson?'#07080a':'#ffd23d'; ctx.stroke(cut);
   if(view.k>3){ctx.fillStyle='#3ddc64'; for(const [x,y] of starts){ctx.beginPath(); ctx.arc(x,y,2.4*px,0,7); ctx.fill()}}
   if(head){ctx.fillStyle='#fff'; ctx.shadowColor='#ff7b00'; ctx.shadowBlur=18; ctx.beginPath(); ctx.arc(...head,4.5*px,0,7); ctx.fill(); ctx.shadowBlur=0}
 }
@@ -234,7 +244,7 @@ function zoom(f,x,y){whole=false; const k=Math.min(400,Math.max(.4,view.k*f)); v
 
 // ------------------------------------------------ preview
 function preview(){
-  if(player) return endPreview(); if(!made) return say('bad','The job has to pass its check before it can be previewed.');
+  if(player) return endPreview(); Loose.hide(); if(!made) return say('bad','The job has to pass its check before it can be previewed.');
   player={moves:made.moves,total:made.moves.reduce((a,m)=>a+m[1],0),t:0,on:true,last:performance.now()}; $('timeline').hidden=false; $('tplay').textContent='Pause'; tick();
 }
 function tick(){if(!player) return; const n=performance.now(); if(player.on){player.t=Math.min(player.total,player.t+(n-player.last)/1000*$('trate').value); $('tpos').value=1000*player.t/player.total; if(player.t>=player.total){player.on=false; $('tplay').textContent='Again'}} player.last=n; $('tnow').textContent=`${clock(player.t)} of ${clock(player.total)}`; draw(); requestAnimationFrame(tick)}
@@ -249,12 +259,12 @@ const setLayer=(id,more)=>commit({...doc,layers:doc.layers.map(l=>l.id===id?{...
 const EYE='M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 100 6 3 3 0 000-6', LOCK='M6 11h12v9H6zM8 11V8a4 4 0 018 0v3', FIRE='M12 3v8M12 21a5 5 0 100-10 5 5 0 000 10M4 4l3 4M20 4l-3 4';
 let busyText=0;
 function panels(){
-  $('docname').textContent=(jobName||'Untitled')+(doc===saved?'':' (not saved)'); document.title=(jobName||'Untitled')+' - SheetCut';
+  $('docname').textContent=(jobName||'Untitled')+(doc===saved||lesson?'':' (not saved)'); document.title=(jobName||'Untitled')+' - SheetCut';
   $('layers').replaceChildren(...doc.layers.filter(l=>l.role!=='stock').map(l=>{const n=doc.shapes.reduce((a,s)=>a+(s.layer===l.id),0), b=(d,on,title,f)=>el('button',{className:'icon'+(on?'':' off'),title,'aria-label':title,innerHTML:svgIcon(d),onclick:f});
     return el('div',{className:'layer'+(l.id===active?' on':'')},el('input',{type:'color',value:l.color,title:'Color','aria-label':'Color of '+l.name,onchange:e=>setLayer(l.id,{color:e.target.value})}),
       el('button',{className:'name',textContent:`${l.name} (${n})`,title:sel.length?'Click to move the selected shapes to this layer':'Click to draw on this layer and see its settings. Double-click to rename.',onclick:()=>toLayer(l),ondblclick:async()=>{const r=await ask('Rename layer','',[{id:'n',label:'Name',type:'text',value:l.name,wide:true}]); if(r?.n.trim()) setLayer(l.id,{name:r.n.trim().slice(0,40)})}}),
       ...(l.role==='cut'?[b(FIRE,l.on,l.on?'This layer is cut. Click to leave it out.':'Not cut. Click to include it.',()=>setLayer(l.id,{on:!l.on}))]:[]),b(EYE,l.show,l.show?'Hide':'Show',()=>setLayer(l.id,{show:!l.show})),b(LOCK,l.lock,l.lock?'Locked. Click to unlock.':'Lock',()=>setLayer(l.id,{lock:!l.lock})))}));
-  settings(); shapePanel(); bar(); for(const [id,b] of Object.entries(toolButtons)) b.setAttribute('aria-pressed',tool?.id===id); menuState?.();
+  settings(); shapePanel(); bar(); for(const [id,b] of Object.entries(toolButtons)) b.setAttribute('aria-pressed',tool?.id===id); menuState?.(); Lesson.welcome();
 }
 function toLayer(l){                                // clicking a layer moves the selection to it, as in LightBurn
   active=l.id; const can=s=>editable(s)&&layerOf(s).role!=='stock'; if(!picked().some(s=>s.layer!==l.id&&can(s))) return panels();
@@ -323,13 +333,13 @@ for(const k in barSet){$(k).onchange=()=>{const v=G.parse($(k).value), b=selBox(
 let practiceOn=null;
 const STATE={idle:'Nothing loaded',checking:'Checking the machine',loading:'Sending the job',ready:'Loaded. Press the button to cut',cutting:'Cutting',cancelling:'Cancelling',cancelled:'Cancelled',finished:'Finished',stopped:'Stopped at the machine',failed:'Not cut',reconnecting:'Connection lost; trying again'};
 function practicePanel(){
-  const P=(d,f)=>async()=>{try{seenPractice(await call('/practice',{do:d,...(f?f():{})}))}catch(e){oops(e)}}, set=k=>v=>P('set',()=>({values:{[k]:v}}))();
+  const P=(d,f)=>async()=>{try{seenPractice(await pretend({do:d,...(f?f():{})}))}catch(e){oops(e)}}, set=k=>v=>P('set',()=>({values:{[k]:v}}))();
   $('practice').replaceChildren(el('p',{className:'state',id:'pState',textContent:''}),el('progress',{id:'pBar',max:1,value:0}),
-    el('div',{className:'row',style:'margin:8px 0'},el('button',{id:'pLoad',className:'main',textContent:'Load',title:'Send the job to the practice cutter',onclick:async()=>{const j=job(), l=doc.layers.find(l=>l.role==='cut'&&l.on&&doc.shapes.some(s=>s.layer===l.id)), m=handOf(l); run={moves:made.moves,at:0,no:-1}; await P('load',()=>({...j,psi:m?.psi??100}))()}}),
+    el('div',{className:'row',style:'margin:8px 0'},el('button',{id:'pLoad',className:'main',textContent:'Load',title:'Send the job to the practice cutter',onclick:async()=>{const j=job(), l=doc.layers.find(l=>l.role==='cut'&&l.on&&doc.shapes.some(s=>s.layer===l.id)), m=handOf(l); run={moves:made.moves,at:0,no:-1,doc}; await P('load',()=>({...j,psi:m?.psi??100}))()}}),
       el('button',{id:'pPress',textContent:'Press the button',title:'The button on the machine. Only this starts a cut.',onclick:P('press')}),el('button',{id:'pCancel',textContent:'Cancel',title:'Cancel from the computer',onclick:P('cancel')}),el('button',{id:'pStop',textContent:'Stop',title:"The machine's own stop button",onclick:P('stop')})),
     el('div',{className:'fields'},field('Speed of time',10,v=>set('rate')(+v),{options:[['Real time',1],['10 times',10],['100 times',100],['1000 times',1000]]}),field('Air, PSI',100,set('psi'),{min:0,max:150}),
       field('Pretend a problem','',v=>{set('alarm')(v==='alarm'?'pretend alarm':''); set('reject')(v==='reject'); set('offline')(v==='offline')},{wide:true,options:[['None',''],['Alarm showing on the machine','alarm'],['Machine rejects the file','reject'],['Network cable pulled out','offline']]})),
-    el('div',{className:'row'},el('button',{textContent:'Clear practice cuts',onclick:async()=>{practiceCuts=(await call('/practice',{do:'clear'})).cuts; check(); draw()}})),el('ul',{id:'log'}),el('p',{className:'note',textContent:'This is a mock machine on this PC. It uses the real loading steps, but it can\'t tell you how clean a cut will be, and times are estimates.'}));
+    el('div',{className:'row'},el('button',{textContent:'Clear practice cuts',onclick:async()=>{practiceCuts=(await pretend({do:'clear'})).cuts; check(); draw()}})),el('ul',{id:'log'}),el('p',{className:'note',textContent:'This is a mock machine on this PC. It uses the real loading steps, but it can\'t tell you how clean a cut will be, and times are estimates.'}));
 }
 function practiceButtons(){const s=practiceOn?.state||'idle', busy=['checking','loading','ready','cutting','cancelling','reconnecting'].includes(s); if(!$('pLoad')) return; $('pLoad').disabled=busy||!made; $('pPress').disabled=s!=='ready'; $('pCancel').disabled=!busy||s==='cancelling'; $('pStop').disabled=!['ready','cutting','reconnecting'].includes(s)}
 let lastNo=-1, poll;
@@ -337,12 +347,12 @@ async function seenPractice(r){
   if(!r?.machine) return; const was=practiceOn; practiceOn=r; $('pState').textContent=STATE[r.state]+(r.state==='cutting'?`: ${clock(r.machine.at)} of ${clock(r.machine.total)}`:''); $('pBar').value=r.machine.total&&['cutting','finished','reconnecting'].includes(r.state)?r.machine.at/r.machine.total:0;
   $('log').replaceChildren(...r.log.slice().reverse().map(l=>el('li',{textContent:`${l.t}  ${l.text}`}))); practiceButtons();
   if(run){run.live=['ready','cutting','reconnecting','cancelling'].includes(r.state); run.at=r.machine.at; run.rate=r.machine.rate; run.seen=performance.now(); run.base=r.machine.at; if(run.live&&r.state==='cutting') glide(); draw()}
-  if(was&&was.machine.jobs!==r.machine.jobs){practiceCuts=(await call('/practice',{do:'cuts'})).cuts; draw(); if(r.state!=='cutting') say('ok','The practice cut is on the bed map now, as metal that\'s gone. Clear practice cuts puts it back.')}
-  clearTimeout(poll); const busy=!['idle','cancelled','finished','stopped','failed'].includes(r.state); if(busy) poll=setTimeout(async()=>{try{seenPractice(await call('/practice'))}catch(e){oops(e)}},300);
+  if(was&&was.machine.jobs!==r.machine.jobs){practiceCuts=(await pretend({do:'cuts'})).cuts; draw(); if(r.state==='finished'&&run?.doc===doc&&!lesson) Loose.show(); if(r.state!=='cutting'&&!lesson) say('ok','The practice cut is on the bed map now, as metal that\'s gone. Clear practice cuts puts it back.')}
+  clearTimeout(poll); const busy=!['idle','cancelled','finished','stopped','failed'].includes(r.state); if(busy) poll=setTimeout(async()=>{try{seenPractice(await pretend())}catch(e){oops(e)}},300);
 }
 async function freshSheet(){                        // the sheet as it really is: only practice cuts go, never the real ones
-  const busy=r=>!['idle','cancelled','finished','stopped','failed'].includes(r.state); let r=await call('/practice');
-  if(busy(r)){await call('/practice',{do:'cancel'}); for(let i=0;i<50&&busy(r=await call('/practice'));i++) await new Promise(r=>setTimeout(r,200)); if(busy(r)) throw Error('The practice cutter is still busy. Cancel its job, then try again.')}
-  clearTimeout(poll); run=null; practiceCuts=(await call('/practice',{do:'clear'})).cuts; practiceOn=null; await seenPractice(await call('/practice')); draw();
+  const busy=r=>!['idle','cancelled','finished','stopped','failed'].includes(r.state); let r=await pretend();
+  if(busy(r)){await pretend({do:'cancel'}); for(let i=0;i<50&&busy(r=await pretend());i++) await new Promise(r=>setTimeout(r,200)); if(busy(r)) throw Error('The practice cutter is still busy. Cancel its job, then try again.')}
+  clearTimeout(poll); run=null; practiceCuts=(await pretend({do:'clear'})).cuts; practiceOn=null; await seenPractice(await pretend()); draw();
 }
-let gliding=false; function glide(){if(gliding) return; gliding=true; const f=()=>{if(!run?.live||practiceOn.state!=='cutting'){gliding=false; return} run.at=run.base+(performance.now()-run.seen)/1000*run.rate; draw(); requestAnimationFrame(f)}; f()}
+let gliding=false; function glide(){if(gliding) return; gliding=true; const f=()=>{if(!run?.live||practiceOn?.state!=='cutting'){gliding=false; return} run.at=run.base+(performance.now()-run.seen)/1000*run.rate; draw(); requestAnimationFrame(f)}; f()}

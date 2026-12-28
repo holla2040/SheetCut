@@ -151,7 +151,7 @@ async function textGeo(p){
 const holed=ps=>ps.length>1;
 async function newText(at){const last=picked().filter(s=>s.t==='text').pop()?.p||JSON.parse(localStorage.getItem('metalfab-text')||'null')||{font:fontList.includes('Arial')?'Arial':fontList[0],size:20,spacing:0,line:1.2,align:'left',bend:0,bridge:0}; const p={...plainText(last),text:'Text',bend:0}; try{const g=await textGeo(p); add([newShape('text',{p,geo:g,m:G.move(...at)})]); useTool('select'); $('words')?.focus(); $('words')?.select()}catch(e){oops(e)}}
 let textWait; const textNow=new Map();
-function retext(id,more){const s=shape(id); if(!s) return; const p={...(textNow.get(id)||s.p),...more}; if(dated({t:'text',p})) p.day=today(); textNow.set(id,p); clearTimeout(textWait); textWait=setTimeout(async()=>{const {text,...style}=plainText(p); localStorage.setItem('metalfab-text',JSON.stringify(style)); try{const g=await textGeo({...p,text:p.text||' '}); if(textNow.get(id)!==p) return; textNow.delete(id); if(!g.paths.length&&p.text.trim()) return; commit({...doc,shapes:doc.shapes.map(o=>o.id===id?{...o,p,geo:g}:o)})}catch(e){textNow.delete(id); oops(e)}},160)}
+function retext(id,more){const s=shape(id); if(!s) return; const p={...(textNow.get(id)||s.p),...more}; if(dated({t:'text',p})) p.day=today(); textNow.set(id,p); clearTimeout(textWait); textWait=setTimeout(async()=>{const {text,...style}=plainText(p); if(!lesson) localStorage.setItem('metalfab-text',JSON.stringify(style)); try{const g=await textGeo({...p,text:p.text||' '}); if(textNow.get(id)!==p) return; textNow.delete(id); if(!g.paths.length&&p.text.trim()) return; commit({...doc,shapes:doc.shapes.map(o=>o.id===id?{...o,p,geo:g}:o)})}catch(e){textNow.delete(id); oops(e)}},160)}
 
 // ------------------------------------------------ commands
 const toPath=s=>{const {p,...o}=s; return {...o,t:'path',m:[1,0,0,1,0,0],geo:{paths:geoOf(s).paths.map(q=>G.mapPath(q,s.m))},...(s.start?{start:G.at(s.m,...s.start)}:{})}};
@@ -232,7 +232,8 @@ const CMD=[
  ['Sheet',[['New sheet…','',newSheet],['Switch sheet…','',switchSheet],['Cuts on this sheet…','',sheetCuts],0,['Line up the sheet…','',lineUp],['Adjust sheet outline','',()=>adjustSheet(),()=>adjusting()],['Use the current sheet','',()=>{if(!ownStock()) return say('ok','This drawing already has the current sheet\'s outline.'); useSheet()}],0,['New bed snapshot…','',newSnapshot],['Find the sheet and its holes…','',findOnBed],['Use what was found','',useFound]]],
  ['Shape',[['Weld into one','Ctrl+W',()=>boolean('union')],['Subtract the others from the first picked','Alt+S',()=>boolean('subtract')],['Keep only where they overlap','Alt+I',()=>boolean('intersect')],['Keep all but the overlap','',()=>boolean('exclude')],0,['Offset…','Alt+O',offsetShapes],['Round corners…','',roundCorners],['Stencil bridges…','',bridges],0,['Put text on a path','',textOnPath],['Put today\'s date in','',newDates],0,['Convert to path','Ctrl+Shift+C',()=>edit(toPath)],['Break apart','Alt+K',breakUp],['Make one shape of several','',()=>{if(need(2)){const p=picked(); swap(p,[pathShape(p.flatMap(s=>toPath(s).geo.paths),{layer:p[0].layer})])}}],['Join ends…','Alt+J',joinEnds],['Close open lines','',()=>edit(s=>({...toPath(s),geo:{paths:toPath(s).geo.paths.map(q=>q.n.length>2?{...q,closed:true}:q)}}))],['Smooth and simplify…','',smoothShape],['Forget chosen start points','',()=>edit(s=>({...s,start:undefined}))]]],
  ['Test',[['Test pieces…','',testPieces],['Next test piece','',nextTest],['Work out the kerf…','',kerfFromPiece]]],
- ['View',[['Whole bed','Ctrl+0',()=>wholeBed()],['Zoom to selection','Ctrl+Shift+E',()=>zoomSel()],['Zoom in','+',()=>zoom(1.3,...mid())],['Zoom out','-',()=>zoom(1/1.3,...mid())],0,['Bed snapshot','',togg('photo'),()=>show.photo],['Earlier cuts','',togg('cuts'),()=>show.cuts],['Grid','',togg('grid'),()=>show.grid],['Show the metal parts filled','Alt+Shift+W',togg('fill'),()=>show.fill],['Show the path and jogs','Alt+Shift+P',togg('path'),()=>show.path],0,['Preview the job','Alt+P',preview]]],
+ ['View',[['Whole bed','Ctrl+0',()=>wholeBed()],['Zoom to selection','Ctrl+Shift+E',()=>zoomSel()],['Zoom in','+',()=>zoom(1.3,...mid())],['Zoom out','-',()=>zoom(1/1.3,...mid())],0,['Bed snapshot','',togg('photo'),()=>show.photo],['Earlier cuts','',togg('cuts'),()=>show.cuts],['Grid','',togg('grid'),()=>show.grid],['Show the metal parts filled','Alt+Shift+W',togg('fill'),()=>show.fill],['Show the path and jogs','Alt+Shift+P',togg('path'),()=>show.path],0,['Preview the job','Alt+P',preview],['Show what comes loose','',()=>Loose.show(),()=>!!apart]]],
+ ['Help',[['Cut your first part…','',()=>Lesson.start()]]],
 ];
 const mid=()=>[view.x+canvas.clientWidth/view.k/2,view.y+canvas.clientHeight/view.k/2], keys=new Map(), menuTicks=[];
 let openMenu=null; const shut=()=>{if(openMenu){openMenu.hidden=true; openMenu.previousElementSibling.setAttribute('aria-expanded','false'); openMenu=null}};
@@ -250,14 +251,14 @@ $('file').onchange=async()=>{const f=[...$('file').files]; $('file').value=''; f
 
 // ------------------------------------------------ mouse and keys
 let panning=null;
-canvas.addEventListener('pointerdown',e=>{canvas.focus({preventScroll:true}); canvas.setPointerCapture(e.pointerId); if(e.button===1||space||(e.button===0&&player)){panning=[e.clientX,e.clientY,view.x,view.y]; e.preventDefault(); return} if(e.button===0) tool.down(mm(e),e)});
-canvas.addEventListener('pointermove',e=>{const p=mm(e); $('where').textContent=`X ${p[0].toFixed(1)}  Y ${p[1].toFixed(1)} mm`; if(panning){whole=false; view.x=panning[2]-(e.clientX-panning[0])/view.k; view.y=panning[3]-(e.clientY-panning[1])/view.k; draw(); return} if(!player) tool.move(p,e)});
-const release=e=>{if(panning){panning=null; return} if(e.button===0&&!player) tool.up(mm(e),e)}; canvas.addEventListener('pointerup',release); canvas.addEventListener('pointercancel',()=>{panning=null; tool.cancel?.()});
-canvas.addEventListener('dblclick',e=>{if(!player) tool.dbl?.(mm(e),e)}); canvas.addEventListener('contextmenu',e=>e.preventDefault()); canvas.addEventListener('auxclick',e=>e.preventDefault());
+canvas.addEventListener('pointerdown',e=>{canvas.focus({preventScroll:true}); canvas.setPointerCapture(e.pointerId); if(e.button===1||space||(e.button===0&&(player||apart))){panning=[e.clientX,e.clientY,view.x,view.y]; e.preventDefault(); return} if(e.button===0&&!apart) tool.down(mm(e),e)});
+canvas.addEventListener('pointermove',e=>{const p=mm(e); $('where').textContent=`X ${p[0].toFixed(1)}  Y ${p[1].toFixed(1)} mm`; if(panning){whole=false; view.x=panning[2]-(e.clientX-panning[0])/view.k; view.y=panning[3]-(e.clientY-panning[1])/view.k; draw(); return} if(!player&&!apart) tool.move(p,e)});
+const release=e=>{if(panning){panning=null; return} if(e.button===0&&!player&&!apart) tool.up(mm(e),e)}; canvas.addEventListener('pointerup',release); canvas.addEventListener('pointercancel',()=>{panning=null; tool.cancel?.()});
+canvas.addEventListener('dblclick',e=>{if(!player&&!apart) tool.dbl?.(mm(e),e)}); canvas.addEventListener('contextmenu',e=>e.preventDefault()); canvas.addEventListener('auxclick',e=>e.preventDefault());
 canvas.addEventListener('wheel',e=>{e.preventDefault(); zoom(Math.exp(-e.deltaY*(e.ctrlKey?.008:.0015)),...mm(e))},{passive:false});
 addEventListener('keydown',e=>{
-  if($('dlg').open) return; const a=document.activeElement, typing=/^(INPUT|TEXTAREA|SELECT)$/.test(a?.tagName)&&!['checkbox','range','color'].includes(a.type), k=e.key.toLowerCase(), combo=(e.ctrlKey||e.metaKey?'ctrl+':'')+(e.altKey?'alt+':'')+(e.shiftKey?'shift+':'')+k;
-  if(k==='escape'){if(openMenu) shut(); else if(typing) a.blur(); else if(player) endPreview(); else if(!tool.cancel?.()&&tool.id!=='select') useTool('select'); return}
+  if($('dlg').open) return; if(lesson) return e.key==='Escape'?document.activeElement?.blur():undefined; const a=document.activeElement, typing=/^(INPUT|TEXTAREA|SELECT)$/.test(a?.tagName)&&!['checkbox','range','color'].includes(a.type), k=e.key.toLowerCase(), combo=(e.ctrlKey||e.metaKey?'ctrl+':'')+(e.altKey?'alt+':'')+(e.shiftKey?'shift+':'')+k;
+  if(k==='escape'){if(openMenu) shut(); else if(typing) a.blur(); else if(apart) Loose.hide(); else if(player) endPreview(); else if(!tool.cancel?.()&&tool.id!=='select') useTool('select'); return}
   if(typing&&!['ctrl+s','ctrl+o','ctrl+shift+s'].includes(combo)) return;
   if(k===' '&&a===canvas){space=true; canvas.style.cursor='grab'; e.preventDefault(); return}
   if(k==='enter'&&tool.enter&&a===canvas){tool.enter(); return} if(k==='backspace'){e.preventDefault(); if(!tool.back?.()) keys.get('delete')(); return}
@@ -268,7 +269,7 @@ addEventListener('keydown',e=>{
 addEventListener('keyup',e=>{if(e.key===' '){space=false; canvas.style.cursor='default'}});
 addEventListener('dragover',e=>{e.preventDefault(); document.body.classList.add('over')}); addEventListener('dragleave',e=>{if(!e.relatedTarget) document.body.classList.remove('over')});
 addEventListener('drop',async e=>{e.preventDefault(); document.body.classList.remove('over'); for(const f of [...e.dataTransfer.files]) await openFile(f)});
-addEventListener('beforeunload',()=>{if(S) try{localStorage.setItem('metalfab-now',JSON.stringify({name:jobName,doc:pack()}))}catch{}});
+addEventListener('beforeunload',()=>{if(S&&!lesson) try{localStorage.setItem('metalfab-now',JSON.stringify({name:jobName,doc:pack()}))}catch{}});
 new ResizeObserver(()=>whole?wholeBed():draw()).observe(canvas);
 
 // ------------------------------------------------ start
@@ -276,6 +277,6 @@ new ResizeObserver(()=>whole?wholeBed():draw()).observe(canvas);
   try{const s=await call('/state'); if(s.version!==3) throw Error('SheetCut was updated while it was running. Close its window and start it again, then reload this page; your drawing is kept.'); S=s}catch(e){return oops(e)}
   blank(); tool=TOOLS.select; practicePanel(); photo.onload=draw; loadPhoto(); if(S.here) call('/machine').then(sawMachine).catch(oops); else machinePanel();
   try{const k=JSON.parse(localStorage.getItem('metalfab-now')); if(k?.doc?.shapes?.some(s=>!['stock','guide'].includes(s.layer))){unpack(k.doc); jobName=k.name||''; savedAs=k.savedAs||null; saved=null}}catch{}
-  changed(); hint(); wholeBed(); call('/fonts').then(r=>{fontList=r.fonts; shapePanel()}).catch(oops); try{seenPractice(await call('/practice')); practiceCuts=(await call('/practice',{do:'cuts'})).cuts; draw()}catch{}
+  changed(); hint(); wholeBed(); call('/fonts').then(r=>{fontList=r.fonts; shapePanel()}).catch(oops); try{seenPractice(await pretend()); practiceCuts=(await pretend({do:'cuts'})).cuts; draw()}catch{}
   AI.start(); if(S.trouble) say('bad',S.trouble);
 })();

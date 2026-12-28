@@ -2,7 +2,7 @@
 
 Draw, place and practise cuts without the MetalFab, then load them onto it. Everything runs on your own PC, or one other PC on your network. **The app never starts a cut: only the button on the machine does.**
 
-**The real cutter's panel has only been tried on the practice cutter so far.** Go through "First time at the machine" in `docs/plan.md` before relying on it.
+**The real cutter's panel has only been tried on the practice cutter so far.** Go through `docs/shop-test.md` before relying on it.
 
 ## At home, once
 
@@ -42,6 +42,13 @@ SheetCut has an MCP server, as LightBurn 2.3 does. An assistant such as Claude C
 - It works on one window: the last one where you ticked the box. The tick lasts until that tab closes or SheetCut restarts. **AI allowed** shows at the top while it's on; click that to stop it.
 - The assistant has to run on the same computer as `server.py`. The window can be on any PC. There is no password, so any program on that computer can use it while it's ticked.
 - If SheetCut takes a port other than 8610, the address changes too.
+
+## New to laser cutting?
+
+**Help > Cut your first part** is a short lesson in the real screen. You cut a name tag on a practice cutter, see what goes wrong, fix it, and put your own name on it. The same offer shows on an empty bed until you take it or turn it down.
+
+- Your own drawing, sheet and practice cuts are put away first, and come back when you leave. **Keep this tag** puts the tag on your sheet instead, clear of the old cuts.
+- It has a pretend cutter of its own. It won't start while the real cutter is connected.
 
 ## Try this first
 
@@ -106,6 +113,8 @@ The map belongs to the sheet on the bed: its outline, its snapshot and every cut
 **Shared cut lines:** straight sides exactly one kerf apart are cut once. Tick **Share cut lines** in Grid of copies, or select a few parts and use **Arrange > Butt up to share cut lines**. Tabs can't be used on those parts. **Not cut on metal yet.**
 
 **Pierce and slow start** are for thicker metal, under Cut settings. They belong to the material, so they can't be changed on a locked one. **Not cut on metal yet.**
+
+**What comes loose:** after a practice cut, or from the View menu, the pieces that are cut all the way round lift off the sheet. Amber ones are inside a cutout, so nothing holds them to the part. The app can't know which pieces you want, or which way one will fall. Parts with tabs stay in the sheet.
 
 **Notes:** point at the message along the bottom to read them. Small amber rings mark metal thinner than 1 mm between two cuts.
 

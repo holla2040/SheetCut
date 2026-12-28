@@ -27,6 +27,7 @@
   <label>Scale&nbsp;%<input id="fs" inputmode="decimal"></label><label>Turn&nbsp;°<input id="fr" inputmode="decimal"></label>
   <span class="sep"></span><span id="arrange"></span><span class="sep"></span>
   <label>Snap<select id="snap"><option value="0">objects only</option><option value="1">1 mm</option><option value="5">5 mm</option><option value="10">10 mm</option><option value="-1">off</option></select></label>
+  <span class="sep"></span><span id="cams" role="group" aria-label="The cutter's cameras"></span>
 </div>
 <nav id="tools" aria-label="Tools"></nav>
 <main id="mid">
@@ -38,6 +39,8 @@
     <select id="trate" aria-label="Speed"><option value="1">1×</option><option value="5">5×</option><option value="20" selected>20×</option><option value="100">100×</option></select>
     <button id="tend">Close</button>
   </div>
+  <div id="loosebar" hidden></div>
+  <section id="coach" aria-live="polite" hidden></section>
   <div id="drop">Drop a drawing, a picture to trace, or a saved job</div>
 </main>
 <aside id="side">
@@ -50,7 +53,8 @@
 </aside>
 <footer><div id="say" role="status"></div><div id="where"></div></footer>
 <dialog id="dlg"><form method="dialog"><h2 id="dt"></h2><p id="dp"></p><div id="df"></div><div id="db" class="row"></div></form></dialog>
+<div id="ghost" hidden aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 2l14 11-6.5 1L16 21l-3 1.300-3.300-7L5 19z"/></svg></div>
 <input id="file" type="file" accept=".svg,.dxf,.lbrn,.lbrn2,.ai,.pdf,.json,.png,.jpg,.jpeg,.webp,.bmp" multiple hidden>
-<script src="/geom.js"></script><script src="/app.js"></script><script src="/extra.js"></script><script src="/machine.js"></script><script src="/tools.js"></script><script src="/assistant.js"></script>
+<script src="/geom.js"></script><script src="/app.js"></script><script src="/extra.js"></script><script src="/machine.js"></script><script src="/loose.js"></script><script src="/lesson.js"></script><script src="/tools.js"></script><script src="/assistant.js"></script>
 </body>
 </html>

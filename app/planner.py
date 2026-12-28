@@ -248,10 +248,10 @@ def lead_out(c, own, room, pts, length, on=None):
     return []
 
 
-def plan(shapes, layers):
+def plan(shapes, layers, pieces=False):
     """shapes: [{"paths", "layer", "side"?, "start"?}] in bed mm. layers: {id: settings dict}, in cutting order.
 
-    Returns (list of g.Path_, info for the screen).
+    Returns (list of g.Path_, info for the screen). pieces: also list what each outline cuts free, for the screen to show.
     """
     rules = {k: layer_settings(v) for k, v in layers.items()}
     C, opened, notes = outlines(shapes, rules)
@@ -434,7 +434,23 @@ def plan(shapes, layers):
     info = dict(notes=notes, parts=len(C) - holes, holes=holes, opened=len(opened),
                 inside=[c.shape for c in C if c.hole], starts=[p.pts[0] for p in order], leads=[p.lead for p in order if p.lead],
                 around=sum(bool(p.via) for p in order), warnings=warnings, over=over, cautions=cautions)
+    if pieces:
+        info["pieces"] = cut_free(C, order)
     return order, info
+
+
+def cut_free(C, order):
+    """What each closed outline cuts free: [{"p": outline, "hole", "held": by tabs, "small": can drop or tip up, "in": the outline round it, or -1}]."""
+    mine = defaultdict(list)
+    for p in order:
+        if p.contour is not None:
+            mine[p.contour].append(p.loose)
+    out = []
+    for i, c in enumerate(C):
+        w = np.ptp(np.asarray(c.pts), 0)[0]
+        out.append(dict(p=[round(float(v), 3) for q in c.pts for v in q[:2]], hole=bool(c.hole), held=bool(mine[i]) and not any(mine[i]),
+                        small=bool(w < SLATS), **{"in": max(c.around, key=lambda j: len(C[j].around)) if len(c.around) else -1}))
+    return out
 
 
 # ------------------------------------------------------------ parts that share a cut line

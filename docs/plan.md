@@ -7,7 +7,7 @@ The app is `SheetCut.cmd` on Windows, or `app/server.py` on Linux; see `docs/use
 **Added later that evening:** the laser path and lead-ins drawn over the drawing, cloned layers, locked materials, and use from other PCs on the network.
 **Added after LightBurn's:** an MCP server, so an AI assistant can work on the open drawing. It has no tool for the cutter or the sheets, and must not get one.
 **Built 2026-12-28:** steps 3 to 6 below: connect, load, snapshots, sheets, history and test pieces. **All of that was tried only on the pretend cutter.** The app has never
-been connected to the real one, and no file saved by the app has been cut yet. Start with **First time at the machine**, below.
+been connected to the real one, and no file saved by the app has been cut yet. Start with [shop-test.md](shop-test.md).
 
 ## To do
 
@@ -36,17 +36,15 @@ Added 2026-12-27, roughly in the order to do them.
 **Who may use the cutter (decided 2026-12-28, change it if you disagree):** only a browser on the computer that runs SheetCut, because there is no login.
 Other PCs on the network can draw and use the practice cutter, but get no connect, camera, jog or Load.
 
-### First time at the machine
+### Next: try it all at the machine
 
-In this order, with someone standing there. Stop at the first surprise.
+The list is in [shop-test.md](shop-test.md), in order, with ready-made jobs in `jobs` whose names start with "Shop".
 
-1. `python3 tools/metalfab_head.py <ip> where` only reads. Check the firmware, lid and head position it prints.
-2. Clear the bed. `python3 tools/metalfab_head.py <ip> step Y 10` is the first move ever sent from here. Then `step X -10`, then `park`.
-3. In the app: Connect, then compare air, lid and head position with the machine. Open the lid and check that a jog is refused.
-4. Jog, then New bed snapshot. Check that the arm no longer hides the front right corner, and compare a hole's position with the map.
-5. Load a small job, then Cancel it without pressing the button.
-6. Load a coupon and cut it.
-7. `python3 tools/metalfab_stream.py <ip>` for the video question.
+**Tutorial: first version built 2026-12-28, to be redone later**
+
+- [ ] **Make the tutorial work on the real screen.** Today **Help > Cut your first part** teaches with a BOB tag on a clean sheet, with most of the screen dimmed. The
+  approach and the animation are right, but it's too elementary. It should do the work on the same full screen, with the same tools, that you use for real jobs.
+- [x] **What comes loose:** after a practice cut, or from the View menu, shows which pieces are cut free and which are held by tabs.
 
 **Better cuts**
 

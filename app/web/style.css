@@ -23,7 +23,7 @@ button.icon svg,#tools svg{width:20px;height:20px;fill:none;stroke:currentColor;
 .menu kbd{font:inherit;color:var(--soft)}.menu hr{border:0;border-top:1px solid var(--line);margin:5px 0}
 #docname{color:var(--soft);margin-left:8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #anchor{display:grid;grid-template-columns:repeat(3,10px);gap:1px}#anchor button{width:10px;height:10px;min-height:0;padding:0;border-radius:2px}#anchor button[aria-checked=true]{background:var(--accent);border-color:var(--accent)}
-#arrange{display:flex;gap:2px}
+#arrange,#cams{display:flex;gap:2px}
 nav{grid-area:tools;background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;gap:3px;padding:6px 5px;overflow:auto}
 nav button{padding:6px;min-height:36px;border-color:transparent;background:none;display:grid;place-items:center}nav button[aria-pressed=true]{background:var(--accent);color:#fff}
 main{grid-area:mid;position:relative;overflow:hidden;background:#0e0f10}
@@ -36,7 +36,7 @@ details{border-bottom:1px solid var(--line);padding:8px 12px 12px}summary{font-w
 .more{border:0;padding:0 0 4px}.more>summary{font-weight:400;font-size:13px;color:var(--soft)}
 .fields{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-bottom:8px}.fields .wide{grid-column:1/-1}
 .fields label,#df label{display:grid;gap:2px;font-size:12.5px;color:var(--soft)}.fields input,.fields select,.fields textarea,#df input,#df select,#df textarea{width:100%;color:var(--ink);font-size:14px}
-label.tick{display:flex!important;gap:7px;align-items:center;color:var(--ink)!important;font-size:14px!important}label.tick input{width:auto;min-height:0;flex:none}
+label.tick{display:flex!important;gap:7px;align-items:center;color:var(--ink)!important;font-size:14px!important}label.tick input{width:auto!important;min-height:0;flex:none}
 textarea{resize:vertical;min-height:62px}
 .layer{display:flex;gap:4px;align-items:center;border:1px solid transparent;border-radius:6px;padding:2px 4px}.layer.on{border-color:var(--accent)}
 .layer .name{flex:1;text-align:left;border:0;background:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.layer input[type=color]{width:26px;height:22px;padding:1px;min-height:0}.layer button.icon{width:26px;height:26px;min-height:0;border-color:transparent;background:none}.layer .off{opacity:.35}
@@ -53,3 +53,14 @@ dialog h2{font-size:17px;margin:0 0 6px}dialog p{margin:0 0 12px}dialog p:empty{
 .state{font-size:15px;font-weight:600;margin:0 0 8px}progress{width:100%;accent-color:var(--accent)}
 @media(max-width:1050px){body{grid-template-columns:44px minmax(0,1fr) 250px}}
 #ai{border-color:var(--accent)}#ai.busy{background:var(--accent);color:#000}
+#loosebar{position:absolute;z-index:5;left:12px;right:12px;bottom:12px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:9px 12px;display:flex;gap:12px;align-items:center}
+.keys{display:flex;gap:16px;flex-wrap:wrap;margin-top:4px;font-size:13px;color:var(--soft)}.key{display:flex;gap:6px;align-items:center}.key i{width:14px;height:14px;border-radius:3px;border:1px solid #0006}
+#coach{position:absolute;z-index:5;left:50%;bottom:22px;transform:translateX(-50%);width:min(560px,94%);background:var(--panel);border:1px solid var(--line);border-top:4px solid var(--accent);border-radius:10px;padding:14px 18px;box-shadow:0 10px 34px #0008;font-size:16px;line-height:1.45}
+#coach[data-kind=note]{bottom:auto;top:46px}#coach h2{font-size:19px;margin:0 0 4px}#coach p{margin:0 0 12px}#coach .bad{color:var(--bad)}#coach .step{color:var(--soft);font-size:13px}#coach .row{justify-content:flex-end}#coach .row .step{margin-right:auto}
+#ghost{position:fixed;left:0;top:0;width:30px;height:30px;z-index:50;pointer-events:none;transition:transform .8s ease-in-out;filter:drop-shadow(0 2px 3px #000a)}#ghost svg{fill:#fff;stroke:#111;stroke-width:1.4}
+body.lesson :is(header,#bar,#tools){opacity:.4}
+body.lesson #side>details:not(#pShape):not(#pPractice),body.lesson #hint,body.lesson #say ul,body.lesson #practice :is(.fields,#log,.note,#pCancel,#pStop),body.lesson #pPractice.off,body.lesson #practice .row:not(:has(#pLoad)){display:none}
+body.lesson #side [inert]{opacity:.35}
+body.lesson #pPress{width:104px;height:104px;border-radius:50%;border:7px solid #8d959c;background:#2f9e44;color:#fff;font-weight:600;line-height:1.15;margin:10px auto}body.lesson #pPress:disabled{background:#59626a;opacity:.6}
+.target{outline:3px solid var(--accent)!important;outline-offset:3px;animation:beat 1.3s ease-in-out infinite}label.target{border-radius:4px}
+@keyframes beat{50%{outline-color:transparent}}@media(prefers-reduced-motion:reduce){.target{animation:none}#ghost{transition:none}}

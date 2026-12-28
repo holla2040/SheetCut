@@ -27,6 +27,34 @@ def ask(*shapes, **more):
     return dict(geos=geos, shapes=out, layers={"1": LAYER}, **more)
 
 
+class Lessons(unittest.TestCase):
+    def test_each_has_its_own_cutter(self):
+        a = practice.Lessons()
+        x, y = a.get("aaaaaaaa1"), a.get("bbbbbbbb2")
+        self.assertNotEqual(x.emu.port, y.emu.port)
+        self.assertIs(a.get("aaaaaaaa1"), x)
+        self.assertEqual(x.emu.rate, 1)
+        a.end("aaaaaaaa1")
+        self.assertTrue(x.emu.closed)
+        self.assertEqual(list(a.all), ["bbbbbbbb2"])
+        with self.assertRaises(g.JobError):
+            a.get("../x")
+        a.end("bbbbbbbb2")
+
+    def test_old_ones_are_closed_and_there_is_a_limit(self):
+        a = practice.Lessons()
+        a.MOST = 2
+        x = a.get("aaaaaaaa1")
+        a.get("bbbbbbbb2")
+        with self.assertRaises(g.JobError):
+            a.get("cccccccc3")
+        a.all["aaaaaaaa1"][1] -= a.IDLE + 1
+        a.get("cccccccc3")
+        self.assertTrue(x.emu.closed)
+        for k in list(a.all):
+            a.end(k)
+
+
 class Web(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

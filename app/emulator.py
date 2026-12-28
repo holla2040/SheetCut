@@ -11,6 +11,7 @@ What it can't tell you: whether a cut comes out clean. Times are estimates, and 
 answers a cancel in the middle of a cut has never been tried, so that part is an assumption.
 """
 import base64
+import contextlib
 import hashlib
 import json
 import socket
@@ -46,7 +47,7 @@ class Emulator:
         self.file, self.out, self.meta, self.conn, self.moves, self.each = b"", b"", {}, {}, [], []
         self.begun = self.elapsed = 0.0
         self.head, self.aim, self.lid, self.lights, self.firmware, self.asked, self.stuck = [610.0, 0.0, 0.0], None, "closed", {2: 255, 3: 255}, "40.70.014.00.ht2", [], False
-        self.running, self.total, self.done_jobs = False, 0.0, []
+        self.running, self.total, self.done_jobs, self.closed = False, 0.0, [], False
         self.lock, self.wire = threading.RLock(), threading.Lock()
         ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
         ctx.load_cert_chain(HERE / "data/pretend-cutter.pem")
@@ -122,8 +123,17 @@ class Emulator:
         self.elapsed, self.running = now, False
         self.mode, self.sub = "P_IDLE", ""
 
+    def close(self):
+        """Switch it off for good, and give its port back."""
+        self.closed = True
+        with self.lock:
+            self.running = False
+        with contextlib.suppress(OSError):
+            self.sock.shutdown(socket.SHUT_RDWR)          # wakes the thread that waits for connections
+        self.sock.close()
+
     def _clock(self):
-        while True:
+        while not self.closed:
             time.sleep(0.05)
             with self.lock:
                 over = self.running and self.at() >= self.total

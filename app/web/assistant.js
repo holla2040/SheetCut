@@ -80,6 +80,7 @@ undo(){if(!byAI.has(doc)||!past.length) no('the last change wasn\'t yours, so it
 const READS=['get_status','get_layers','get_shapes','export_shapes','get_picture','check_job','find_fonts'];
 function ready(at){                                  // an edit mustn't land in the middle of what the user is doing
   if(at&&at!==doc) no('the user changed the drawing meanwhile, so nothing was done. Look again and retry');
+  if(lesson) no('the user is in a lesson; nothing was done. Try again when it\'s over');
   if($('dlg').open) no('the user has a dialog open in SheetCut; nothing was done. Try again when it\'s closed'); if(player) no('the user is watching the preview; nothing was done. Try again when it\'s closed');
   if(pressed||textNow.size||tool?.n?.length) no('the user is in the middle of an edit; nothing was done. Try again in a moment');
 }
