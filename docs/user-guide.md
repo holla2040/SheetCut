@@ -1,6 +1,8 @@
 # SheetCut: start here
 
-Draw, place and practise cuts without the MetalFab. Everything runs on your own PC, or one other PC on your network, and **this version cannot reach the real cutter**.
+Draw, place and practise cuts without the MetalFab, then load them onto it. Everything runs on your own PC, or one other PC on your network. **The app never starts a cut: only the button on the machine does.**
+
+**The real cutter's panel has only been tried on the practice cutter so far.** Go through "First time at the machine" in `docs/plan.md` before relying on it.
 
 ## At home, once
 
@@ -20,7 +22,7 @@ Run this from the project folder, then open `http://<that computer's address>:86
 
     python3 app/server.py --host 0.0.0.0 --no-browser
 
-- There is no login: anyone on the network can open it and save jobs. Everyone shares one practice cutter.
+- There is no login: anyone on the network can open it, save jobs, and change the sheets. Everyone shares one practice cutter. **The real cutter can only be used from the computer it runs on,** at `http://localhost:8610`.
 - It doesn't restart after a reboot. Restarting it clears the practice cuts.
 - If port 8610 is busy it takes the next free one, up to 8619, and prints the address. After stopping it, wait a minute before starting it again.
 - Without `--host 0.0.0.0`, only the PC it runs on can open it.
@@ -35,7 +37,7 @@ SheetCut has an MCP server, as LightBurn 2.3 does. An assistant such as Claude C
 
 2. Open the drawing you want to work on, then ask the assistant.
 
-- **It can't save, open a job, load or run the practice cutter, or change a material.** Speed, power, height and kerf of a locked material are refused, and it can't set pierce or slow start at all. **Review any other cut setting it changes.**
+- **It can't save, open a job, use either cutter, change the sheets, or change a material.** Speed, power, height and kerf of a locked material are refused, and it can't set pierce or slow start at all. **Review any other cut setting it changes.**
 - Each change is one Undo. It can only undo its own last change, and it waits while you have a dialog or the preview open.
 - It works on one window: the last one where you ticked the box. The tick lasts until that tab closes or SheetCut restarts. **AI allowed** shows at the top while it's on; click that to stop it.
 - The assistant has to run on the same computer as `server.py`. The window can be on any PC. There is no password, so any program on that computer can use it while it's ticked.
@@ -51,6 +53,29 @@ SheetCut has an MCP server, as LightBurn 2.3 does. An assistant such as Claude C
 
 Then open one of your own drawings: drop a DXF, SVG, LightBurn, Illustrator or PDF file, or a picture, onto the bed.
 
+## The real cutter
+
+In the right panel, under **The real cutter**. Type its address, as shown in xTool Studio, and press **Connect**. The address `127.0.0.1` gives you the practice cutter, to try the panel.
+
+- **Load** comes on once every line of the checklist is ticked. The ticks clear after each load and each change to the drawing. The app checks the air pressure and the lid itself. Then press the button on the machine.
+- **Cancel is not an emergency stop.** It goes over the network.
+- **It won't load** a job that lies on metal that's already cut out.
+- **Moving the head:** tick **I'm at the machine and the bed is clear** first. That runs out after 5 minutes. The head is raised before every move.
+- **New snapshot** moves the head to the back so the arm is out of the way, takes two photos, and swaps the background.
+- **Live view** is one still after another, of the whole bed or a close-up near the head. It stops during a job.
+- **A different firmware** than the one this was written for gets its own line on the checklist.
+- Closing SheetCut takes a waiting job off the cutter; that hasn't been tried on Windows yet, so look at the machine. A cut that's running carries on, and goes on the map as "how it ended isn't known".
+
+## Sheets
+
+The map belongs to the sheet on the bed: its outline, its snapshot and every cut.
+
+- **Sheet > New sheet** starts an empty map. **Switch sheet** brings back a leftover with its old cuts.
+- **Line up the sheet** when it isn't exactly where the map shows it: click a corner on the map, then where it really is, then the same for a second one far away. For the real spot you can also jog the head until the red dot is on it and press **It's under the red dot now**.
+- **Real cuts are added by themselves** when they end. A cut that was stopped partway counts as all cut. **Cuts on this sheet** is where you say how one came out, or take it off the map.
+- **Find the sheet and its holes** looks for them in the bed snapshot and draws them for you to correct. **Use what was found** puts them on the map. The snapshot is only good to a few mm, so a margin is added. If the arm hides part of the sheet, that part is left out.
+- **An older drawing keeps its own sheet outline.** The message along the bottom says so, and **Use the current sheet** swaps it.
+
 ## Finding things
 
 | You want | Where |
@@ -64,10 +89,11 @@ Then open one of your own drawings: drop a DXF, SVG, LightBurn, Illustrator or P
 | Text along a line, today's date | Shape menu |
 | One copy per row of a list | **Arrange > Fill text from a list** |
 | Try speeds, powers, heights, focus or air on scrap | Test menu |
+| Start, switch or line up a sheet, new snapshot | Sheet menu |
 | Exact size and position | Boxes along the top. They take sums and inches: `100/3`, `1.5in`, `3/8"` |
 | Pan and zoom | Hold Space or the middle button and drag; wheel to zoom |
 
-**The bed shows three lines:** your drawing in its layer color, the jogs between cuts in dashed magenta with arrows for the direction, and the path the laser really takes, lead-in included, in bright green. An arrow marks the side each lead-in is on; zoom in and it becomes the real lead-in. A white dot marks where the first cut starts. **Hide path** at the top turns the path and jogs off. The jog from wherever the head is parked to the first cut isn't shown, because the app doesn't know where the head is.
+**The bed shows three lines:** your drawing in its layer color, the jogs between cuts in dashed magenta with arrows for the direction, and the path the laser really takes, lead-in included, in bright green. An arrow marks the side each lead-in is on; zoom in and it becomes the real lead-in. A white dot marks where the first cut starts. **Hide path** at the top turns the path and jogs off. The jog from wherever the head is parked to the first cut isn't shown, because the head can be anywhere when you press the button.
 
 **A different lead-in or overcut for some shapes:** press **Clone layer**, change the settings on the copy, select the shapes, then click the copy's name under Layers.
 
@@ -114,14 +140,13 @@ Then open one of your own drawings: drop a DXF, SVG, LightBurn, Illustrator or P
 - Engraving, fills and photo engraving. This app only cuts.
 - Barcodes.
 - Corner-warp, mesh deform, rotary, print and cut.
-- Moving the head, new bed snapshots, or loading the real cutter from this screen.
 
 ## Before any of this cuts real metal
 
 - Files from this app pass the same checks as the ones that cut well on 2026-12-27, but **no file saved by this app has been cut yet**. Start with a small part.
-- The machine's arm hides the front right corner of the sheet in the bed snapshot (the background, taken by the cutter's camera). I left that corner out of the sheet's outline, the dashed blue line. **Arrange > Adjust sheet outline** lets you change it; pick it again when you're done.
+- The machine's arm hides the front right corner of the sheet in the bed snapshot (the background, taken by the cutter's camera). I left that corner out of the sheet's outline, the dashed blue line. **Sheet > Adjust sheet outline** lets you change it; pick it again when you're done. A new snapshot moves the arm out of the way.
 - Parts can be placed under the arm's shadow, where the snapshot shows nothing. Look at the sheet before you trust those spots.
-- The bed snapshot is from 2026-12-27. If the sheet has moved since, the old cuts on the map are in the wrong place.
+- The bed snapshot is from 2026-12-27. If the sheet has moved since, the old cuts on the map are in the wrong place: use **Sheet > Line up the sheet**.
 - Times are estimates.
 
 ## Known bugs
@@ -135,9 +160,9 @@ Then open one of your own drawings: drop a DXF, SVG, LightBurn, Illustrator or P
 
 | | |
 |---|---|
-| `jobs` | Your saved jobs: a drawing (`.mfab.json`) and its cutter file (`.gcode.txt`). Your own materials are in `materials.json` |
+| `jobs` | Your saved jobs: a drawing (`.mfab.json`) and its cutter file (`.gcode.txt`). Your own materials are in `materials.json`, and your sheets, snapshots and real cuts in `sheets` |
 | `app` | The program |
-| `tools` | The command-line loader used on 2026-12-27, which does talk to the real cutter |
+| `tools` | The command-line loader used on 2026-12-27, and the parts the app uses to talk to the real cutter |
 | `examples`, `parts` | The test pieces and the skull cut on 2026-12-27. The skull artwork isn't in the public repository |
 | `captures` | Snapshots, calibration and Studio's own files, used by the tests |
 | `docs/characterization.md` | Everything measured about the machine |

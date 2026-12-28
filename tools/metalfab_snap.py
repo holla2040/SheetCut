@@ -59,7 +59,7 @@ def file_frames(link, timeout=10, kinds=(33,)):
         link.raw += d
 
 
-def download(link, files, name, channel=200, filetype=5):
+def download(link, files, name, channel=200, filetype=5, ask=ask):
     info = ask(link, "PUT", "/v1/filetransfer/download", {}, {
         "channel": channel, "digesttype": 1, "filename": name, "filetype": filetype, "packetsize": 1048576})
     size = int(info["filesize"])

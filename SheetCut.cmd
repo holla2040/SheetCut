@@ -1,5 +1,5 @@
 @echo off
-rem Starts SheetCut on this PC. It never contacts the real cutter.
+rem Starts SheetCut on this PC. It contacts the real cutter only when you press Connect, and never starts a cut.
 title SheetCut
 cd /d "%~dp0"
 set "PY="

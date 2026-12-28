@@ -375,6 +375,12 @@ First photos: `captures/2026-12-27-camera/`.
 - **Pixels to mm:** Studio merges two `main` photos under different lights and straightens them to 1525 x 1525 pixels. Bed mm = pixel / 2.5,
   origin top-left. On one cut square Y agreed, and X was about 1.2 mm off for an unknown reason. Don't rely on it for placing parts yet.
 
+- **Studio's order for a bed photo:** head to Z 0, then Y 0 (`go_to` with `f: 9600, waitTime: 30000`); light 2 off; exposure 0 on stream 0; wait 1 s; light 3 at 255; snap;
+  light 2 at 255, light 3 off; wait 0.5 s; snap; both lights back on. [read, in logs]
+- **A finished move** is reported as a `CONTROLLER` / `GO_TO` message with `z` or `xy`. **The lid** is reported as `GAP` / `OPEN` or `CLOSE`, and as `gap_is_open` in
+  `GET /v1/device/machineInfo`. [read, in logs]
+- `tools/metalfab_head.py` and the app copy that order, at 1500 mm/min for a jog and 3000 to park. **Not tried on the machine yet.**
+
 - **Connecting woke the cutter** from sleep to idle. The head did not move. [tested]
 - **Close-up scale:** about 11.7 pixels per mm, measured on the 30 mm squares, with its sides roughly in line with bed X and Y. [measured]
 - **Close-up position check:** measuring from the second cut square puts the red pointer dot at about X 448.3, Y 303.4. The cutter reported
@@ -582,7 +588,7 @@ Studio's cancel is `PUT /v1/processing/state`, `action: stop` [read].
 
 ## 12. Bed map used by the app (2026-12-27)
 
-- `app/bed.json` holds the flattened photo, the sheet outline and every known cut. Fit on stock keeps clear of all of them.
+- `app/bed.json` holds the flattened photo, the sheet outline and every known cut. It is the first sheet and never changes; later changes and other sheets are in `jobs/sheets`. Fit on stock keeps clear of all of them.
 - **The skull cut on 2026-12-26** is on it too: box X 345.4 to 445.4, Y 206.9 to 300 mm. The head partly hid it in the photo; the position comes from matching the drawing to the visible holes.
 - The front right corner of the sheet is hidden by the arm and left out until checked by eye.
 - With kerf 0.084 the skull now plans fully (147 cuts). The clean cut was made with kerf off, so the kerf version is **not proven on metal**.

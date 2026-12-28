@@ -1,0 +1,195 @@
+"""Move the MetalFab's head with the laser off, set its lights and take stills. It can't load a job or start a cut.
+
+    python metalfab_head.py <ip> where
+    python metalfab_head.py <ip> step X|Y MM        one move of up to 50 mm; do this first, with someone at the machine
+    python metalfab_head.py <ip> park               head up, then to the back, as Studio does before a snapshot
+
+Every move raises the head first, needs a resting machine, a closed lid and no alarm, and is checked afterwards.
+The requests were copied from Studio's log on 2026-12-26. NOT TRIED FROM HERE YET, except the stills and reads.
+"""
+import sys
+import time
+
+from metalfab_gcode import BED, JobError
+from metalfab_load import RESTING, Cutter
+from metalfab_read import Link
+from metalfab_snap import download
+
+FIRMWARE = "40.70.014.00.ht2"       # the only version any of this was tried on
+SLOW, PARK = 1500, 3000             # mm/min; Studio itself uses 9600
+STEP = 50.0
+PARAM = "/v1/peripheral/param"
+SHOTS = {"main": "global_calib.json", "deep": "local_calib.json"}
+
+
+def fine(method, url, params, data):
+    """The only requests this file adds to the loader's list, down to every value."""
+    n = lambda v, lo, hi: isinstance(v, (int, float)) and not isinstance(v, bool) and lo <= v <= hi
+    what = (method, url)
+    if what == ("GET", "/v1/device/machineInfo"):
+        return not params and not data
+    if what == ("GET", "/v1/camera/snap"):
+        return params in ({"name": "main"}, {"name": "deep"}) and not data
+    if what == ("POST", "/v1/camera/exposure"):
+        return params == {"stream": "0"} and data == {"value": 0}
+    if what == ("PUT", "/v1/filetransfer/download"):
+        name = str(data.get("filename"))
+        return data.get("filetype") == 5 and name.startswith("/tmp/") and ".." not in name or data.get("filetype") == 3 and name in SHOTS.values()
+    if what == ("GET", PARAM):
+        return params == {"type": "laser_head"} and data == {"action": "get_coord"}
+    if what == ("PUT", PARAM) and params == {"type": "fill_light"}:
+        return set(data) == {"action", "idx", "value"} and data["action"] == "set_bri" and data["idx"] in (2, 3) and n(data["value"], 0, 255)
+    if what == ("PUT", PARAM) and params == {"type": "laser_head"}:
+        where = {k: v for k, v in data.items() if k in "xyz"}
+        return (data.get("action") == "go_to" and set(data) - set(where) == {"action", "f", "waitTime"} and n(data["f"], 60, PARK) and data["waitTime"] == 30000
+                and (where == {"z": 0} or where and "z" not in where and all(n(v, 0, BED) for v in where.values())))
+    return False
+
+
+class Head(Cutter):
+    def __init__(self, ip, port=28900):
+        self.lid, self.arrived = None, set()
+        super().__init__(ip, port)
+        info = self.ask("GET", "/v1/device/machineInfo")
+        self.firmware = str((info.get("firmware") or {}).get("package_version") or "unknown")[:40]
+        if isinstance(info.get("gap_is_open"), bool):
+            self.lid = "open" if info["gap_is_open"] else "closed"
+
+    def ask(self, method, url, params=None, data=None, timeout=15):
+        if not fine(method, url, params or {}, data or {}):
+            return super().ask(method, url, params, data, timeout)
+        r = self.link.request(method, url, params, data, timeout)
+        self._sort_pushes()
+        if r.get("code") != 0:
+            raise JobError(f"the cutter answered {str(r.get('code') or r.get('error'))[:60]} to {url}")
+        return r.get("data") or {}
+
+    def _sort_pushes(self):
+        super()._sort_pushes()
+        for _, d in self.events:
+            if d.get("module") == "GAP" and d.get("type") in ("OPEN", "CLOSE"):
+                self.lid = "open" if d["type"] == "OPEN" else "closed"
+            elif d.get("module") == "CONTROLLER" and d.get("type") == "GO_TO":
+                self.arrived.add(str(d.get("info")))
+        self.events = [e for e in self.events if e[1].get("module") not in ("GAP", "CONTROLLER", "LASER_HEAD")]
+
+    # ---- moving
+    def where(self):
+        at = self.ask("GET", PARAM, {"type": "laser_head"}, {"action": "get_coord"})
+        try:
+            return {k: round(float(at[k]), 3) for k in "xyz"}
+        except (KeyError, TypeError, ValueError):
+            raise JobError("the cutter didn't say where its head is") from None
+
+    def resting(self):
+        mode, alarms = self.status()
+        if mode.get("mode") not in RESTING:
+            raise JobError("the cutter is busy, so the head wasn't moved")
+        if alarms and alarms != "[]":
+            raise JobError("the cutter has an alarm, so the head wasn't moved")
+        if self.lid != "closed":
+            raise JobError("the lid is open, so the head wasn't moved" if self.lid else "the cutter didn't say whether its lid is closed, so the head wasn't moved")
+
+    def _go(self, axes, f, to):
+        self.resting()              # again before each part of a move
+        self.arrived.discard(axes)
+        self.ask("PUT", PARAM, {"type": "laser_head"}, {"action": "go_to", "f": f, "waitTime": 30000, **to}, 45)
+        end = time.time() + 40
+        while time.time() < end:
+            at = self.where()       # reading also collects the "arrived" message
+            if axes in self.arrived:
+                if all(abs(self.where()[k] - v) <= 0.5 for k, v in to.items()):
+                    return at
+                raise JobError("the head stopped somewhere else. Look at the machine before moving it again")
+            time.sleep(0.1)
+        raise JobError("the cutter never said the move finished. Look at the machine before moving it again")
+
+    def go(self, x=None, y=None, f=SLOW):
+        to = {k: round(float(v), 3) for k, v in (("x", x), ("y", y)) if v is not None}
+        if not to or not all(0 <= v <= BED for v in to.values()):
+            raise JobError("that's off the bed")
+        self._go("z", f, {"z": 0})          # Z 0 is up
+        self._go("xy", f, to)
+        return self.where()
+
+    def step(self, axis, mm):
+        """One small move from where it is now."""
+        if axis not in ("x", "y") or not 0 < abs(mm) <= STEP:
+            raise JobError(f"a step is up to {STEP:g} mm, across or back and forward")
+        at = self.where()[axis] + mm
+        if not -0.5 <= at <= BED + 0.5:
+            raise JobError("that would run into the end of the bed")
+        return self.go(**{axis: min(max(at, 0.0), BED)})
+
+    def park(self):
+        return self.go(y=0, f=PARK)
+
+    # ---- looking
+    def _light(self, idx, value):
+        self.ask("PUT", PARAM, {"type": "fill_light"}, {"action": "set_bri", "idx": idx, "value": value})
+
+    def fetch(self, name, kind=5):
+        if self.files is None:
+            self.files = Link(self.ip, self.port, "file_stream", self.link.ident)
+        info = lambda link, method, url, params=None, data=None, timeout=15: self.ask(method, url, params, data, timeout)
+        try:
+            return download(self.link, self.files, name, filetype=kind, ask=info)
+        except (RuntimeError, OSError, KeyError, ValueError) as e:
+            self.files.s.close()
+            self.files = None
+            raise JobError(f"the photo didn't arrive: {e}") from None
+
+    def snap(self, cam="main"):
+        """One still, with everything as it is. The head must be resting, but nothing is moved."""
+        mode, _ = self.status()
+        if mode.get("mode") not in RESTING:
+            raise JobError("the cutter is busy, so no photo was taken")
+        at = self.where()
+        return self.fetch(self.ask("GET", "/v1/camera/snap", {"name": cam}, {}, 60)["filename"]), at
+
+    def bed_snapshot(self, park=True, tell=lambda t: None, pause=time.sleep):
+        """Two stills of the bed under different lights, the way Studio takes them. -> [jpeg, jpeg]"""
+        self.resting() if park else None
+        if park:
+            tell("Moving the head to the back")
+            self.park()
+        tell("Taking two photos")
+        self._light(2, 0)
+        try:
+            self.ask("POST", "/v1/camera/exposure", {"stream": "0"}, {"value": 0})
+            pause(1)
+            self._light(3, 255)
+            pause(0.2)
+            one, _ = self.snap()
+            self._light(2, 255)
+            self._light(3, 0)
+            pause(0.5)
+            two, _ = self.snap()
+        finally:
+            self._light(2, 255)
+            self._light(3, 255)
+        return [one, two]
+
+    def calibration(self, cam="main"):
+        return self.fetch(SHOTS[cam], 3)
+
+
+def main():
+    a = sys.argv[1:]
+    if len(a) < 2 or a[1] not in ("where", "step", "park") or (a[1] == "step" and len(a) != 4):
+        sys.exit(__doc__)
+    h = Head(a[0])
+    print(f"firmware {h.firmware}" + ("" if h.firmware == FIRMWARE else f": NOT THE ONE THIS WAS WRITTEN FOR ({FIRMWARE})"))
+    print("lid", h.lid, "head", h.where())
+    if a[1] != "where":
+        input("The bed is clear and someone is at the machine? Press Enter to move, Ctrl+C to stop. ")
+        print("head", h.step(a[2].lower(), float(a[3])) if a[1] == "step" else h.park())
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (JobError, OSError, ValueError) as e:
+        sys.exit(f"STOPPED: {e}")
+    except KeyboardInterrupt:
+        sys.exit("Nothing was moved.")

@@ -30,6 +30,8 @@ def ask(*shapes, **more):
 class Web(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        cls.old, cls.tmp = s.JOBS, tempfile.TemporaryDirectory()      # not your own jobs, sheets or cutter address
+        s.JOBS = Path(cls.tmp.name) / "jobs"
         cls.srv = s.start(0)
         threading.Thread(target=cls.srv.serve_forever, daemon=True).start()
 
@@ -37,6 +39,8 @@ class Web(unittest.TestCase):
     def tearDownClass(cls):
         cls.srv.shutdown()
         cls.srv.server_close()
+        s.JOBS = cls.old
+        cls.tmp.cleanup()
 
     def ask(self, method, path, body=None, **head):
         c = http.client.HTTPConnection("127.0.0.1", s.Handler.port, timeout=60)
@@ -221,12 +225,18 @@ class PretendCutter(unittest.TestCase):
         self.wait("finished")
 
 
-class CannotReachTheCutter(unittest.TestCase):
-    def test_only_this_pc(self):
-        text = "".join(f.read_text(encoding="utf8") for f in list(s.HERE.glob("*.py")) + list((s.HERE / "web").glob("*")) if not f.name.startswith("test_"))
-        self.assertIsNone(re.search(r"192\.168|metalfab_snap", text))
-        self.assertEqual(practice.HOST, "127.0.0.1")
-        self.assertEqual(set(re.findall(r"Cutter\((\w+)", text)), {"HOST"})
+class OnlyOneWayToTheCutter(unittest.TestCase):
+    """The real cutter is reached through machine.py alone, from the computer SheetCut runs on, and nothing starts a cut."""
+
+    def test_the_code(self):
+        own = {f.name: f.read_text(encoding="utf8") for f in [*s.HERE.glob("*.py"), *(s.HERE / "web").glob("*")] if not f.name.startswith("test_")}
+        text = "".join(own.values())
+        self.assertIsNone(re.search(r"192\.168|\b10\.\d+\.\d+\.\d+", text))            # no cutter's address in a public repository
+        self.assertEqual({n for n, t in own.items() if re.search(r"\bHead\(|metalfab_head", t)}, {"machine.py"})
+        self.assertEqual({n for n, t in own.items() if re.search(r"\bCutter\(", t)}, {"practice.py"})
+        self.assertIn('HOST = "127.0.0.1"', own["practice.py"])
+        self.assertIsNone(re.search(r"(?i)autostart|processing/state|\.press\(", own["machine.py"] + own["runner.py"] + own["machine.js"]))
+        self.assertIsNone(re.search(r"/machine\b|/sheet\b|cutter\.\w+\(", own["assistant.py"] + own["assistant.js"]))      # nothing for assistants
 
 
 if __name__ == "__main__":

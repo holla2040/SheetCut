@@ -3,8 +3,8 @@
 A drawing and job-planning app for the xTool MetalFab 800 W laser cutter, with the command-line tools and measurements behind it.
 Unofficial, and not supported by xTool.
 
-**The app can't reach the real cutter.** It loads jobs onto a practice cutter that runs on the same PC. The scripts in `tools` do talk to
-the real one, but none of them can start a cut: that takes the button on the machine.
+**Nothing here can start a cut: that takes the button on the machine.** The app has a practice cutter that runs on the same PC. It can also connect to the
+real one to load a job, move the head and take snapshots, but only from the computer it runs on. **That part has only been tried on the practice cutter.**
 
 ## Run it
 
@@ -21,7 +21,7 @@ Tick **File > Allow AI assistants (MCP)** in the app, then connect an assistant 
 
     claude mcp add --transport http sheetcut http://localhost:8610/mcp
 
-It works on the open drawing. It can't save, load a job or change a material. More in the [user guide](docs/user-guide.md).
+It works on the open drawing. It can't save, use the cutter or change a material. More in the [user guide](docs/user-guide.md).
 
 ## Documents
 

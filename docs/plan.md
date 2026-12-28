@@ -3,10 +3,11 @@
 Draft, 2026-12-27.
 
 **Built the same evening:** steps 1 and 2, the "part fits between old cuts" half of step 5, and from the "later" list: automatic nesting and text.
-The app is `SheetCut.cmd` on Windows, or `app/server.py` on Linux; see `docs/user-guide.md`. It has a pretend cutter for practice and **cannot reach the real one**.
+The app is `SheetCut.cmd` on Windows, or `app/server.py` on Linux; see `docs/user-guide.md`. It has a pretend cutter for practice.
 **Added later that evening:** the laser path and lead-ins drawn over the drawing, cloned layers, locked materials, and use from other PCs on the network.
-**Added after LightBurn's:** an MCP server, so an AI assistant can work on the open drawing. If step 4 is built, it must not get a Load tool.
-**Not built:** steps 3 and 4 (connect and load), new snapshots, history of real cuts, test-piece sets. No file saved by the app has been cut yet.
+**Added after LightBurn's:** an MCP server, so an AI assistant can work on the open drawing. It has no tool for the cutter or the sheets, and must not get one.
+**Built 2026-12-28:** steps 3 to 6 below: connect, load, snapshots, sheets, history and test pieces. **All of that was tried only on the pretend cutter.** The app has never
+been connected to the real one, and no file saved by the app has been cut yet. Start with **First time at the machine**, below.
 
 ## To do
 
@@ -21,21 +22,31 @@ Added 2026-12-27, roughly in the order to do them.
 - [x] **Mirrored DXF ellipses, splines and old-style polylines** came in at the wrong place.
 - [x] **A chosen start point moved** when a rectangle was resized.
 
-**Camera and machine**
+**Camera and machine: built 2026-12-28, tried only on the pretend cutter**
 
-- [ ] **New snapshot button.** Takes a bed snapshot with the `main` camera, flattens it to bed mm and swaps the background. The flattening was a
-  one-off script, so it has to be written into the app. The sheet outline and old cuts need a way to be updated too.
-  **The head has to move out of the frame first.** Studio does it by sending Z to 0, then Y to 0 (`docs/characterization.md` section 9). We have
-  never sent a move, so this needs the same careful first test as jogging, below, and only when the cutter is idle. Check in the first snapshot
-  that the arm no longer hides the front right corner.
-- [ ] **Live camera view.** First find out whether the cutter's `media_stream` channel carries video; it hasn't been tried. If not, repeated stills.
-- [ ] **Jog the head from the app.** Would also park the arm for snapshots. The commands (`go_to`, `go_home`) were read in Studio's code and never sent.
-  Needs its own test: laser off, clear bed, small slow steps, someone at the machine. Decide first who may jog, since the app has no login.
-- [ ] **Connect and Load** (steps 3 and 4 below). Status, live air pressure, a pre-cut checklist, Load and Cancel. The cut still starts with the
-  button on the machine. AI assistants must not get a Load tool.
-- [ ] **Record of real cuts** (step 5). After a real cut, add its holes to the bed map, with the settings, air reading and a note on the result.
-  Today's old cuts were entered by hand.
-- [ ] **More than one sheet** (step 5). Start a new one, or bring back a leftover and line it up on two known points.
+- [x] **New snapshot button.** Raises the head, parks it at the back, takes two photos under different lights as Studio does, flattens them with the
+  cutter's own calibration and swaps the background. **Sheet > Line up the sheet** moves the outline and old cuts to match.
+- [x] **Live camera view.** Repeated stills of the whole bed or the close-up. Whether the `media_stream` channel carries video is still unknown:
+  run `tools/metalfab_stream.py` at the shop.
+- [x] **Jog the head from the app.** Steps of 1 to 50 mm at 1500 mm/min, always head up first, only when the cutter is resting with its lid closed.
+- [x] **Connect and Load.** Status, live air pressure, a checklist that clears after every load or change, Load and Cancel. The cut still starts with the button on the machine.
+- [x] **Record of real cuts.** Each one goes on the sheet's map with its file, settings, air reading and result, and you add a note. A cut that was stopped partway counts as all cut.
+- [x] **More than one sheet.** New, switch, and line up on two points.
+
+**Who may use the cutter (decided 2026-12-28, change it if you disagree):** only a browser on the computer that runs SheetCut, because there is no login.
+Other PCs on the network can draw and use the practice cutter, but get no connect, camera, jog or Load.
+
+### First time at the machine
+
+In this order, with someone standing there. Stop at the first surprise.
+
+1. `python3 tools/metalfab_head.py <ip> where` only reads. Check the firmware, lid and head position it prints.
+2. Clear the bed. `python3 tools/metalfab_head.py <ip> step Y 10` is the first move ever sent from here. Then `step X -10`, then `park`.
+3. In the app: Connect, then compare air, lid and head position with the machine. Open the lid and check that a jog is refused.
+4. Jog, then New bed snapshot. Check that the arm no longer hides the front right corner, and compare a hole's position with the map.
+5. Load a small job, then Cancel it without pressing the button.
+6. Load a coupon and cut it.
+7. `python3 tools/metalfab_stream.py <ip>` for the video question.
 
 **Better cuts**
 
@@ -51,10 +62,9 @@ Added 2026-12-27, roughly in the order to do them.
 - [x] **Slow start and pierce settings** (built 2026-12-28, not tried on metal). Under Cut settings. They belong to the material, so a locked one keeps its own.
 - [x] **Shared cut lines** (built 2026-12-28, not tried on metal). Straight sides drawn exactly one kerf apart are cut once. The first part is cut all
   the way round; its neighbors start and end in that slot. Not with tabs.
-- [ ] **Find the sheet and its holes from the snapshot,** using the trace code already in the app. Comes after the New snapshot button. Shows the outline
-  and holes it found for you to correct and accept, then uses them for Fit on stock and the checks. One darkness level won't do for the whole
-  bed: the light is uneven, slats show through the holes and the arm hides part of it. The flattened snapshot is only good to a few mm, so keep a margin,
-  and prefer the exact shape where we have the job that cut the hole.
+- [x] **Find the sheet and its holes from the snapshot** (built 2026-12-28). Brightness is judged against the metal nearby, so uneven light doesn't matter, and narrow
+  strips such as slats are dropped. It found the sheet in the snapshot from 2026-12-27; **holes were tried only on a made-up photo,** because that snapshot
+  shows hardly any. What it finds is drawn for you to correct first, with a margin of 2 mm. Where a cut on the map matches a hole, the exact shape is used.
 
 **Drawing**
 
@@ -119,8 +129,8 @@ You also tick off focus, nozzle, clear sheet and closed lid each time. The app c
   already here. A double-click starts it.
 - **It answers only this PC unless started with `--host 0.0.0.0`.** Then anyone on the network can open it, with no login.
   It always refuses requests from other websites open in the same browser. Otherwise a web page could try to load a job.
-  **Decide who may load the real cutter before building step 4.**
-- **One part talks to the cutter:** the existing loader, with its fixed list of allowed requests. The screen can't send anything else.
+  Only the computer SheetCut runs on may use the real cutter.
+- **One part talks to the cutter:** `app/machine.py`, through the loader and `tools/metalfab_head.py`, each with a fixed list of allowed requests. The screen can't send anything else.
 - **Tests run against the fake cutter** we already have. The real one is only used when you say so.
 
 ## Settings: what belongs where
@@ -135,7 +145,7 @@ You also tick off focus, nozzle, clear sheet and closed lid each time. The app c
 1. No start command, ever, and no `autoStart`.
 2. The lid, key, emergency stop and alarms stay with the machine. The app never bypasses or changes them.
 3. The Cancel button is not an emergency stop, and says so.
-4. Moving the head from the app is left out of the first version. It would need its own careful test.
+4. The app moves the head only after someone ticks that they're at the machine with the bed clear, which runs out after 5 minutes. Never during a job, with the lid open or in alarm.
 5. No firmware changes. If the firmware version isn't 40.70.014.00.ht2, the app warns before loading, because the protocol may have changed.
 
 ## Build order
@@ -151,7 +161,7 @@ Each step is useful by itself, and you try it before the next one starts.
 | 5 | **Sheets and history** | A part fits between old cuts on a used sheet | Yes |
 | 6 | **Materials.** Built-in test-piece sets, like today's, for new gauges | A second gauge tuned from start to finish | Yes |
 
-Later, if you want them: automatic nesting, shared cut lines, text, power that drops at slow speeds, moving the head from the app.
+Later, if you want them: automatic nesting, shared cut lines, text, power that drops at slow speeds.
 
 ## What could go wrong
 

@@ -32,10 +32,18 @@ ALARM = {"cap_alarm_temp": 65, "cap_alarm_up_temp": 0.6}
 
 class Cutter:
     def __init__(self, ip, port=28900):
-        self.ip, self.port = ip, port
+        self.ip, self.port, self.files = ip, port, None
         self.link = Link(ip, port)
         self.psi, self.events, self.task, self.loaded = None, [], None, False
         self.link.session = self.ask("GET", "/v1/user/parity", {}, LOGIN).get("sessionToken")
+
+    def close(self):
+        for link in (self.link, self.files):
+            try:
+                link and link.s.close()
+            except OSError:
+                pass
+        self.files = None
 
     def ask(self, method, url, params=None, data=None, timeout=15):
         sent = json.dumps([params, data]).lower()

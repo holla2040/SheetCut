@@ -71,7 +71,7 @@ const cutOf=m=>({speed:m.speed,power:m.power,height:m.height,kerf:m.kerf,lead:m.
 function blank(){
   doc={shapes:[],layers:[]}; doc.layers=[newLayer('Cut')]; active='L1';
   doc.layers.push({id:'guide',name:'Guides (not cut)',color:GUIDE,...DEFAULTS,role:'guide'},{id:'stock',name:'Stock (the sheet)',color:'#39d0ff',...DEFAULTS,role:'stock',lock:true});
-  doc.shapes=[pathShape([G.line(S.stock,true)],{layer:'stock',name:'22 ga sheet'})]; sel=[]; past=[]; future=[]; jobName=''; savedAs=null; saved=doc;
+  doc.shapes=[pathShape([G.line(S.stock,true)],{layer:'stock',name:S.sheet.name})]; sel=[]; past=[]; future=[]; jobName=''; savedAs=null; saved=doc;
 }
 function commit(next,why){                          // every edit goes through here
   if(next.shapes===doc.shapes&&next.layers===doc.layers) return; past.push([doc,sel]); if(past.length>300) past.shift(); future=[]; doc=next; changed();
@@ -140,13 +140,13 @@ async function exportAs(format){
 
 // ------------------------------------------------ checking: builds the real cutting file in memory after every change
 let checkTimer, checking=false, again=false;
-function check(){made=null; trouble=null; clearTimeout(checkTimer); const n=cutting().length; if(!n){practiceButtons(); return say('',"Draw something, or open a drawing. Nothing here can reach the real cutter.")} checkTimer=setTimeout(runCheck,n>400?900:300)}
+function check(){made=null; trouble=null; clearTimeout(checkTimer); const n=cutting().length; if(!n){practiceButtons(); machinePanel(); return say('',"Draw something, or open a drawing.")} checkTimer=setTimeout(runCheck,n>400?900:300)}
 async function runCheck(){
   if(checking){again=true; return} checking=true; const at=doc; let r,e; say('','Checking…'); const j=job(); try{r=await call('/make',j)}catch(x){e=x}
   checking=false; if(again||at!==doc){again=false; if(cutting().length) runCheck(); return}
   if(e){trouble={ids:new Set((e.shapes||[]).map(i=>j.ids[i])),at:e.at}; say('bad','This can\'t be cut yet: '+e.message)}
-  else{made=r; const warn=[...worries(),...r.warnings]; say(warn.length?'bad':'ok',`${warn.length?'Check first':'Ready'}: ${r.parts} part(s), ${r.holes} cutout(s), ${(r.cut_mm/1000).toFixed(2)} m of cutting, roughly ${clock(r.seconds)}, averaging ${r.average} mm/s.`,[...warn,...r.notes])}
-  practiceButtons(); draw();
+  else{made=r; const warn=[...worries(),...r.warnings]; say(warn.length?'bad':'ok',`${warn.length?'Check first':'Ready'}: ${r.parts} part(s), ${r.holes} cutout(s), ${(r.cut_mm/1000).toFixed(2)} m of cutting, roughly ${clock(r.seconds)}, averaging ${r.average} mm/s.`,[...warn,...r.notes,...(ownStock()?['this drawing has its own sheet outline, not the current sheet\'s. Sheet > Use the current sheet changes that']:[])])}
+  practiceButtons(); machinePanel(); draw();
 }
 const clock=s=>s<90?`${Math.round(s)} s`:s<5400?`${(s/60).toFixed(1)} min`:`${(s/3600).toFixed(1)} h`;
 function worries(){                                 // things a file check can't refuse, but you'd want to know
@@ -177,7 +177,7 @@ const solidPath=c=>c.fill??=(()=>{const a=new Path2D(); for(let {p} of c.gone??=
 function paint(){
   due=false; if(!S) return; const r=canvas.getBoundingClientRect(), dpr=devicePixelRatio||1, W=Math.round(r.width*dpr), H=Math.round(r.height*dpr); if(canvas.width!==W||canvas.height!==H){canvas.width=W; canvas.height=H}
   const px=1/view.k; ctx.setTransform(1,0,0,1,0,0); ctx.fillStyle='#0e0f10'; ctx.fillRect(0,0,W,H); ctx.setTransform(dpr*view.k,0,0,dpr*view.k,-view.x*view.k*dpr,-view.y*view.k*dpr);
-  ctx.fillStyle='#17191b'; ctx.fillRect(0,0,BED,BED); if(show.photo&&photo.complete&&photo.naturalWidth) ctx.drawImage(photo,0,0,BED,BED);
+  ctx.fillStyle='#17191b'; ctx.fillRect(0,0,BED,BED); if(show.photo&&photo.complete&&photo.naturalWidth) ctx.drawImage(photo,0,0,BED,BED); if(overlay){ctx.drawImage(overlay.c,overlay.x,overlay.y,overlay.w,overlay.h); ctx.strokeStyle='#ff2d2d'; ctx.lineWidth=2*px; ctx.strokeRect(overlay.x,overlay.y,overlay.w,overlay.h)}
   const seen=b=>b&&b.x<=view.x+r.width*px&&b.x+b.w>=view.x&&b.y<=view.y+r.height*px&&b.y+b.h>=view.y;
   if(show.cuts) for(const c of [...S.cuts,...practiceCuts]){ctx.fillStyle=practiceCuts.includes(c)?'#4a2200cc':'#000b'; ctx.fill(solidPath(c)); ctx.strokeStyle=practiceCuts.includes(c)?'#ff9a4d':'#aab0b6'; ctx.lineWidth=px; ctx.stroke(cutPaths(c))}
   if(show.grid) grid(r,px);
@@ -264,8 +264,8 @@ function toLayer(l){                                // clicking a layer moves th
 // The sheet's outline isn't a layer you work on, so it's kept out of the list and locked. This unlocks it, to correct it.
 const sheet=()=>doc.layers.find(l=>l.role==='stock'), adjusting=()=>!!sheet()&&!sheet().lock;
 function adjustSheet(){
-  const l=sheet(); if(!l) return say('bad','This drawing has no sheet outline.'); if(!l.lock){setLayer(l.id,{lock:true,show:true}); pick(sel.filter(i=>shape(i).layer!==l.id)); useTool('select'); return}
-  setLayer(l.id,{lock:false,show:true}); pick(doc.shapes.filter(s=>s.layer===l.id).map(s=>s.id)); useTool('node'); hint('Drag the points of the sheet outline. Pick Arrange > Adjust sheet outline again when it\'s right.');
+  const l=sheet(); if(!l) return say('bad','This drawing has no sheet outline.'); if(!l.lock){setLayer(l.id,{lock:true,show:true}); pick(sel.filter(i=>shape(i).layer!==l.id)); useTool('select'); return outlineDone()}
+  setLayer(l.id,{lock:false,show:true}); pick(doc.shapes.filter(s=>s.layer===l.id).map(s=>s.id)); useTool('node'); hint('Drag the points of the sheet outline. Pick Sheet > Adjust sheet outline again when it\'s right.');
 }
 const LOCKED=['speed','power','height','kerf'], drifted=l=>{const m=S.materials[l.material]; return !!m?.tested&&(LOCKED.some(k=>Math.abs(l[k]-m[k])>1e-9)||recipe(l)!==recipe(m)||['focus','psi'].some(k=>l.hand&&k in l.hand&&l.hand[k]!==m.manual[k]))};
 const recipe=o=>JSON.stringify([o.pierces||[],o.soft_len||0,...(o.soft_len?[o.soft_speed,o.soft_height||0]:[])]);          // slow start and pierce, as part of a material
@@ -325,7 +325,7 @@ const STATE={idle:'Nothing loaded',checking:'Checking the machine',loading:'Send
 function practicePanel(){
   const P=(d,f)=>async()=>{try{seenPractice(await call('/practice',{do:d,...(f?f():{})}))}catch(e){oops(e)}}, set=k=>v=>P('set',()=>({values:{[k]:v}}))();
   $('practice').replaceChildren(el('p',{className:'state',id:'pState',textContent:''}),el('progress',{id:'pBar',max:1,value:0}),
-    el('div',{className:'row',style:'margin:8px 0'},el('button',{id:'pLoad',className:'main',textContent:'Load',title:'Send the job, as you would to the real cutter',onclick:async()=>{const j=job(), l=doc.layers.find(l=>l.role==='cut'&&l.on&&doc.shapes.some(s=>s.layer===l.id)), m=handOf(l); run={moves:made.moves,at:0,no:-1}; await P('load',()=>({...j,psi:m?.psi??100}))()}}),
+    el('div',{className:'row',style:'margin:8px 0'},el('button',{id:'pLoad',className:'main',textContent:'Load',title:'Send the job to the practice cutter',onclick:async()=>{const j=job(), l=doc.layers.find(l=>l.role==='cut'&&l.on&&doc.shapes.some(s=>s.layer===l.id)), m=handOf(l); run={moves:made.moves,at:0,no:-1}; await P('load',()=>({...j,psi:m?.psi??100}))()}}),
       el('button',{id:'pPress',textContent:'Press the button',title:'The button on the machine. Only this starts a cut.',onclick:P('press')}),el('button',{id:'pCancel',textContent:'Cancel',title:'Cancel from the computer',onclick:P('cancel')}),el('button',{id:'pStop',textContent:'Stop',title:"The machine's own stop button",onclick:P('stop')})),
     el('div',{className:'fields'},field('Speed of time',10,v=>set('rate')(+v),{options:[['Real time',1],['10 times',10],['100 times',100],['1000 times',1000]]}),field('Air, PSI',100,set('psi'),{min:0,max:150}),
       field('Pretend a problem','',v=>{set('alarm')(v==='alarm'?'pretend alarm':''); set('reject')(v==='reject'); set('offline')(v==='offline')},{wide:true,options:[['None',''],['Alarm showing on the machine','alarm'],['Machine rejects the file','reject'],['Network cable pulled out','offline']]})),
