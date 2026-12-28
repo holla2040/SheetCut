@@ -38,7 +38,7 @@ LightBurn already speaks xTool's network protocol for some models, so a MetalFab
 | C | Bridge that makes the MetalFab look like a LightBurn-supported device | Familiar interface | Medium; LightBurn has no pierce, gas or follow-height concepts for this machine |
 | D | Replace the machine's firmware | Total control | High, with risk to safety interlocks. Not recommended |
 
-**Chosen: B.** Progress is in [MetalFab-software-plan.md](MetalFab-software-plan.md).
+**Chosen: B.** Progress is in [plan.md](plan.md).
 
 **Recommendation: B, in small steps.** Studio's slowness is in the PC software, so there is no need to touch the firmware.
 

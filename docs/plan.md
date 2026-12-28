@@ -3,7 +3,7 @@
 Draft, 2026-12-27.
 
 **Built the same evening:** steps 1 and 2, the "part fits between old cuts" half of step 5, and from the "later" list: automatic nesting and text.
-The app is `SheetCut.cmd` on Windows, or `app/server.py` on Linux; see `START HERE.md`. It has a pretend cutter for practice and **cannot reach the real one**.
+The app is `SheetCut.cmd` on Windows, or `app/server.py` on Linux; see `docs/user-guide.md`. It has a pretend cutter for practice and **cannot reach the real one**.
 **Added later that evening:** the laser path and lead-ins drawn over the drawing, cloned layers, locked materials, and use from other PCs on the network.
 **Not built:** steps 3 and 4 (connect and load), new photos, history of real cuts, test-piece sets. No file saved by the app has been cut yet.
 
@@ -14,7 +14,7 @@ One screen that takes a drawing to a loaded job on the MetalFab cutter, without 
 
 ## What already works
 
-All proven on your cutter on 2026-12-27 (details in `MetalFab-characterization.md`).
+All proven on your cutter on 2026-12-27 (details in `docs/characterization.md`).
 
 | Piece | Tool | State |
 |---|---|---|

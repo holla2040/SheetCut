@@ -167,7 +167,7 @@ In the 2026-12-26 log a job was uploaded and **no gas or focus command was sent*
 
 ## 6. Live readings, 2026-12-27
 
-Script: `tools/metalfab_read.py` (GET only). Raw reply, identifiers hidden: `metalfab-live-2026-12-27.json`.
+Script: `tools/metalfab_read.py` (GET only). Raw reply, identifiers hidden: `docs/reference/metalfab-live-2026-12-27.json`.
 Login needed no pairing button on this firmware.
 
 | Item | Value |
@@ -238,7 +238,7 @@ Piercing, slow start, kerf and overcut were all off.
 
 ### Project file format (`.xs`) [read]
 
-From `30x30x22ga-1mm-leadin.xs`, saved 2026-12-27. It is a zip of plain JSON and holds **no G-code**.
+From `docs/reference/30x30x22ga-1mm-leadin.xs`, saved 2026-12-27. It is a zip of plain JSON and holds **no G-code**.
 
 | File inside | Contents |
 |---|---|
@@ -594,4 +594,4 @@ Studio's cancel is `PUT /v1/processing/state`, `action: stop` [read].
 1. [tarballz/metalfab, CNC table notes](https://github.com/tarballz/metalfab/blob/main/docs/cnc-table-integration.md): notes on the HJ003, firmware 40.70.013.4; its author had no cutter to test on.
 2. [thecodingdad/ha-xtool, PROTOCOL.md](https://github.com/thecodingdad/ha-xtool/blob/main/docs/PROTOCOL.md): protocol notes covering HJ003.
 
-See also [MetalFab-software-research.md](MetalFab-software-research.md).
+See also [software-research.md](software-research.md).

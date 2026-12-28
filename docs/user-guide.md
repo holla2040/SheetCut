@@ -95,5 +95,5 @@ Then open one of your own drawings: drop a DXF, an SVG or a picture onto the bed
 | `tools` | The command-line loader used on 2026-12-27, which does talk to the real cutter |
 | `examples`, `parts` | The test pieces and the skull cut on 2026-12-27. The skull artwork isn't in the public repository |
 | `captures` | Photos, calibration and Studio's own files, used by the tests |
-| `MetalFab-characterization.md` | Everything measured about the machine |
-| `MetalFab-software-plan.md` | What's built and what's next |
+| `docs/characterization.md` | Everything measured about the machine |
+| `docs/plan.md` | What's built and what's next |

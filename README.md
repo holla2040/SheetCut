@@ -19,10 +19,21 @@ On Windows, double-click `SheetCut.cmd`.
 
 | | |
 |---|---|
-| [START HERE.md](START%20HERE.md) | How to use the app |
-| [MetalFab-software-plan.md](MetalFab-software-plan.md) | What's built, what's next, safety rules |
-| [MetalFab-characterization.md](MetalFab-characterization.md) | Everything measured about the machine: G-code, network, cameras, test cuts |
-| [MetalFab-software-research.md](MetalFab-software-research.md) | Other software and projects |
+| [docs/user-guide.md](docs/user-guide.md) | How to use the app |
+| [docs/plan.md](docs/plan.md) | What's built, what's next, safety rules |
+| [docs/characterization.md](docs/characterization.md) | Everything measured about the machine: G-code, network, cameras, test cuts |
+| [docs/software-research.md](docs/software-research.md) | Other software and projects |
+
+## Folders
+
+| | |
+|---|---|
+| `app` | The program |
+| `tools` | Command-line tools: make G-code, check and load it, take photos |
+| `jobs` | Saved jobs, with one example |
+| `examples` | The test pieces cut on 2026-12-27 |
+| `captures` | Photos, calibration and xTool Studio's own files, used by the tests |
+| `docs/reference` | Gauge chart, air-pressure test sheet, a sample Studio project and readings from the machine |
 
 ## Tests
 

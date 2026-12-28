@@ -5,7 +5,7 @@ Writes files only. It has no network code and cannot talk to the cutter.
   python metalfab_gcode.py part.dxf --at 100 100 --preset 22ga
 
 --at is where the part's top-left corner goes on the bed, in mm, using the same X and Y that
-Studio shows (Y grows downwards). See `--help` for the options and MetalFab-characterization.md
+Studio shows (Y grows downwards). See `--help` for the options and docs/characterization.md
 sections 3, 7 and 8 for where the G-code format comes from.
 """
 import argparse
@@ -58,7 +58,7 @@ class Settings:
 PRESETS = {
     "22ga": (Settings(speed=120, height=0.3),
              dict(gas="air", psi=100, focus=-3, nozzle="ordinary 2 mm"),
-             "test cuts on 2026-12-27 (MetalFab-characterization.md section 11)",
+             "test cuts on 2026-12-27 (docs/characterization.md section 11)",
              dict(kerf=0.084, lead=1.0, start="corner")),
     "22ga-studio": (Settings(speed=251, height=0.5),
                     dict(gas="air", psi=116, focus=-8, nozzle="ordinary 2 mm"),
