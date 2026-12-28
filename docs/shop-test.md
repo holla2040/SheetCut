@@ -39,8 +39,8 @@ Result: `step Y 10` moved 10 mm to the front, as expected. The head was already 
 
 - [x] **Bed snapshot:** the camera button right of Snap. The arm goes to the back, two photos, new background. Is the front right corner of the sheet visible now?
 - [x] Do the old holes on the map sit on the holes in the photo? How far off, in mm?
-- [ ] **Live view** of the bed and the close-up: the other two camera buttons. Roughly how many seconds per picture?
-- [ ] **Sheet > Find the holes in the sheet.** Does it find the real holes? The first version, on 2026-12-28, wasn't even close: slats and the shiny tray show through the holes, as bright as the sheet. Rewritten the same day to look inside the outline you set. Needs more work: see `docs/plan.md`.
+- [x] **Live view** of the bed and the close-up: the other two camera buttons. Roughly how many seconds per picture? 0.8 FPS, about 1.25 s per picture, on the counter in the corner.
+- [x] **Sheet > Find the holes in the sheet.** Does it find the real holes? The first version, on 2026-12-28, wasn't even close: slats and the shiny tray show through the holes, as bright as the sheet. Rewritten the same day to look inside the outline you set. Used all day on 2026-12-28 and good enough.
 - [x] `python3 tools/metalfab_stream.py <ip>`: does the cutter send video? The channel opened and stayed silent for 10 s. It may want a request first, so it's still not known.
 
 Result: the 11:13 snapshot worked. The arm is out of the way and the front right area is visible up to the right edge of the photo. The sheet runs past that edge; the user says its corner is in the clamp.
@@ -51,30 +51,36 @@ Result: the 11:13 snapshot worked. The arm is out of the way and the front right
 22 ga steel, focus -3, 100 PSI, ordinary 2 mm nozzle. Open each job with **File > Open saved job**,
 then **Fit on stock**, because the sheet or the map may have changed since it was saved.
 
-- [ ] **Shop 1 coupon** (30 mm square, 10 mm hole, about 3 s). **▶**, and **don't press the button**. The machine should show it's ready.
-- [ ] Press **■** in the app. The machine should go back to idle.
-- [ ] Load it again and press the button on the machine. **First cut from a file SheetCut made.** Clean? Size by calipers?
-- [ ] The cut shows up on the map by itself, and under **Sheet > Cuts on this sheet**. Add how it came out.
-- [ ] Load it once more without moving it. It must refuse, because that metal is gone.
+- [x] **Shop 1 coupon** (30 mm square, 10 mm hole, about 3 s). **▶**, and **don't press the button**. The machine should show it's ready.
+- [x] Press **■** in the app. The machine should go back to idle.
+- [x] Load it again and press the button on the machine. **First cut from a file SheetCut made.** Clean? Size by calipers?
+- [x] The cut shows up on the map by itself, and under **Sheet > Cuts on this sheet**. Add how it came out.
+- [x] Load it once more without moving it. It must refuse, because that metal is gone.
 
-Result:
+Result: 2026-12-28. Loading and cancelling both work, per the user. The first try at a cut stopped after a second with E104, because the height sensor wasn't calibrated. SheetCut can calibrate it now, and won't load a job without it. After calibrating, a 25 mm square with a 10 mm hole ran for 4 s and finished with no alarm. Shop 1 coupon then cut in 5 s. By calipers: 29.92 x 29.97 mm for the 30 mm square, 9.95 mm for the 10 mm hole. Both came out slightly small, so the 0.084 mm kerf isn't to blame: a wrong kerf makes one bigger and the other smaller. The edges look perfect, per the user. The cut went on the sheet's record by itself. Loading it again on the same spot was refused.
 
 ## 6. Better cuts, never tried on metal
 
-- [ ] **Shop 2 lead-in and lead-out** (one plate, 114 x 40 mm, about 9 s). Three 30 mm holes, left to right: today's straight 1 mm lead-in; curved 3 mm; curved 3 mm with a 1.5 mm lead-out.
+- [x] **Shop 2 lead-in and lead-out** (one plate, 114 x 40 mm, about 9 s). Three 30 mm holes, left to right: today's straight 1 mm lead-in; curved 3 mm; curved 3 mm with a 1.5 mm lead-out.
   Feel each hole's edge where the cut starts. Which one has the smallest mark?
-- [ ] **Shop 3 shared lines** (four 25 mm squares, about 7 s). Do all four come out whole, clean on the shared sides, and 25.0 mm?
-- [ ] **Shop 4 loose pieces** (six 22 mm squares with holes, about 18 s). Watch the head between cuts. Does it lift by itself? Does it go round pieces that are already loose? Does anything tip up?
+- [x] **Shop 3 shared lines** (four 25 mm squares, about 7 s). Do all four come out whole, clean on the shared sides, and 25.0 mm?
+- [x] **Shop 4 loose pieces** (six 22 mm squares with holes, about 18 s). Watch the head between cuts. Does it lift by itself? Does it go round pieces that are already loose? Does anything tip up?
 
-Result:
+Result: Shop 2 took 12 s, no alarm. The straight 1 mm lead-in left no dross. Both curved 3 mm ones left a bit of dross where the circle starts, the same with and without the 1.5 mm lead-out. Keep the straight 1 mm lead-in and no lead-out.
+
+Shop 3: all four squares came out whole and clean, within 0.05 mm of 25 mm.
+
+Shop 4: the head went round the loose pieces and nothing tipped.
 
 ## 7. If things go wrong on purpose
 
-- [ ] Change the air by more than 5 PSI and press Load. It must refuse.
-- [ ] With a job loaded and waiting, close SheetCut. The job should come off the machine. **On Windows this is untested, so look at the machine.**
-- [ ] During a cut, unplug the PC's network for a few seconds. The cut should carry on, and the app should pick it up again.
+- [x] Change the air by more than 5 PSI and press Load. It must refuse.
+- Skipped: With a job loaded and waiting, close SheetCut. The job should come off the machine. **On Windows this is untested, so look at the machine.**
+- Skipped: During a cut, unplug the PC's network for a few seconds. The cut should carry on, and the app should pick it up again.
 
-Result:
+Result: with the air at 85 PSI and a job that wants 100, it refused and sent nothing. The refusal showed only as a small line in Machine control, and it was missed. Now ▶ is gray and the pressure blinks red while the air is off; seen working at 85 PSI.
+
+Closing the browser with a job waiting now takes the job off the machine; seen working. Closing the SheetCut program itself was skipped: only the browser gets closed.
 
 ## Leave for another day
 

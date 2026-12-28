@@ -17,6 +17,7 @@ class Runner:
     def __init__(self):
         self.state, self.log, self.want = "idle", [], None
         self.lock, self.no, self.started = threading.Lock(), 0, False
+        self.asked = 0          # when a page last asked how it's going
 
     # ---- what each kind of cutter fills in
     def open(self):
@@ -48,6 +49,17 @@ class Runner:
             self.want, self.log, self.no = None, [], self.no + 1
             self.go("checking", f"Checking {self.name}")
             threading.Thread(target=self._run, args=(data, psi), daemon=True).start()
+
+    def left(self, wait=5):
+        """The page was closed. A job that isn't cutting yet comes off, unless a page asks again soon, as it does after a refresh."""
+        t, no = time.time() + 0.3, self.no
+
+        def later():
+            time.sleep(wait)
+            if self.asked <= t and self.no == no and not self.started and self.state in ("checking", "loading", "ready"):
+                self.say("The browser was closed")
+                self.cancel()
+        threading.Thread(target=later, daemon=True).start()
 
     def cancel(self):
         if self.state in BUSY:

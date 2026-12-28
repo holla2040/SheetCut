@@ -25,9 +25,13 @@ const calibrated=()=>!calFailed&&!calOld()&&M?.now?.calibrated===true;      // t
 // File > New means another sheet, so the calibration has to be done again, whatever the cutter says. Kept through a reload
 const calOld=()=>{try{return !!localStorage.getItem('sheetcut-calibrate-again')}catch{return false}};
 function calAgain(on){calFailed=false; try{on?localStorage.setItem('sheetcut-calibrate-again','1'):localStorage.removeItem('sheetcut-calibrate-again')}catch{} machinePanel()}
-function canLoad(){return !!(!lesson&&made&&calibrated()&&M?.connected&&M.resting&&!M.busy&&!BUSYSTATES.includes(M.state)&&M.now.lid!=='open'&&!M.now.alarm)}
+const airOff=()=>{const psi=M?.now?.psi, want=handOf(firstLayer())?.psi; return psi!=null&&want&&Math.abs(psi-want)>5?`Air pressure too ${psi<want?'low':'high'}: ${Math.round(psi)} PSI, this job wants ${want}`:''};
+const tied=()=>!!M?.busy&&M.busy!=='Looking';          // a live view picture is short, and whatever's asked for waits for it
+let sending=false;
+async function lookOver(){liveCam=''; while(looking) await new Promise(r=>setTimeout(r,50))}
+function canLoad(){return !!(!lesson&&made&&calibrated()&&!airOff()&&M?.connected&&M.resting&&!tied()&&!BUSYSTATES.includes(M.state)&&M.now.lid!=='open'&&!M.now.alarm)}
 async function loadCutter(){                         // the program checks the air, the lid, alarms and xTool Studio itself
-  if(!canLoad()) return; const h=handOf(firstLayer())||{}, now=doc, more={}; if(!M.firmware_ok){const r=await ask('Load anyway?',`The cutter's software is ${M.now.firmware}. SheetCut was only tried on ${M.firmware}.`,[],[['Load','ok'],['Cancel','']]); if(!r||now!==doc||!canLoad()) return; more.other_firmware=true}
+  if(sending||!canLoad()) return; const now=doc; if(looking){sending=true; say('','Waiting for the live view picture…'); await lookOver(); sending=false; setLive(''); if(now!==doc||!canLoad()) return say('bad','Not sent: something changed while the live view finished. Press ▶ again.')} const h=handOf(firstLayer())||{}, more={}; if(!M.firmware_ok){const r=await ask('Load anyway?',`The cutter's software is ${M.now.firmware}. SheetCut was only tried on ${M.firmware}.`,[],[['Load','ok'],['Cancel','']]); if(!r||now!==doc||!canLoad()) return; more.other_firmware=true}
   try{const r=await drive('load',{...job(),name:jobName||'Untitled',psi:h.psi,set:{focus:h.focus,psi:h.psi,nozzle:h.nozzle},...more}); liveCam=''; overlay=null; say('',`Sending. Focus ${h.focus}, air ${h.psi} PSI, nozzle ${nozzleName(h.nozzle)}.`); sawMachine(r)}catch(e){oops(e)}
 }
 async function jog(more){try{say('',more.home?'Press the blue button on the machine to home.':'Moving the head…'); const r=await drive('move',more); M.now.head=r.head; say('ok',`The head is at X ${r.head.x}, Y ${r.head.y}.`); machinePanel()}catch(e){oops(e)}}
@@ -57,13 +61,17 @@ function drawPlus(px){
   if(!aiming?.cal||!aiming.head) return; const [x,y]=aiming.head, r=16*px, good=onMetal(aiming.head); for(const [w,c] of [[5,'#000'],[2.5,good?'#39ff14':'#ff3b30']]){ctx.strokeStyle=c; ctx.lineWidth=w*px; ctx.beginPath(); ctx.moveTo(x-r,y); ctx.lineTo(x+r,y); ctx.moveTo(x,y-r); ctx.lineTo(x,y+r); ctx.stroke()}
 }
 function calibrate(){
-  if(aiming?.cal) return aim(false); if(lesson||taking) return; if(!M?.connected) return say('bad','Connect to the cutter first, at the bottom right.'); if(BUSYSTATES.includes(M.state)||M.busy) return say('bad','Not while the cutter is busy.');
+  if(aiming?.cal) return aim(false); if(lesson||taking) return; if(!M?.connected) return say('bad','Connect to the cutter first, at the bottom right.'); if(BUSYSTATES.includes(M.state)||tied()) return say('bad','Not while the cutter is busy.');
   if(player) endPreview(); aim(true,true);
 }
 let calFailed=false;                                 // the last try failed: the button is red until one works
+const CALMARK='Calibrated here';
+function calMark([x,y],r=5){                       // a plus on Guides where the sensor was calibrated. Only the last one is kept
+  const l=doc.layers.find(l=>l.role==='guide'); if(!l) return; commit({...doc,shapes:[...doc.shapes.filter(s=>s.name!==CALMARK),pathShape([G.line([[x-r,y],[x+r,y]],false),G.line([[x,y-r],[x,y+r]],false)],{layer:l.id,name:CALMARK})]});
+}
 async function calibrateAt(p){
-  if(!onMetal(p)) return say('bad','That\'s too close to a hole or an edge. Click on solid metal.'); calFailed=false; aim(false); setLive(''); taking=true; camButtons(); say('','Moving to the calibration spot…'); const peek=setInterval(async()=>{try{const b=(await call('/machine')).busy; if(b&&taking) say('',b+'…')}catch{}},500);
-  try{const r=await drive('move',{calibrate:p}); clearInterval(peek); taking=false; M.now.head=r.head; M.now.calibrated=true; calAgain(false); say('ok','The height sensor is calibrated.')}catch(e){calFailed=true; say('bad','Calibration failed. Retry: click Calibrate again.',[e.message])} finally{clearInterval(peek); taking=false; camButtons(); machinePanel()}
+  if(!onMetal(p)) return say('bad','That\'s too close to a hole or an edge. Click on solid metal.'); calFailed=false; aim(false); setLive(''); taking=true; camButtons(); say('','Moving to the calibration spot…'); await lookOver(); const peek=setInterval(async()=>{try{const b=(await call('/machine')).busy; if(b&&taking) say('',b+'…')}catch{}},500);
+  try{const r=await drive('move',{calibrate:p}); clearInterval(peek); taking=false; M.now.head=r.head; M.now.calibrated=true; calAgain(false); calMark(p); say('ok','The height sensor is calibrated.')}catch(e){calFailed=true; say('bad','Calibration failed. Retry: click Calibrate again.',[e.message])} finally{clearInterval(peek); taking=false; camButtons(); machinePanel()}
 }
 function closeUp(){if(liveCam==='deep') return setLive(''); if(aiming&&!aiming.cal){aim(false); return setLive('deep')} if(player) endPreview(); aim(true)}
 const CAMS=[['park','Park at the back and take a bed snapshot','M4 4h16v16H4zM9.5 17V7.5h3.5a2.75 2.75 0 0 1 0 5.5H9.5'],['','New bed snapshot','M4 8h3l2-3h6l2 3h3v11H4zM12 10a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z'],['main','Live view of the whole bed','M3 7h12v10H3zM15 11l6-3v8l-6-3z'],['deep','Live close-up','M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM15.5 15.5L21 21M7.5 8.5h4v4h-4zM11.5 10l2-1v3l-2-1']];
@@ -73,7 +81,7 @@ function camButtons(){                               // on the toolbar, next to 
   calButton();
 }
 function calButton(){                               // left of Load: green when the height sensor is calibrated, red when the last try failed
-  const b=$('mCal'); if(!b) return; const busy=BUSYSTATES.includes(M?.state), failed=calFailed, good=calibrated(); b.disabled=busy||taking||!!M?.busy; b.setAttribute('aria-pressed',!!aiming?.cal);
+  const b=$('mCal'); if(!b) return; const busy=BUSYSTATES.includes(M?.state), failed=calFailed, good=calibrated(); b.disabled=busy||taking||tied(); b.setAttribute('aria-pressed',!!aiming?.cal);
   b.classList.toggle('good',good); b.classList.toggle('failed',failed); b.title=busy?'Not while a job is on the cutter':aiming?.cal?'Click a spot on the sheet, or click here to stop':failed?'The calibration failed. Click to try again':good?'The height sensor is calibrated. Click to do it again':'Calibrate the height sensor. Click, then click a spot on the sheet';
 }
 let address='', joining=false;                      // what's in the address box
@@ -100,20 +108,26 @@ function machinePanel(force=false){
           el('div',{className:'side'},el('select',{'aria-label':'Each step',onchange:e=>stepMm=+e.target.value},...[1,5,10,50].map(v=>el('option',{value:v,textContent:v+' mm',selected:v===stepMm})))))]),
       el('ul',{id:'mLog',className:'log'}))}}
   if($('mState')){$('mState').textContent=(M.pretend?'Practice: ':'')+(busy||M.state!=='idle'?CSTATE[M.state]:M.resting||M.busy?(M.pretend?'Resting':''):'Busy with another job');
-    const n=M.now, want=handOf(firstLayer())?.psi, off=n.psi!=null&&want&&Math.abs(n.psi-want)>5; $('mNow').replaceChildren(...[['Air',n.psi==null?'reading…':`${Math.round(n.psi)} PSI`,off,off?`This job wants ${want} PSI`:''],['Lid',{open:'Open',closed:'Closed'}[n.lid]||'Unknown',n.lid==='open'],...(n.head?[['Head',`X ${R(n.head.x,1)}  Y ${R(n.head.y,1)}`]]:[]),...(n.alarm?[['Alarm',n.alarm,true,'',true]]:[]),...(M.job.at!=null?[['Time',`${clock(M.job.at)} of about ${clock(M.job.seconds)}`,false,'',true]]:[])].map(([a,t,bad,title='',wide])=>el('div',{title,className:wide?'wide':''},el('dt',{textContent:a}),el('dd',{textContent:t,className:bad?'bad':''}))))}
-  calButton(); if($('mBar')) $('mBar').value=M.job.at&&M.job.seconds?Math.min(1,M.job.at/M.job.seconds):0; if($('mLoad')) {$('mLoad').disabled=!canLoad(); $('mLoad').title=calibrated()||busy?'Sends the job. The cut starts when you press the button on the machine.':'Calibration required'} if($('mCancel')) $('mCancel').disabled=!busy&&!homing; if($('mLog')) $('mLog').replaceChildren(...M.log.slice(-1).filter(l=>!/^Connected/.test(l.text)).map(l=>el('li',{textContent:`${l.t}  ${l.text}`})));
+    const n=M.now, want=handOf(firstLayer())?.psi, off=n.psi!=null&&want&&Math.abs(n.psi-want)>5; $('mNow').replaceChildren(...[['Air',n.psi==null?'reading…':`${Math.round(n.psi)} PSI`,off,off?`This job wants ${want} PSI`:''],['Lid',{open:'Open',closed:'Closed'}[n.lid]||'Unknown',n.lid==='open'],...(n.head?[['Head',`X ${R(n.head.x,1)}  Y ${R(n.head.y,1)}`]]:[]),...(n.alarm?[['Alarm',n.alarm,true,'',true]]:[]),...(M.job.at!=null?[['Time',`${clock(M.job.at)} of about ${clock(M.job.seconds)}`,false,'',true]]:[])].map(([a,t,bad,title='',wide])=>el('div',{title,className:wide?'wide':''},el('dt',{textContent:a}),el('dd',{textContent:t,className:bad?'bad':''})))); const mark=(i,good,bad)=>{const d=$('mNow').querySelectorAll('dd')[i]; if(good) d.classList.add('inrange'); if(bad){d.classList.add('blink'); d.style.animationDelay=`-${Date.now()%1000}ms`}}; mark(0,n.psi!=null&&want&&!off,off); mark(1,n.lid==='closed',n.lid==='open')}      // the row is made again at every reading, so the blink picks up where it was
+  calButton(); if($('mBar')) $('mBar').value=M.job.at&&M.job.seconds?Math.min(1,M.job.at/M.job.seconds):0; if($('mLoad')) {$('mLoad').disabled=!canLoad(); $('mLoad').title=busy?'A job is on the cutter':!calibrated()?'Calibration required':airOff()||'Sends the job. The cut starts when you press the button on the machine.'} if($('mCancel')) $('mCancel').disabled=!busy&&!homing; if($('mLog')) $('mLog').replaceChildren(...M.log.slice(-1).filter(l=>!/^Connected/.test(l.text)).map(l=>el('li',{textContent:`${l.t}  ${l.text}`})));
 }
 async function backToCutter(r){                      // when the page opens: connect to the last cutter used
   await sawMachine(r); if(r.connected||!r.ip||!S?.here||joining) return; await joinCutter();
 }
+addEventListener('pagehide',()=>{if(M&&BUSYSTATES.includes(M.state)) fetch('/machine',{method:'POST',keepalive:true,headers:{'X-Token':TOKEN},body:'{"do":"left"}'}).catch(()=>{})});      // closed with a job waiting: it comes off the cutter. A refresh asks again in time
 async function sawMachine(r){
-  const was=M; M=r; machinePanel(); if(was&&BUSYSTATES.includes(was.state)&&!BUSYSTATES.includes(r.state)&&!r.pretend&&['finished','stopped','cancelled','failed'].includes(r.state)){const n=S.history.length; await freshBed(await call('/state')); if(S.history.length>n) say('ok','The cut is written down on this sheet.',['Say how it came out under Sheet > Cuts on this sheet.'])}
+  const was=M; M=r; machinePanel(); if(was&&BUSYSTATES.includes(was.state)&&!BUSYSTATES.includes(r.state)&&!r.pretend&&['finished','stopped','cancelled','failed'].includes(r.state)){const n=S.history.length; const now=await call('/state'); if(r.state!=='failed'||now.history.length!==n) await freshBed(now); /* it checks the job again, which would wipe the reason off the message bar */ if(S.history.length>n) say('ok','The cut is written down on this sheet.',['Say how it came out under Sheet > Cuts on this sheet.'])}
   if(was&&was.no===r.no&&was.state!==r.state&&r.state==='failed') say('bad',r.log[r.log.length-1]?.text||'The job wasn\'t cut.');
   clearTimeout(seeing); if(r.connected) seeing=setTimeout(async()=>{try{sawMachine(await call('/machine'))}catch(e){oops(e)}},BUSYSTATES.includes(r.state)?400:1500);
 }
+let shots=[];
+function pace(cam){                                  // the live view's speed, over its last few pictures
+  if(!cam) shots=[]; else{if(shots.cam!==cam){shots=[]; shots.cam=cam} shots.push(performance.now()); if(shots.length>6) shots.shift()}
+  const s=shots.length>1?(shots[shots.length-1]-shots[0])/(shots.length-1)/1000:0; $('fps').textContent=s?`${(1/s).toFixed(1)} FPS`:'';
+}
 async function lookOn(){                             // the live view is one still after another
-  if(looking) return; looking=true; let bad=0; while(liveCam&&M?.connected&&bad<4){const cam=liveCam; if(BUSYSTATES.includes(M.state)) break; if(taking||M.busy&&M.busy!=='Looking'){await new Promise(r=>setTimeout(r,300)); continue} try{const r=await drive('look',{cam}), v=straighten(await photos(r),r.calib,cam==='main'?2:2); if(liveCam!==cam) continue; overlay=cam==='main'?{c:v,x:0,y:0,w:BED,h:BED}:{c:v,x:r.head.x+NEAR.x,y:r.head.y+NEAR.y,w:NEAR.w,h:NEAR.h}; awaited=null; bad=0; draw()}catch(e){if(++bad>3) oops(e); await new Promise(r=>setTimeout(r,500))}}
-  looking=false; if(bad>3) liveCam=''; if(!liveCam&&!taking) awaited=null; if(!liveCam||BUSYSTATES.includes(M?.state)) overlay=null; machinePanel(true); draw();
+  if(looking) return; looking=true; let bad=0; while(liveCam&&M?.connected&&bad<4){const cam=liveCam; if(BUSYSTATES.includes(M.state)) break; if(taking||M.busy&&M.busy!=='Looking'){await new Promise(r=>setTimeout(r,300)); continue} try{const r=await drive('look',{cam}), v=straighten(await photos(r),r.calib,cam==='main'?2:2); if(liveCam!==cam) continue; overlay=cam==='main'?{c:v,x:0,y:0,w:BED,h:BED}:{c:v,x:r.head.x+NEAR.x,y:r.head.y+NEAR.y,w:NEAR.w,h:NEAR.h}; awaited=null; bad=0; pace(cam); draw()}catch(e){if(++bad>3) oops(e); await new Promise(r=>setTimeout(r,500))}}
+  looking=false; pace(''); if(bad>3) liveCam=''; if(!liveCam&&!taking) awaited=null; if(!liveCam||BUSYSTATES.includes(M?.state)) overlay=null; machinePanel(true); draw();
 }
 // What the head and the finder are doing, on the bottom line. File > New shows the whole list in a box as well
 const DOING=['Parking the head','Taking the bed snapshot','Straightening the photo','Finding the sheet\'s edges','Finding the holes'];
@@ -212,7 +226,7 @@ async function fitSheet(){                            // -> was it found?
   await sheetDo({do:'outline',stock:q.map(p=>p.map(v=>R(v*BED/w,1)))}); return true;
 }
 async function findOnBed(){
-  if(adjusting()) return say('bad','Finish adjusting the sheet outline first.'); if(!await newSnapshot(true)) return; if(doc.shapes.some(s=>layerOf(s).role!=='stock')){commit({...doc,shapes:doc.shapes.filter(s=>layerOf(s).role==='stock')}); pick([])} try{await photo.decode()}catch{return say('bad','The new bed snapshot couldn\'t be opened.')} await doing(3); let seen=false; try{seen=await fitSheet()}catch(e){return oops(e)} if(!seen) return say('bad','The sheet\'s edges weren\'t found. Set them with Sheet > Adjust sheet outline.'); draw(); await doing(4); return findInPhoto();       // for a sheet just put in: a new photo and map, its outline fitted, and nothing else left on the bed
+  if(adjusting()) return say('bad','Finish adjusting the sheet outline first.'); if(!await newSnapshot(true)) return; if(keepOut().length){commit({...doc,shapes:doc.shapes.filter(s=>layerOf(s).role!=='keep')}); pick([])} try{await photo.decode()}catch{return say('bad','The new bed snapshot couldn\'t be opened.')} await doing(3); let seen=false; try{seen=await fitSheet()}catch(e){return oops(e)} if(!seen) return say('bad','The sheet\'s edges weren\'t found. Set them with Sheet > Adjust sheet outline.'); draw(); await doing(4); return findInPhoto();       // for a sheet just put in: a new photo and map, its outline fitted, and nothing else left on the bed
 }
 async function findInPhoto(){
   const w=Math.min(1525,photo.naturalWidth), k=BED/w, src=el('canvas',{width:w,height:w}), g=src.getContext('2d',{willReadFrequently:true}); g.drawImage(photo,0,0,w,w); const img={w,h:w,d:g.getImageData(0,0,w,w).data}, o={tol:28,slat:3,least:15}, rim=S.stock.map(p=>[p[0]/k,p[1]/k]); let got=null;
@@ -228,7 +242,7 @@ async function findInPhoto(){
 
 // ------------------------------------------------ right-click on the bed: send the head there, to see where the red dot lands
 const spot=el('div',{className:'menu',id:'spot',hidden:true}); document.body.append(spot); const unspot=()=>spot.hidden=true;
-canvas.addEventListener('contextmenu',e=>{
+canvas.addEventListener('contextmenu',e=>{ if(turned){turned=false; return}
   if(aiming||lesson) return; const p=mm(e).map(v=>R(v,2)); if(p.some(v=>v<0||v>BED)) return unspot(); const why=!M?.connected?'Connect to the cutter first':BUSYSTATES.includes(M.state)||M.busy?'Not while the cutter is busy':'';
   spot.replaceChildren(el('button',{disabled:!!why,title:why||'The head goes up, then moves so the red dot lands here',onclick:()=>{unspot(); canvas.focus({preventScroll:true}); jog({to:p})}},el('span',{textContent:'Move to here'}),el('kbd',{textContent:`X ${R(p[0],1)}  Y ${R(p[1],1)}`})),...(sel.length?[el('button',{title:'Fill the view with the selection',onclick:()=>{unspot(); canvas.focus({preventScroll:true}); zoomSel()}},el('span',{textContent:'Zoom to selection'}),el('kbd',{textContent:'Ctrl+Shift+E'}))]:[]));
   spot.hidden=false; spot.style.left=Math.min(e.clientX,innerWidth-spot.offsetWidth-6)+'px'; spot.style.top=Math.min(e.clientY,innerHeight-spot.offsetHeight-6)+'px';

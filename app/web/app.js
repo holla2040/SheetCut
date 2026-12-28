@@ -63,11 +63,12 @@ const geoId=g=>{let i=geoIds.get(g); if(!i) geoIds.set(g,i='g'+geoNext++); retur
 const layerOf=s=>doc.layers.find(l=>l.id===s.layer)||doc.layers[0];
 const shape=id=>doc.shapes.find(s=>s.id===id);
 const picked=()=>{const m=new Map(doc.shapes.map(s=>[s.id,s])); return sel.map(i=>m.get(i)).filter(Boolean)};
-const visible=s=>layerOf(s).show, unlocked=s=>visible(s)&&!layerOf(s).lock&&!s.lock, editable=s=>unlocked(s)&&(s.layer===active||layerOf(s).role==='stock');      // only what's on the layer you're on can be picked
+const visible=s=>layerOf(s).show, unlocked=s=>visible(s)&&!layerOf(s).lock&&!s.lock, editable=s=>unlocked(s)&&(s.layer===active||layerOf(s).role==='stock'||across||sel.includes(s.id));      // only what's on the layer you're on can be picked, unless it's an Alt drag. What's picked already can be grabbed
+let across=false;                                   // during an Alt drag: pick from every layer that's showing and not locked
 const newShape=(t,more)=>({id:ids++,t,m:[1,0,0,1,0,0],layer:active,group:[],...more});
 const pathShape=(paths,more={})=>newShape('path',{geo:{paths},...more});
 const selBox=()=>G.joinBox(picked().map(boxOf));
-const family=s=>s.group.length?doc.shapes.filter(o=>o.group[0]===s.group[0]&&editable(o)).map(o=>o.id):[s.id];
+const family=s=>s.group.length?doc.shapes.filter(o=>o.group[0]===s.group[0]&&unlocked(o)).map(o=>o.id):[s.id];
 
 const NOPIERCE={pierces:[],soft_len:0,soft_speed:5,soft_height:0};
 const keepLayer=()=>({id:'keep',name:'Keep out',color:'#ff3b30',...DEFAULTS,role:'keep'});      // every drawing has one
@@ -139,11 +140,14 @@ async function save(as,overwrite=false){                // savedAs = the job thi
   }catch(e){oops(e)}
 }
 const leave=async()=>doc===saved||!doc.shapes.some(s=>!['stock','done'].includes(layerOf(s).role))||(await ask('Leave this drawing?','It has changes that aren\'t saved.',[],[['Leave it','y'],['Go back','']]))?.button==='y';
-async function openJob(name){try{const r=await call('/job',{name}); unpack(r.doc); jobName=savedAs=name; changed(); wholeBed()}catch(e){oops(e)}}
+async function openJob(name){try{const r=await call('/job',{name}), areas=doc.shapes.filter(s=>layerOf(s).role==='keep'); unpack(r.doc);
+    if(areas.length){const id=doc.layers.find(l=>l.role==='keep').id; doc={...doc,shapes:[...doc.shapes.filter(s=>layerOf(s).role!=='keep'),...areas.map(s=>({...s,id:ids++,layer:id}))]}; saved=doc}      // they're about the sheet on the bed, so they stay, and replace the job's own
+    jobName=savedAs=name; changed(); wholeBed()}catch(e){oops(e)}}
 async function browse(){
   try{const r=await call('/jobs'); if(!r.jobs.length) return say('','No saved jobs yet. Open drawing brings in DXF, SVG, LightBurn, Illustrator and PDF files.');
-    const v=await ask('Open a saved job','',[{id:'n',label:'Job',type:'select',wide:true,value:r.jobs[0].name,options:r.jobs.map(j=>[`${j.name}  (${new Date(j.time*1000).toLocaleString()}${j.gcode?'':', no G-code'})`,j.name])}],[['Open','ok'],['Cancel','']]);
-    if(v&&await leave()) openJob(v.n)}catch(e){oops(e)}
+    const list=el('div',{id:'jobList',className:'wide'},...r.jobs.map(j=>el('button',{value:j.name,title:j.gcode?'':'No G-code yet'},el('span',{textContent:j.name}),el('small',{textContent:new Date(j.time*1000).toLocaleString([],{dateStyle:'medium',timeStyle:'short'})}))));
+    const p=ask('Open a saved job','',[],[['Cancel','']],list); $('db').firstChild.className=''; list.firstChild.focus(); const v=await p;      // a click on a row opens it
+    if(v&&await leave()) openJob(v.button)}catch(e){oops(e)}
 }
 const bytesOf=b=>{const u=new Uint8Array(b), out=[]; for(let i=0;i<u.length;i+=32768) out.push(String.fromCharCode(...u.subarray(i,i+32768))); return out.join('')};       // one character per byte
 async function openFile(f){if(lesson) return say('','Leave the lesson first, then open your file.');

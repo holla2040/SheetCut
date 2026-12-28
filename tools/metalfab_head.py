@@ -234,15 +234,25 @@ class Head(Cutter):
         self.ask("PUT", PARAM, {"type": "fill_light"}, {"action": "set_bri", "idx": idx, "value": value})
 
     def fetch(self, name, kind=5):
-        if self.files is None:
-            self.files = Link(self.ip, self.port, "file_stream", self.link.ident)
+        """A file from the cutter. It hangs up on a file connection that has been idle, so an old one isn't reused, and a failed try gets a fresh one."""
         info = lambda link, method, url, params=None, data=None, timeout=15: self.ask(method, url, params, data, timeout)
-        try:
-            return download(self.link, self.files, name, filetype=kind, ask=info)
-        except (RuntimeError, OSError, KeyError, ValueError) as e:
-            self.files.s.close()
-            self.files = None
-            raise JobError(f"the photo didn't arrive: {e}") from None
+        for left in (2, 1, 0):
+            try:
+                if self.files and time.time() - getattr(self.files, "used", 0) > 5:
+                    self.files.s.close()
+                    self.files = None
+                if self.files is None:
+                    self.files = Link(self.ip, self.port, "file_stream", self.link.ident)
+                got = download(self.link, self.files, name, filetype=kind, ask=info)
+                self.files.used = time.time()
+                return got
+            except (RuntimeError, OSError, KeyError, ValueError) as e:
+                if self.files:
+                    self.files.s.close()
+                self.files = None
+                if not left:
+                    raise JobError(f"the photo didn't arrive: {e}") from None
+                time.sleep(0.5)
 
     def snap(self, cam="main"):
         """One still, with everything as it is. The head must be resting, but nothing is moved."""

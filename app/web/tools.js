@@ -52,7 +52,7 @@ const drawing={
   draw(px){if(!this.on) return; if(!this.none()){const s=this.make(); drawPaths(geoOf(s).paths.map(q=>G.mapPath(q,s.m)),px); this.across?.(px)} Sizer.show(this.sizes())}};
 // ------------------------------------------------ tools
 const TOOLS={
-select:{name:'Select',key:'v',hint:'Drag to move. Corners scale, sides stretch, the round handle turns. Shift adds to the selection.',
+select:{name:'Select',key:'v',hint:'Drag to move. Corners scale, sides stretch, the round handle turns. Shift adds to the selection, Alt-drag a box picks from every visible layer. Right-click while dragging turns 90°.',
   items(){                                          // each selected shape or group by itself, when there's more than one. Tiny ones on the screen have no handles, or you couldn't grab the shape
     const seen=new Set(), o=[]; if(sel.length<2) return o; const on=new Set(sel); for(const s of picked()) if(!seen.has(s.id)){const ids=family(s).filter(i=>on.has(i)); ids.forEach(i=>seen.add(i)); o.push({ids,box:G.joinBox(ids.map(i=>boxOf(shape(i))))})} return o.length>1?o.filter(q=>q.box&&Math.max(q.box.w,q.box.h)*view.k>=30):[]},
   handles(){const b=selBox(); return b?[...this.around(b),...this.items().flatMap(q=>this.around(q.box).map(h=>({...h,...q})))]:[]},      // the outer ones first, so they win where two sit on the same spot
@@ -60,7 +60,7 @@ select:{name:'Select',key:'v',hint:'Drag to move. Corners scale, sides stretch, 
   down(p,e){
     const h=!e.shiftKey&&this.handles().find(h=>near([h.x,h.y],p,8)); this.from=p; this.was=new Map(picked().map(s=>[s.id,s])); this.before=doc; this.box=selBox();
     if(h?.ids){this.was=new Map([...this.was].filter(([i])=>h.ids.includes(i))); this.box=h.box} if(h) return this.drag=h.turn?{do:'turn'}:{do:'scale',h};
-    const s=hitShape(...p); if(!s){this.drag={do:'band',keep:e.shiftKey?[...sel]:[]}; if(!e.shiftKey) pick([]); return}
+    const s=hitShape(...p); if(!s){this.drag={do:'band',all:e.altKey,keep:e.shiftKey?[...sel]:[]}; if(!e.shiftKey) pick([]); return}
     const f=e.altKey?[s.id]:family(s); if(e.shiftKey){pick(sel.includes(s.id)?sel.filter(i=>!f.includes(i)):[...sel,...f])} else if(!sel.includes(s.id)) pick(f); else {sel=[...sel.filter(i=>!f.includes(i)),...f]; panels()}
     this.was=new Map(picked().map(s=>[s.id,s])); this.box=selBox(); this.drag={do:'move',copy:e.ctrlKey||e.metaKey}},
   move(p,e){
@@ -70,11 +70,12 @@ select:{name:'Select',key:'v',hint:'Drag to move. Corners scale, sides stretch, 
     if(d.do==='move'){let dx=p[0]-this.from[0], dy=p[1]-this.from[1]; if(e.shiftKey) Math.abs(dx)>Math.abs(dy)?dy=0:dx=0; if(!e.altKey&&b){const [a,c]=snapBox({...b,x:b.x+dx,y:b.y+dy},this.was); if(!(e.shiftKey&&!dx)) dx+=a; if(!(e.shiftKey&&!dy)) dy+=c} else guides=[]; M=G.move(dx,dy); hint(`${R(dx,2)}, ${R(dy,2)} mm`)}
     if(d.do==='turn'){const a=q=>Math.atan2(q[0]-b.x-b.w/2,b.y+b.h/2-q[1])*180/Math.PI; let t=a(p); if(!e.altKey) t=round(t,e.shiftKey?15:1); M=G.turn(t,b.x+b.w/2,b.y+b.h/2); hint(`${R(t,1)}°`)}
     if(d.do==='scale'){const {i,j}=d.h, q=snapTo(p,this.was), fx=e.ctrlKey?b.x+b.w/2:b.x+b.w*(1-i), fy=e.ctrlKey?b.y+b.h/2:b.y+b.h*(1-j); let sx=i===.5||b.w<1e-6?1:(q[0]-fx)/(b.x+b.w*i-fx), sy=j===.5||b.h<1e-6?1:(q[1]-fy)/(b.y+b.h*j-fy); if(i!==.5&&j!==.5&&!e.shiftKey) sx=sy=Math.max(Math.abs(sx),Math.abs(sy)); if(Math.abs(sx)<1e-3||Math.abs(sy)<1e-3) return; M=G.about(fx,fy,sx,sy); hint(`${R(Math.abs(b.w*sx),2)} × ${R(Math.abs(b.h*sy),2)} mm`)}
-    doc={...this.before,shapes:this.before.shapes.map(s=>this.was.has(s.id)?xf(s,M):s)}; d.M=M; bar(); draw()},
+    doc={...this.before,shapes:this.before.shapes.map(s=>this.was.has(s.id)?xf(this.was.get(s.id),M):s)}; d.M=M; bar(); draw()},
+  quarter(p,e){const d=this.drag; if(d?.do!=='move') return false; const M=G.turn(90,...this.from); this.was=new Map([...this.was].map(([i,s])=>[i,xf(s,M)])); this.box=G.joinBox([...this.was.values()].map(boxOf)); d.moved=true; this.move(p,e); return true},      // the right button during a drag: a quarter turn about the spot you're holding
   up(p){
     const d=this.drag; this.drag=null; guides=[]; hint(); if(!d) return;
     if(d.do==='band'){if(d.moved){const [a,b]=[this.from,this.to], x0=Math.min(a[0],b[0]), x1=Math.max(a[0],b[0]), y0=Math.min(a[1],b[1]), y1=Math.max(a[1],b[1]), cross=b[0]<a[0];
-      const inn=doc.shapes.filter(s=>{if(!editable(s)) return false; const q=boxOf(s); if(!q) return false; if(q.x>=x0&&q.x+q.w<=x1&&q.y>=y0&&q.y+q.h<=y1) return true; return cross&&q.x<=x1&&q.x+q.w>=x0&&q.y<=y1&&q.y+q.h>=y0&&geoOf(s).paths.some(w=>{const f=G.flat(G.mapPath(w,s.m),.5); if(w.closed) f.push(f[0]); return f.some((c,k)=>k&&crosses(f[k-1],c,x0,y0,x1,y1))})}); pick([...d.keep,...inn.flatMap(family)])} this.to=null; draw(); return}
+      across=d.all; const inn=doc.shapes.filter(s=>{if(!editable(s)) return false; const q=boxOf(s); if(!q) return false; if(q.x>=x0&&q.x+q.w<=x1&&q.y>=y0&&q.y+q.h<=y1) return true; return cross&&q.x<=x1&&q.x+q.w>=x0&&q.y<=y1&&q.y+q.h>=y0&&geoOf(s).paths.some(w=>{const f=G.flat(G.mapPath(w,s.m),.5); if(w.closed) f.push(f[0]); return f.some((c,k)=>k&&crosses(f[k-1],c,x0,y0,x1,y1))})}); across=false; pick([...d.keep,...inn.flatMap(family)])} this.to=null; draw(); return}
     if(!d.moved){draw(); return} const next=doc; doc=this.before; if(d.copy&&d.do==='move'){const more=copies([...this.was.values()]).map(s=>xf(s,d.M)); add(more)} else commit(next)},
   cancel(){if(this.drag&&this.drag.moved&&this.drag.do!=='band'){doc=this.before; this.drag=null; guides=[]; hint(); panels(); draw(); return true} if(sel.length){pick([]); return true}},
   dbl(p){const s=hitShape(...p); if(s){pick([s.id]); if(s.t==='text'){$('words')?.focus(); $('words')?.select()} else useTool('node')}},
@@ -315,7 +316,8 @@ $('file').onchange=async()=>{const f=[...$('file').files]; $('file').value=''; f
 
 // ------------------------------------------------ mouse and keys
 let panning=null;
-canvas.addEventListener('pointerdown',e=>{canvas.focus({preventScroll:true}); canvas.setPointerCapture(e.pointerId); if(e.button===1||space||(e.button===0&&apart)){panning=[e.clientX,e.clientY,view.x,view.y]; e.preventDefault(); return} if(e.button===0){if(player) endPreview(); tool.down(mm(e),e)}});
+let turned=false; canvas.addEventListener('mousedown',e=>{if(e.button===2&&e.buttons&1&&!player&&!apart&&!panning&&tool.quarter?.(mm(e),e)) turned=true});      // turned: that right click opens no menu
+canvas.addEventListener('pointerdown',e=>{turned=false; canvas.focus({preventScroll:true}); canvas.setPointerCapture(e.pointerId); if(e.button===1||space||(e.button===0&&apart)){panning=[e.clientX,e.clientY,view.x,view.y]; e.preventDefault(); return} if(e.button===0){if(player) endPreview(); tool.down(mm(e),e)}});
 canvas.addEventListener('pointermove',e=>{const p=mm(e); $('where').textContent=`X ${p[0].toFixed(1)}  Y ${p[1].toFixed(1)} mm`; if(panning){whole=false; view.x=panning[2]-(e.clientX-panning[0])/view.k; view.y=panning[3]-(e.clientY-panning[1])/view.k; draw(); return} if(!player&&!apart) tool.move(p,e)});
 const release=e=>{if(panning){panning=null; return} if(e.button===0&&!player&&!apart) tool.up(mm(e),e)}; canvas.addEventListener('pointerup',release); canvas.addEventListener('pointercancel',()=>{panning=null; tool.cancel?.()});
 canvas.addEventListener('dblclick',e=>{if(!player&&!apart) tool.dbl?.(mm(e),e)}); canvas.addEventListener('contextmenu',e=>e.preventDefault()); canvas.addEventListener('auxclick',e=>e.preventDefault());

@@ -71,6 +71,7 @@ Bottom right, under **Machine control**, with **MetalFab** picked. Type its addr
 - **A different firmware** than the one this was written for asks you once before loading.
 - **Restarting SheetCut:** the page reloads by itself, keeps your drawing, and connects again.
 - **Bed photo correction:** `jobs/camera.json` holds `scale`, `x` and `y`, measured from holes at known positions. The photo shows a spot at p mm at p + (x, y) + scale × (p − 305). Without the file, the photo is only good to about 3 mm.
+- Closing the browser takes a waiting job off the cutter after about 5 seconds. A refresh doesn't, and a cut that's running carries on.
 - Closing SheetCut takes a waiting job off the cutter; that hasn't been tried on Windows yet, so look at the machine. A cut that's running carries on, and goes on the map as "how it ended isn't known".
 
 ## Sheets
@@ -80,9 +81,9 @@ The map belongs to the sheet on the bed: its outline, its snapshot and every cut
 - **Sheet > New sheet** starts an empty map.
 - **The Already cut layer** shows what has been cut from this sheet. Pick the layer, select a cut and press Delete to take it off, for a job that didn't really cut. Select all takes them all. Undo puts them back. Cuts can't be moved.
 - **Real cuts are added by themselves** when they end. A cut that was stopped partway counts as all cut. **Cuts on this sheet** is where you say how one came out. **Remove from the map** there takes one off, for a job that didn't really cut.
-- **Find the holes in the sheet** is for a sheet you just put in. It parks the head, takes a new bed snapshot, clears the old cuts and everything drawn, fits the outline to the sheet, and puts what it finds on the **Keep out** layer, where you can correct it. If the outline is off, correct it with **Adjust sheet outline**. The snapshot is only good to a few mm, so a margin is added. Holes in the lights' reflection can be missed: draw those yourself.
-- **Keep out areas:** click the **Keep out** layer and draw round the area with any drawing tool, such as Freehand. **Fit on stock** stays out of it, and a part placed over it gets a warning. It belongs to the drawing, not the sheet.
-- **Calibrate the height sensor** with the button left of ▶ in Machine control. A plus follows the mouse, green over solid metal and red near a hole or an edge. Click, and the head goes there and calibrates. The button is gray until then, green while the cutter says it's calibrated, and red if the last try failed. Click it to try again. **File > New** clears it, because a new sheet needs a new calibration. The cutter seems to forget it when it's switched off. Without it a job would stop at its first cut with error E104, so ▶ stays off until the button is green.
+- **Find the holes in the sheet** is for a sheet you just put in. It parks the head, takes a new bed snapshot, clears the old cuts and the Keep out layer but leaves your parts, fits the outline to the sheet, and puts what it finds on the **Keep out** layer, where you can correct it. If the outline is off, correct it with **Adjust sheet outline**. The snapshot is only good to a few mm, so a margin is added. Holes in the lights' reflection can be missed: draw those yourself.
+- **Keep out areas:** click the **Keep out** layer and draw round the area with any drawing tool, such as Freehand. **Fit on stock** stays out of it, and a part placed over it gets a warning. Opening a saved job keeps the areas you have now; if there are none, it brings its own.
+- **Calibrate the height sensor** with the button left of ▶ in Machine control. A plus follows the mouse, green over solid metal and red near a hole or an edge. Click, and the head goes there and calibrates. It leaves a plus on the **Guides** layer at that spot, replacing the last one. The button is gray until then, green while the cutter says it's calibrated, and red if the last try failed. Click it to try again. **File > New** clears it, because a new sheet needs a new calibration. The cutter seems to forget it when it's switched off. Without it a job would stop at its first cut with error E104, so ▶ stays off until the button is green. It's also off while the air is more than 5 PSI from what the job wants. The pressure is green in range, and red and blinking when it's off. The lid is green when it's closed, and red and blinking when it's open. Point at ▶ to see why it's off.
 - **Move to here:** right-click a spot on the bed, and the head goes there, so you can see whether the red dot lands where the map says. **Zoom to selection** is on the same menu when something is selected.
 
 ## Finding things
@@ -101,6 +102,8 @@ The map belongs to the sheet on the bed: its outline, its snapshot and every cut
 | Start a new sheet, its outline, its holes | Sheet menu |
 | Exact size while drawing | Click and move, press **Tab**, type the sizes, press **Enter**. Hold Shift for a square |
 | Exact size and position | Boxes along the top. They take sums and inches: `100/3`, `1.5in`, `3/8"` |
+| Select across layers | Hold **Alt** and drag a box, starting on an empty spot. It takes everything on every visible layer, Keep out and Already cut included. Hide or lock a layer to leave it out |
+| Turn while dragging | Keep the left button down and click the right one. Each click turns what you're dragging 90° clockwise |
 | Pan and zoom | Hold Space or the middle button and drag; wheel to zoom |
 
 **The bed shows three lines:** your drawing in its layer color, the jogs between cuts in dashed magenta with arrows for the direction, and the path the laser really takes, lead-in included, in bright green. An arrow marks the side each lead-in is on; zoom in and it becomes the real lead-in. A white dot marks where the first cut starts. **Hide path** at the top turns the path and jogs off. The jog from wherever the head is parked to the first cut isn't shown, because the head can be anywhere when you press the button.

@@ -374,6 +374,8 @@ class Handler(BaseHTTPRequestHandler):
             return m.snapshot(q.get("park") is not False)
         elif do == "look":
             return m.look(q["cam"])
+        elif do == "left":
+            m.left()
         elif do == "cancel":
             m.cancel()
         elif do == "load":
@@ -410,7 +412,10 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/state":
                 return self.reply(200, dict(self.bed.info(), materials=materials(), bed=g.BED, max_psi=g.MAX_PSI, version=3, here=self.here()))
             if path == "/machine":
-                return self.reply(200, self.cutter.info()) if self.here() else self.away()
+                if not self.here():
+                    return self.away()
+                self.cutter.asked = time.time()
+                return self.reply(200, self.cutter.info())
             if path == "/machine.jpg":
                 q = dict(p.split("=", 1) for p in self.path.partition("?")[2].split("&") if "=" in p)
                 return self.reply(200, self.cutter.photo(q["key"], int(q["n"])), "image/jpeg") if self.here() else self.away()
