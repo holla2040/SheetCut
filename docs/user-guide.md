@@ -94,7 +94,7 @@ The map belongs to the sheet on the bed: its outline, its snapshot and every cut
 | Edit points, trim, choose where a cut starts, measure | N, X, K, M |
 | Align, space out, flip, turn, grid and ring of copies | Arrange menu |
 | Weld, subtract, offset, round corners, stencil bridges, join ends | Shape menu |
-| Pack parts onto the metal that's left | **Fit on stock** |
+| Pack parts onto the metal that's left | **Fit on stock**. A group is placed as one part, and nothing goes between its shapes |
 | Text along a line, today's date | Shape menu |
 | One copy per row of a list | **Arrange > Fill text from a list** |
 | Try speeds, powers, heights, focus or air on scrap | Test menu |
