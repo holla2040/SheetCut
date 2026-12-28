@@ -89,24 +89,16 @@ async function carryOut(c){
   try{if(!Object.hasOwn(DO,c.tool)) no('this window is from an older version; ask the user to reload it'); if(!READS.includes(c.tool)) ready(); const r=await DO[c.tool](c.args); if(doc!==before&&!READS.includes(c.tool)&&c.tool!=='undo') byAI.add(doc); return {id:c.id,...(r.jpeg?r:{result:r})}}
   catch(e){return {id:c.id,error:e.message||String(e)}} finally{badge()}
 }
-function badge(busy){const b=$('ai'); b.hidden=!on; b.className=busy?'busy':''; b.textContent=busy?`AI: ${last}…`:'AI allowed'; b.title=(last?`Last request: ${last}. `:'')+'Click to stop assistants working on this drawing.'}
-function off(why){on=false; sessionStorage.removeItem('metalfab-ai'); badge(); menuState(); if(why) say('',why)}
+function badge(busy){const b=$('ai'); b.hidden=!busy; b.className='busy'; b.textContent=`AI: ${last}…`; b.title='An AI assistant is working on this drawing'}
 let round=0;
 async function listen(){
-  const mine=++round; let take=true, done; on=true; sessionStorage.setItem('metalfab-ai','1'); badge(); menuState();
+  const mine=++round; let take=true, done; on=true;
   while(on&&mine===round){
-    let r; try{r=await call('/assistant',{window:me,take,done})}catch(e){if(e.message==='not allowed') return off('SheetCut was restarted. Reload this page, then allow AI assistants again.'); await new Promise(r=>setTimeout(r,2000)); continue}
-    take=false; done=undefined; if(mine!==round) return; if(r.gone) return on&&off('AI assistants now work on another SheetCut window, not this one.'); if(r.call) done=await carryOut(r.call);
+    let r; try{r=await call('/assistant',{window:me,take,done})}catch(e){if(e.message==='not allowed'){on=false; return}       // restarted: the page reloads itself
+      await new Promise(r=>setTimeout(r,2000)); continue}
+    take=false; done=undefined; if(mine!==round) return; if(r.gone){on=false; return}                       // another window has it now, until this one is clicked again
+     if(r.call) done=await carryOut(r.call);
   }
-  if(done) call('/assistant',{window:me,done,leave:!on}).catch(()=>{});
 }
-function stop(){off('AI assistants can\'t reach this drawing now.'); call('/assistant',{window:me,leave:true}).catch(()=>{})}
-async function toggle(){
-  if(on) return stop();
-  const url=`http://localhost:${location.port}/mcp`, r=await ask('Allow AI assistants (MCP)','An assistant on the computer that runs SheetCut can then see and change this drawing. Each change is one Undo. It can\'t save, change a material, or load a job. Review any cut settings it changes.',
-    [{id:'u',label:'MCP address',type:'text',value:url,wide:true},{id:'c',label:'To add it to Claude Code, run this once',type:'text',value:`claude mcp add --transport http sheetcut ${url}`,wide:true}],[['Allow','ok'],['Cancel','']]);
-  if(r) listen();
-}
-$('ai').onclick=stop;
-return {toggle,isOn:()=>on,start(){if(sessionStorage.getItem('metalfab-ai')) listen()},carryOut};
+return {start(){addEventListener('focus',()=>on||listen()); listen()},carryOut};
 })();

@@ -7,17 +7,18 @@ Given the address 127.0.0.1 it talks to the practice cutter instead, to try all 
 """
 import ipaddress
 import json
+import subprocess
+import sys
 import threading
 import time
 from pathlib import Path
 
 import metalfab_gcode as g
-from metalfab_head import FIRMWARE, STEP, Head
+from metalfab_head import FIRMWARE, PARK, STEP, Head
 from metalfab_load import KPA_TO_PSI, RESTING  # noqa: F401
 from runner import BUSY, Runner
 
 PORT = 28900
-TICKS = ("focus", "nozzle", "sheet", "lid", "studio")      # what the app can't see, ticked by hand for every load
 
 
 def address(text):
@@ -29,6 +30,32 @@ def address(text):
     if not ip.is_private or ip.is_unspecified or ip.is_multicast or ip.is_link_local:
         raise g.JobError("that address isn't on your own network")
     return str(ip)
+
+
+def studio_open():
+    """xTool Studio on this PC would talk to the cutter at the same time. It can't be seen on another PC."""
+    if sys.platform != "win32":
+        return False
+    try:
+        out = subprocess.run(["tasklist", "/FO", "CSV", "/NH"], capture_output=True, text=True, errors="replace", timeout=10, creationflags=subprocess.CREATE_NO_WINDOW, check=True).stdout
+    except (OSError, subprocess.SubprocessError):
+        raise g.JobError("couldn't tell whether xTool Studio is closed") from None
+    return '"xtool studio.exe"' in out.lower()
+
+
+def corrected(calib, fix):
+    """The cutter's own bed calibration, put right with what was measured on this machine: the photo shows a spot at p mm
+    at p + (x, y) + scale * (p - 305). Only the matrix changes, so the page straightens photos as before."""
+    s, x, y = (float(fix[k]) for k in ("scale", "x", "y"))
+    if abs(s) > 0.03 or max(abs(x), abs(y)) > 10:
+        raise ValueError("that's too much to be a correction")
+    k = calib["work_w"] / g.BED
+    tx, ty = ((v - s * g.BED / 2) * k for v in (x, y))
+    out = dict(calib)
+    for r in "123":
+        a, b, c = (calib[f"h{r}{n}"] for n in "123")
+        out.update({f"h{r}1": a * (1 + s), f"h{r}2": b * (1 + s), f"h{r}3": a * tx + b * ty + c})
+    return out
 
 
 class Machine(Runner):
@@ -140,11 +167,14 @@ class Machine(Runner):
             self.hold.release()
 
     def move(self, q):
-        """The page sends clear=true only while its "I'm at the machine" box is ticked."""
-        if q.get("clear") is not True:
-            raise g.JobError("tick the box first: someone has to be at the machine, with the bed clear")
+        """One step, park, or straight to a spot. The lid, alarms and whether the cutter is busy are checked before every part of it."""
         if q.get("park"):
             at = self._alone("moving", lambda c: c.park())
+        elif "to" in q:                 # where a close-up was aimed
+            x, y = q["to"]
+            if any(not isinstance(v, (int, float)) or isinstance(v, bool) for v in (x, y)):
+                raise g.JobError("where to?")
+            at = self._alone("moving", lambda c: c.go(x, y, PARK))
         else:
             mm = q["mm"]
             if not isinstance(mm, (int, float)) or isinstance(mm, bool):
@@ -153,10 +183,7 @@ class Machine(Runner):
         self.now["head"] = at
         return dict(head=at)
 
-    def snapshot(self, park, clear):
-        if park and clear is not True:
-            raise g.JobError("tick the box first: someone has to be at the machine, with the bed clear")
-
+    def snapshot(self, park):
         def work(c):
             stills = c.bed_snapshot(park, lambda t: setattr(self, "busy", t))
             self.now["head"] = c.where()
@@ -197,18 +224,26 @@ class Machine(Runner):
                 float(c.calib[cam]["h11"])
             except (ValueError, KeyError, TypeError):
                 raise g.JobError("the cutter's camera calibration couldn't be read") from None
+            if cam == "main" and not self.pretend:
+                try:
+                    c.calib[cam] = corrected(c.calib[cam], json.loads(self.conf.with_name("camera.json").read_text(encoding="utf8")))
+                except FileNotFoundError:
+                    pass
+                except (OSError, ValueError, KeyError, TypeError) as e:
+                    self.say(f"The bed photo wasn't corrected: jobs/camera.json couldn't be used ({e})")
         return c.calib[cam]
 
     # ---- a job
-    def load_job(self, data, psi, about, ticks):
-        need = [*TICKS, *(["firmware"] if self.now.get("firmware") != FIRMWARE else []), *(["notes"] if about.get("warnings") else [])]
-        if any(ticks.get(k) is not True for k in need):
-            raise g.JobError("tick everything on the list first")
+    def load_job(self, data, psi, about, other_firmware=False):
+        if self.now.get("firmware") != FIRMWARE and other_firmware is not True:
+            raise g.JobError(f"the cutter's software is {self.now.get('firmware') or 'unknown'}, and this was only tried on {FIRMWARE}")
+        if not self.pretend and studio_open():
+            raise g.JobError("xTool Studio is open on this PC. Close it first")
 
         def begin(c):
             self.saw(c, *c.status())
-            if self.now.get("lid") == "open":
-                raise g.JobError("the lid is open")
+            if self.now.get("lid") != "closed":
+                raise g.JobError("the lid is open" if self.now.get("lid") == "open" else "the cutter didn't say whether its lid is closed")
             g.check(data)
             self.job = dict(about)
             c.close()                       # the job has its own connection

@@ -10,14 +10,14 @@ const settled=()=>made&&!textNow.size&&!checking, oneTag=()=>settled()&&made.par
 // Each step: what the card says, what glows, how it knows it's done, and what "Show me" does.
 const button=id=>({target:()=>$(id),show:()=>$(id).click()});
 const STEPS={
-load:{n:1,title:'This is a sheet of steel, from above',body:'The orange lines are where the laser will cut: a name tag that says BOB. Press Load to send it to the practice cutter.',...button('pLoad'),done:()=>state()==='ready'&&'press'},
+load:{n:1,title:'This is a sheet of steel, from above',body:'The orange lines are where the laser will cut: a name tag that says BOB. Press ▶ to send it to the practice cutter.',...button('pLoad'),done:()=>state()==='ready'&&'press'},
 press:{n:1,title:'Loaded, but nothing is cutting yet',body:'Press the round button. On the real machine, this button is on the machine. Only it starts a cut.',...button('pPress'),done:()=>state()==='cutting'?'cut':state()==='finished'&&'fell'},
 cut:{n:1,title:'Cutting',body:'The laser goes right through the steel. It cuts the insides first and the outside of the tag last, so the tag stays put until the end.',done:()=>state()==='finished'&&'fell'},
 fell:{n:2,enter:()=>Loose.show({fall:true}),ready:()=>apart&&Loose.done(),title:'The middles fell out',body:'The middles of the B, the O and the B were cut all the way round. Nothing was holding them.',next:['Fix it','bridge']},
 bridge:{n:3,enter:()=>{Loose.hide(); pick([words])},title:'Hold the middles in place',body:'A stencil bridge is a thin strip of metal left between a middle and the tag. In the panel on the right, type 2 for Stencil bridge and press Enter.',target:()=>label('Stencil bridge'),
   show:()=>{const i=label('Stencil bridge').querySelector('input'); i.value='2'; i.dispatchEvent(new Event('change'))},done:()=>sensible()&&oneTag()&&'load2',
   check:()=>!text().p.bridge||!settled()?'':text().p.bridge>4?'That\'s so wide it covers the letters. Try 2.':sensible()&&oneTag()?'':'That\'s too thin to hold anything. Try 2.'},
-load2:{n:4,enter:()=>pick([]),title:'See the strips?',body:'The line at the bottom now says 1 part. Before, it was 6: the tag and five loose middles. Load it again.',...button('pLoad'),done:()=>state()==='ready'&&'press2'},
+load2:{n:4,enter:()=>pick([]),title:'See the strips?',body:'The line at the bottom now says 1 part. Before, it was 6: the tag and five loose middles. Press ▶ again.',...button('pLoad'),done:()=>state()==='ready'&&'press2'},
 press2:{n:4,title:'Ready again',body:'Press the round button to cut it.',...button('pPress'),done:()=>state()==='cutting'?'cut2':state()==='finished'&&'good'},
 cut2:{n:4,title:'Cutting',body:'Same tag, but this time each middle keeps its strip.',done:()=>state()==='finished'&&'good'},
 good:{n:4,enter:()=>Loose.show({fall:true}),ready:()=>apart&&Loose.done(),title:'A whole tag',body:'The letters dropped out and the middles stayed. Now make it yours.',next:['Put your name on it','name']},
@@ -45,7 +45,7 @@ function card(){
   else{row.append(b('Leave',()=>leaveLesson(false))); if(s.show) row.append(b('Show me',showMe,{id:'showMe'})); if(s.next) row.append(b(s.next[0],()=>go(s.next[1]),{className:'main',id:'nextStep',disabled:!!s.ready&&!s.ready()}))}
   $('coach').replaceChildren(el('h2',{textContent:s.title}),el('p',{textContent:s.body}),el('p',{className:'bad',id:'coachBad',hidden:true}),row); $('coach').hidden=false;
 }
-function go(to){step=to; wrong=''; const s=STEPS[to]; $('pShape').open=$('pPractice').open=true; s.enter?.(); $('pPractice').classList.toggle('off',!['load','press','cut'].includes(to.replace('2',''))); card(); dress(); s.target?.()?.scrollIntoView({block:'nearest'})}
+function go(to){step=to; wrong=''; const s=STEPS[to]; $('pShape').open=true; s.enter?.(); $('pPractice').classList.toggle('off',!['load','press','cut'].includes(to.replace('2',''))); card(); dress(); s.target?.()?.scrollIntoView({block:'nearest'})}
 function dress(){                                    // only what this step needs can be used, and it glows
   if(!lesson) return; const t=STEPS[step].target?.(); for(const e of document.querySelectorAll('.target')) if(e!==t) e.classList.remove('target'); t?.classList.add('target');
   for(const l of $('shapeBody').querySelectorAll('label')) l.inert=l!==t; for(const id of ['pLoad','pPress']) $(id).inert=$(id)!==t;
@@ -63,7 +63,7 @@ async function showMe(){
 
 // ------------------------------------------------ in and out
 async function start(){
-  if(lesson) return; if(M?.connected) return say('bad','Disconnect the real cutter first, in the panel on the right. Lessons only use the practice cutter.');
+  if(lesson) return; if(M?.connected) return say('bad','Disconnect the real cutter first, at the bottom right. Lessons only use the practice cutter.');
   while(textNow.size) await wait(30); if(player) endPreview(); Loose.hide(); useTool('select');
   const key=[...crypto.getRandomValues(new Uint8Array(12))].map(v=>v.toString(16).padStart(2,'0')).join('');
   let geo; try{geo=await textGeo({font:fontList.includes('Arial')?'Arial':fontList[0],size:SIZE,spacing:gap(SIZE),line:1.2,align:'left',bend:0,bridge:0,text:'BOB'}); await call('/lesson',{key,do:'info'})}catch(e){return oops(e)}
@@ -90,9 +90,9 @@ async function leaveLesson(keep){
 function steel(){const g=ctx.createLinearGradient(205,235,405,345); g.addColorStop(0,'#d3d9de'); g.addColorStop(.5,'#bfc7ce'); g.addColorStop(1,'#d0d6db'); ctx.fillStyle=g; ctx.fillRect(205,235,200,110)}
 function note(title,body){$('coach').replaceChildren(el('h2',{textContent:title}),el('p',{textContent:body}),el('div',{className:'row'},el('button',{textContent:'OK',className:'main',onclick:()=>{$('coach').hidden=true}}))); $('coach').hidden=false; $('coach').dataset.kind='note'}
 function welcome(){
-  if(lesson||!S) return; const c=$('coach'), empty=!doc.shapes.some(s=>!['stock','guide'].includes(layerOf(s).role)), on=empty&&!localStorage.getItem('sheetcut-welcome'); if(c.dataset.kind==='note'&&!c.hidden) return;
+  if(lesson||!S) return; const c=$('coach'), empty=!doc.shapes.some(s=>!['stock','guide'].includes(layerOf(s).role)), on=empty&&(c.dataset.kind==='welcome'&&!c.hidden||!localStorage.getItem('sheetcut-welcome')); if(c.dataset.kind==='note'&&!c.hidden) return;
   if(!on){if(c.dataset.kind==='welcome'){c.hidden=true; c.dataset.kind=''} return} if(c.dataset.kind==='welcome'&&!c.hidden) return; c.dataset.kind='welcome';
-  c.replaceChildren(el('h2',{textContent:'New here?'}),el('p',{textContent:'Cut your first part on the practice cutter. It takes a few minutes, and nothing real is cut.'}),el('div',{className:'row'},el('button',{textContent:'No thanks',onclick:()=>{localStorage.setItem('sheetcut-welcome','seen'); c.hidden=true}}),el('button',{textContent:'Cut your first part',className:'main',onclick:()=>{c.dataset.kind=''; start()}}))); c.hidden=false;
+  c.replaceChildren(el('h2',{textContent:'New here?'}),el('p',{textContent:'Cut your first part on the practice cutter. It takes a few minutes, and nothing real is cut.'}),el('div',{className:'row'},el('button',{textContent:'No thanks',onclick:()=>{localStorage.setItem('sheetcut-welcome','seen'); c.hidden=true}}),el('button',{textContent:'Cut your first part',className:'main',onclick:()=>{c.dataset.kind=''; start()}}))); c.hidden=false; localStorage.setItem('sheetcut-welcome','seen');      // offered once; after that it's in the Help menu
 }
 addEventListener('resize',()=>{if(lesson) frame()});
 return {start,steel,welcome,at:()=>step};

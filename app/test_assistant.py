@@ -93,7 +93,7 @@ class Mcp(unittest.TestCase):
     def test_off_until_a_window_allows_it(self):
         bad, text = self.tool("get_status")
         self.assertTrue(bad)
-        self.assertIn("Allow AI assistants", text)
+        self.assertIn("No SheetCut window is open", text)
 
     def test_a_request_goes_to_the_window_and_back(self):
         got, t = self.work("a", dict(result=dict(deleted=2)))
@@ -108,7 +108,7 @@ class Mcp(unittest.TestCase):
                            ("update_layer", dict(layer="L1", locked=False)), ("add_shapes", dict(shapes=[dict(kind="blob")])), ("transform_shapes", dict(ids=[1], dx=float("nan")))):
             bad, text = self.tool(name, **args)
             self.assertTrue(bad)
-            self.assertNotIn("Allow AI", text, (name, args))
+            self.assertNotIn("No SheetCut window is open", text, (name, args))
 
     def test_the_newest_window_wins_and_leaving_stops_it(self):
         self.assertEqual(self.page(window="a", take=True), {})
@@ -117,7 +117,7 @@ class Mcp(unittest.TestCase):
         self.page(window="a", leave=True)                   # the old one can't switch the new one off
         self.assertEqual(self.page(window="b"), {})
         self.page(window="b", leave=True)
-        self.assertIn("Allow AI", self.tool("get_status")[1])
+        self.assertIn("No SheetCut window is open", self.tool("get_status")[1])
 
     def test_a_window_that_vanishes(self):
         c = http.client.HTTPConnection("127.0.0.1", s.Handler.port)

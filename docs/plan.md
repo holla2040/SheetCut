@@ -40,6 +40,9 @@ Other PCs on the network can draw and use the practice cutter, but get no connec
 
 The list is in [shop-test.md](shop-test.md), in order, with ready-made jobs in `jobs` whose names start with "Shop".
 
+- [ ] **Fine-tune the bed photo correction.** Seen at the machine on 2026-12-28: it works well but is still a little off. The fit left about 0.3 mm on average, 0.8 mm at worst,
+  and only used holes at X 276 to 608, Y 210 to 503. Holes over the rest of the bed would improve it. The values are in `jobs/camera.json`.
+
 **Tutorial: first version built 2026-12-28, to be redone later**
 
 - [ ] **Make the tutorial work on the real screen.** Today **Help > Cut your first part** teaches with a BOB tag on a clean sheet, with most of the screen dimmed. The

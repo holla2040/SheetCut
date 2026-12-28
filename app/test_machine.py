@@ -23,7 +23,6 @@ import metalfab_stream
 
 g = s.g
 DATA = planner.make([square(300, 300, 60), disc(330, 330, 10)], {1: LAYER})[0]
-TICKS = dict.fromkeys(machine.TICKS, True)
 ALL_MOVES = ("PUT", H.PARAM, {"type": "laser_head"})
 
 
@@ -92,71 +91,93 @@ class Requests(unittest.TestCase):
 class Head(Rig):
     def test_steps(self):
         self.m.connect("127.0.0.1")
-        with self.assertRaisesRegex(g.JobError, "tick the box"):
-            self.m.move(dict(axis="y", mm=10))
-        self.assertEqual(self.m.move(dict(axis="y", mm=20, clear=True))["head"], dict(x=610, y=20, z=0))
-        self.assertEqual(self.m.move(dict(axis="x", mm=-50, clear=True))["head"]["x"], 560)
+        self.assertEqual(self.m.move(dict(axis="y", mm=20))["head"], dict(x=610, y=20, z=0))
+        self.assertEqual(self.m.move(dict(axis="x", mm=-50))["head"]["x"], 560)
         self.assertEqual([set(d) & set("xyz") for d in self.moves()], [{"z"}, {"y"}, {"z"}, {"x"}])         # always up first
         for bad in (dict(axis="x", mm=60), dict(axis="z", mm=5), dict(axis="y", mm=-40), dict(axis="x", mm=0)):
             with self.assertRaises(g.JobError):
-                self.m.move(dict(clear=True, **bad))
+                self.m.move(bad)
         self.assertEqual(len(self.moves()), 4)
-        self.assertEqual(self.m.move(dict(park=True, clear=True))["head"]["y"], 0)
+        self.assertEqual(self.m.move(dict(park=True))["head"]["y"], 0)
+        self.assertEqual(self.m.move(dict(to=[336.4, 384.6]))["head"], dict(x=336.4, y=384.6, z=0))        # aiming the close-up
+        self.assertEqual([set(d) & set("xyz") for d in self.moves()[-2:]], [{"z"}, {"x", "y"}])
+        n = len(self.moves())
+        for bad in ([-5, 10], [10, 611], [float("nan"), 5], ["1", 2], [True, 2]):
+            with self.assertRaises(g.JobError):
+                self.m.move(dict(to=bad))
+        self.assertEqual(len(self.moves()), n)
 
     def test_wont_move(self):
         self.m.connect("127.0.0.1")
         for k, why in ((dict(lid="open"), "lid"), (dict(lid="closed", alarm="FLAME"), "alarm")):
             self.emu.set(**k)
             with self.assertRaisesRegex(g.JobError, why):
-                self.m.move(dict(axis="y", mm=10, clear=True))
+                self.m.move(dict(axis="y", mm=10))
         self.emu.set(alarm="")
         self.emu.mode = "Work"
         with self.assertRaisesRegex(g.JobError, "busy"):
-            self.m.move(dict(axis="y", mm=10, clear=True))
+            self.m.move(dict(axis="y", mm=10))
         self.emu.mode = "P_IDLE"
         self.assertEqual(self.moves(), [])
         self.emu.stuck = True
         with self.assertRaisesRegex(g.JobError, "somewhere else"):
-            self.m.move(dict(axis="y", mm=10, clear=True))
+            self.m.move(dict(axis="y", mm=10))
 
     def test_snapshot(self):
         self.m.connect("127.0.0.1")
         self.emu.head[1] = 300.0
-        with self.assertRaisesRegex(g.JobError, "tick the box"):
-            self.m.snapshot(True, False)
-        r = self.m.snapshot(True, True)
+        r = self.m.snapshot(True)
         self.assertEqual((r["count"], self.emu.head[1], r["calib"]["work_w"]), (2, 0, 1525))
         self.assertEqual(self.m.photo(r["key"], 1), (s.ROOT / "captures/2026-12-27-camera/main-20261227-153037.jpg").read_bytes())
         self.assertEqual(self.emu.lights, {2: 255, 3: 255})
         n = len(self.moves())
-        self.m.snapshot(False, False)               # the arm is already out of the way
+        self.m.snapshot(False)               # the arm is already out of the way
         r = self.m.look("deep")
         self.assertEqual((len(self.moves()), r["head"]["y"], r["calib"]["work_w"]), (n, 0, 1600))
 
+    def test_photo_correction(self):
+        from machine import corrected
+        c = json.loads((s.ROOT / "captures/calibration-backup-2026-12-27/global_calib.json").read_text())
+        n = corrected(c, dict(scale=-0.01, x=-0.5, y=0.25))
+        at = lambda k, u, v: [(k[f"h{r}1"] * u + k[f"h{r}2"] * v + k[f"h{r}3"]) / (k["h31"] * u + k["h32"] * v + k["h33"]) for r in "12"]
+        for x, y in ((305, 305), (600, 20), (10, 590)):         # the photo has the spot at p + (x, y) + scale * (p - 305)
+            u, v = (2.5 * (p + d - 0.01 * (p - 305)) for p, d in ((x, -0.5), (y, 0.25)))
+            for got, want in zip(at(n, 2.5 * x, 2.5 * y), at(c, u, v)):
+                self.assertAlmostEqual(got, want, 6)
+        with self.assertRaises(ValueError):
+            corrected(c, dict(scale=0.2, x=0, y=0))
+        self.m.connect("127.0.0.1")
+        self.m.conf.with_name("camera.json").write_text('{"scale": -0.01, "x": 0, "y": 0}')
+        self.assertEqual(self.m.look("main")["calib"], c)       # the practice cutter's photos are left alone
+
 
 class Jobs(Rig):
-    def load(self, ticks=TICKS, **about):
-        self.m.load_job(DATA, 100, dict(name="plate", data=DATA, seconds=9, **about), ticks)
+    def load(self, other_firmware=False, **about):
+        self.m.load_job(DATA, 100, dict(name="plate", data=DATA, seconds=9, **about), other_firmware)
 
-    def test_checklist(self):
+    def test_wont_load(self):
         self.m.connect("127.0.0.1")
-        for k in machine.TICKS:
-            with self.assertRaisesRegex(g.JobError, "tick"):
-                self.load({**TICKS, k: False})
-        with self.assertRaisesRegex(g.JobError, "tick"):
-            self.load(warnings=True)
         self.emu.set(lid="open")
         with self.assertRaisesRegex(g.JobError, "lid"):
             self.load()
+        self.emu.set(lid="closed")
+        was = machine.studio_open, type(self.m).pretend
+        try:                                            # Studio only matters for the real cutter
+            machine.studio_open, type(self.m).pretend = (lambda: True), False
+            with self.assertRaisesRegex(g.JobError, "Studio is open"):
+                self.load()
+        finally:
+            machine.studio_open, type(self.m).pretend = was
+        self.assertIn(machine.studio_open(), (True, False))
         self.assertFalse(any("upload" in a[1] for a in self.emu.asked))
 
-    def test_other_firmware_needs_its_own_tick(self):
+    def test_other_firmware_needs_a_yes(self):
         self.emu.firmware = "41.0"
         self.m.connect("127.0.0.1")
         self.assertFalse(self.m.info()["firmware_ok"])
-        with self.assertRaisesRegex(g.JobError, "tick"):
+        with self.assertRaisesRegex(g.JobError, "software"):
             self.load()
-        self.load({**TICKS, "firmware": True})
+        self.load(other_firmware=True)
         self.wait("ready")
 
     def test_a_cut_is_written_down(self):
@@ -165,7 +186,7 @@ class Jobs(Rig):
         self.load(set={"focus": -3})
         self.wait("ready")
         with self.assertRaisesRegex(g.JobError, "on the cutter"):
-            self.m.move(dict(axis="y", mm=10, clear=True))
+            self.m.move(dict(axis="y", mm=10))
         time.sleep(0.5)
         self.assertEqual((self.m.state, self.written), ("ready", []))       # nothing happens until the button is pressed
         self.emu.press()
@@ -176,7 +197,7 @@ class Jobs(Rig):
         end = time.time() + 5
         while self.m.c is None and time.time() < end:
             time.sleep(0.05)
-        self.assertEqual(self.m.move(dict(axis="y", mm=5, clear=True))["head"]["y"], 5)       # still connected afterwards
+        self.assertEqual(self.m.move(dict(axis="y", mm=5))["head"]["y"], 5)       # still connected afterwards
 
     def test_cancelled_before_the_button(self):
         self.m.connect("127.0.0.1")
@@ -272,7 +293,7 @@ class Web(unittest.TestCase):
                 for path, method, body in (("/machine", "GET", None), ("/machine.jpg?key=1&n=0", "GET", None), ("/machine", "POST", dict(do="cancel"))):
                     self.assertEqual(ask(method, path, body, host="192.168.1.5")[0], 403)
                 self.assertEqual(ask("POST", "/machine", dict(do="connect", ip="127.0.0.1"))[0], 200)
-                q = dict(geos={"0": square(460, 220, 20)["paths"]}, shapes=[dict(geo=0, m=[1, 0, 0, 1, 0, 0], layer="1")], layers={"1": LAYER}, do="load", psi=100, ticks={**TICKS, "notes": True})
+                q = dict(geos={"0": square(460, 220, 20)["paths"]}, shapes=[dict(geo=0, m=[1, 0, 0, 1, 0, 0], layer="1")], layers={"1": LAYER}, do="load", psi=100)
                 code, r = ask("POST", "/machine", q)
                 self.assertEqual(code, 400)
                 self.assertIn("already cut out", r["error"])        # it's over the first square

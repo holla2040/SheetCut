@@ -405,6 +405,23 @@ python tools/metalfab_overlay.py photo.jpg local_calib.json --head 448.6 303.6 j
 
 Still open: accuracy across the rest of the patch, and on thicker sheet.
 
+### Bed photo error (2026-12-28)
+
+- Against 14 holes at known positions, the straightened bed photo is 0.74 % too small around a point near the middle, and about 0.5 mm off there. That's 2 to 3 mm at the right side. [measured]
+- Correcting for it leaves 0.3 mm on average and 0.8 mm at worst. All the holes were at X 276 to 608 and Y 210 to 503, so elsewhere it's an extension of the same fit. [measured]
+
+### Head collision
+
+- Studio's log lists a help topic called `xTool-hj003-laser-head-collision`, so the machine seems to know about collisions. How it notices one, and whether jogs stop, isn't known. The user has seen it stop in a video. [read, not tested]
+
+### Moving the head by hand (2026-12-28)
+
+- X and Y can easily be pushed by hand. The motors have encoders, so the position on the display keeps up. [reported by the user]
+- `get_coord` follows too: after a push from X 326.43, Y 0.06 to the front right it read X 615.457, Y 540.444, Z 0. [measured]
+- So the head can be placed by hand on a corner or edge and its position read over the network, with no move sent.
+- X goes past 610, the limit our tools use. Where the real end of travel is hasn't been measured. A jog whose target is past 610.5 is refused, so step left first.
+- The sheet's front right corner is held in a clamp. The clamp and the head are shaped so they don't collide. [reported by the user]
+
 ### The calibration board
 
 The MetalFab comes with a printed checkerboard (dots mark the centre and corners). Squares are 15 x 15 mm, dots 5 mm (user).

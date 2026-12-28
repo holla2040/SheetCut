@@ -31,7 +31,7 @@ Run this from the project folder, then open `http://<that computer's address>:86
 
 SheetCut has an MCP server, as LightBurn 2.3 does. An assistant such as Claude Code can see the open drawing, draw, move, combine and pack parts, change layers, and check the job. You watch it happen.
 
-1. In SheetCut, tick **File > Allow AI assistants (MCP)**. It shows the address and the command for Claude Code:
+1. Add it to Claude Code once:
 
        claude mcp add --transport http sheetcut http://localhost:8610/mcp
 
@@ -39,13 +39,13 @@ SheetCut has an MCP server, as LightBurn 2.3 does. An assistant such as Claude C
 
 - **It can't save, open a job, use either cutter, change the sheets, or change a material.** Speed, power, height and kerf of a locked material are refused, and it can't set pierce or slow start at all. **Review any other cut setting it changes.**
 - Each change is one Undo. It can only undo its own last change, and it waits while you have a dialog or the preview open.
-- It works on one window: the last one where you ticked the box. The tick lasts until that tab closes or SheetCut restarts. **AI allowed** shows at the top while it's on; click that to stop it.
-- The assistant has to run on the same computer as `server.py`. The window can be on any PC. There is no password, so any program on that computer can use it while it's ticked.
+- It's always on. It works on one window: the one you used last. **AI: …** shows at the top while it's doing something.
+- The assistant has to run on the same computer as `server.py`. The window can be on any PC. There is no password, so any program on that computer can use it while SheetCut is open.
 - If SheetCut takes a port other than 8610, the address changes too.
 
 ## New to laser cutting?
 
-**Help > Cut your first part** is a short lesson in the real screen. You cut a name tag on a practice cutter, see what goes wrong, fix it, and put your own name on it. The same offer shows on an empty bed until you take it or turn it down.
+**Help > Cut your first part** is a short lesson in the real screen. You cut a name tag on a practice cutter, see what goes wrong, fix it, and put your own name on it. The same offer shows once, the first time you open SheetCut in a browser.
 
 - Your own drawing, sheet and practice cuts are put away first, and come back when you leave. **Keep this tag** puts the tag on your sheet instead, clear of the old cuts.
 - It has a pretend cutter of its own. It won't start while the real cutter is connected.
@@ -54,23 +54,23 @@ SheetCut has an MCP server, as LightBurn 2.3 does. An assistant such as Claude C
 
 1. **File > Open saved job > Example 100s of parts.** 280 parts packed around the cuts made on 2026-12-27.
 2. Press **Preview** to watch the cutting order.
-3. In the right panel, scroll to **Practice cutter**. Press **Load**, then **Press the button**.
-4. Try **Pretend a problem**: an alarm, a rejected file, or a pulled network cable.
+3. Bottom right, under **Machine control**, pick **Emulated**. Press **▶**, then **Press the button**.
+4. Open **Practice options** and try **Pretend a problem**: an alarm, a rejected file, or a pulled network cable.
 5. **Clear practice cuts** when you're done, or **File > New** to clear your drawing and the practice cuts together. A practice cut counts as used metal until you do. The real holes always stay.
 
 Then open one of your own drawings: drop a DXF, SVG, LightBurn, Illustrator or PDF file, or a picture, onto the bed.
 
 ## The real cutter
 
-In the right panel, under **The real cutter**. Type its address, as shown in xTool Studio, and press **Connect**. The address `127.0.0.1` gives you the practice cutter, to try the panel.
+Bottom right, under **Machine control**, with **Real** picked. Type its address, as shown in xTool Studio, and press **Connect**. The address `127.0.0.1` gives you the practice cutter, to try the panel.
 
-- **Load** comes on once every line of the checklist is ticked. The ticks clear after each load and each change to the drawing. The app checks the air pressure and the lid itself. Then press the button on the machine.
-- **Cancel is not an emergency stop.** It goes over the network.
-- **It won't load** a job that lies on metal that's already cut out.
-- **Moving the head:** tick **I'm at the machine and the bed is clear** first. That runs out after 5 minutes. The head is raised before every move.
-- **New snapshot** moves the head to the back so the arm is out of the way, takes two photos, and swaps the background.
-- **Live view** is one still after another, of the whole bed or a close-up near the head. It stops during a job.
-- **A different firmware** than the one this was written for gets its own line on the checklist.
+- **▶** sends the job. Then press the button on the machine: nothing in SheetCut starts a cut. It won't load if the air is more than 5 PSI off, the lid is open, there's an alarm, xTool Studio is open on this PC, or the job lies on metal that's already cut out. **Focus, nozzle and the sheet's position are up to you;** the panel shows what to set by hand.
+- **■ is not an emergency stop.** It cancels the job over the network. **⏸** isn't built yet.
+- **Jog** with the arrow keys on the panel; **P** parks the head at the back. The head is raised before every move, and won't move with the lid open. You can also push it by hand: the position follows.
+- **The camera buttons** are in the bar at the top. For the close-up, click its button, then click the spot to look at: the head goes there first. Click the button twice to look where the head is now. Esc leaves aiming. The snapshot parks the head, takes two photos and swaps the background. Live view is one still after another, and stops during a job.
+- **A different firmware** than the one this was written for asks you once before loading.
+- **Restarting SheetCut:** the page reloads by itself, keeps your drawing, and connects again if it was connected.
+- **Bed photo correction:** `jobs/camera.json` holds `scale`, `x` and `y`, measured from holes at known positions. The photo shows a spot at p mm at p + (x, y) + scale × (p − 305). Without the file, the photo is only good to about 3 mm.
 - Closing SheetCut takes a waiting job off the cutter; that hasn't been tried on Windows yet, so look at the machine. A cut that's running carries on, and goes on the map as "how it ended isn't known".
 
 ## Sheets
@@ -162,7 +162,7 @@ The map belongs to the sheet on the bed: its outline, its snapshot and every cut
 
 - After you scale or resize a shape, text height and corner radius can show the old size.
 - **Remove repeated shapes** can also remove a different shape of the same size and position, such as a mirror image. Undo brings it back.
-- Ctrl+W welds, but in a normal browser tab it closes the tab. Use **Shape > Weld into one**.
+- Weld is Alt+W, because Ctrl+W closes the browser tab.
 - A badly made SVG can use up the memory of the PC running the app.
 
 ## Folders

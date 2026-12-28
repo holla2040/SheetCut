@@ -366,9 +366,9 @@ class Handler(BaseHTTPRequestHandler):
         elif do == "disconnect":
             m.disconnect()
         elif do == "move":
-            m.move(q)
+            return m.info() | m.move(q)
         elif do == "snapshot":
-            return m.snapshot(q.get("park") is not False, q.get("clear"))
+            return m.snapshot(q.get("park") is not False)
         elif do == "look":
             return m.look(q["cam"])
         elif do == "cancel":
@@ -383,8 +383,7 @@ class Handler(BaseHTTPRequestHandler):
             names = {k: v["title"] for k, v in materials().items()}
             layers = [dict(name=str(v.get("name"))[:40], material=names.get(v.get("material"), ""), **{k: v.get(k) for k in ("speed", "power", "height", "kerf", "lead", "lead_shape", "lead_out", "start", "tabs", "overcut", *EXTRA) if v.get(k)})
                       for k, v in q["layers"].items() if any(str(s.get("layer")) == k for s in q["shapes"])]
-            m.load_job(data, planner.number(q["psi"], "air", 1, 150), dict(name=str(q.get("name") or "Untitled")[:80], data=data, seconds=info["seconds"], set=hand, layers=layers,
-                                                                           warnings=bool(q.get("warnings") or info["warnings"])), q.get("ticks") or {})
+            m.load_job(data, planner.number(q["psi"], "air", 1, 150), dict(name=str(q.get("name") or "Untitled")[:80], data=data, seconds=info["seconds"], set=hand, layers=layers), q.get("other_firmware"))
         else:
             raise g.JobError("unknown request")
         return m.info()
@@ -535,7 +534,7 @@ if __name__ == "__main__":
     ap.add_argument("--no-browser", action="store_true")
     a = ap.parse_args()
     srv = start(a.port, host=a.host)
-    url = f"http://127.0.0.1:{Handler.port}/"
+    url = f"http://localhost:{Handler.port}/"      # always this name: a browser keeps the drawing and choices separately for each
     print(f"SheetCut is running at {url}\nClose this window to quit.", flush=True)
     if not a.no_browser:
         webbrowser.open(url)

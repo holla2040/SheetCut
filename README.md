@@ -17,7 +17,7 @@ On Windows, double-click `SheetCut.cmd`.
 
 ## AI assistants (MCP)
 
-Tick **File > Allow AI assistants (MCP)** in the app, then connect an assistant on the same computer:
+Open SheetCut, then connect an assistant on the same computer:
 
     claude mcp add --transport http sheetcut http://localhost:8610/mcp
 

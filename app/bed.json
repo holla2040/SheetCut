@@ -1,6 +1,6 @@
 {
- "photo": "app/data/bed-2026-12-27.jpg",
- "taken": "2026-12-27 15:30, before that day's cuts",
+ "photo": "app/data/bed-2026-12-28.jpg",
+ "taken": "2026-12-28 11:13",
  "stock": [
   [
    238,
@@ -12,18 +12,6 @@
   ],
   [
    608,
-   405
-  ],
-  [
-   495,
-   405
-  ],
-  [
-   495,
-   478
-  ],
-  [
-   408,
    537
   ],
   [
@@ -31,7 +19,7 @@
    537
   ]
  ],
- "stock_note": "The part of the 22 ga sheet seen in the bed snapshot or already cut into. The front right corner was hidden behind the machine's arm, so it's left out until you check it.",
+ "stock_note": "The 22 ga sheet in the bed snapshot. Its front right corner is held in the clamp, which the head can't hit.",
  "cuts": [
   {
    "name": "First skull and roses, cut 2026-12-26 (fitted to the bed snapshot, within about 1 mm)",

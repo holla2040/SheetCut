@@ -19,7 +19,7 @@
   <button id="save" class="main" title="Save the drawing and its G-code (Ctrl+S)">Save</button>
 </header>
 <div id="bar">
-  <div id="anchor" role="radiogroup" aria-label="Reference point for X and Y"></div>
+  <div id="anchor" hidden role="radiogroup" aria-label="Reference point for X and Y"></div>
   <label>X<input id="fx" inputmode="decimal"></label><label>Y<input id="fy" inputmode="decimal"></label>
   <label>W<input id="fw" inputmode="decimal"></label>
   <button id="lock" aria-pressed="true" title="Keep proportions" class="icon"></button>
@@ -44,12 +44,12 @@
   <div id="drop">Drop a drawing, a picture to trace, or a saved job</div>
 </main>
 <aside id="side">
+ <div id="sideTop">
   <details open id="pShape" hidden><summary id="shapeTitle">Shape</summary><div id="shapeBody"></div></details>
-  <details open><summary>Layers</summary><div id="layers"></div><button id="addLayer">Add layer</button></details>
-  <details open><summary>Cut settings: <span id="layerName"></span></summary><div id="settings"></div></details>
-  <details open><summary>Set by hand at the machine</summary><dl id="manual"></dl></details>
-  <details open id="pMachine"><summary>The real cutter</summary><div id="machine"></div></details>
-  <details open id="pPractice"><summary>Practice cutter</summary><div id="practice"></div></details>
+  <details open id="pLayers"><summary>Layers</summary><div id="layers"></div><button id="addLayer">Add layer</button></details>
+  <details open id="pSettings"><summary>Cut settings: <span id="layerName"></span></summary><div id="settings"></div></details>
+ </div>
+ <section id="pMachine" aria-label="Machine control"><h2>Machine control<span id="mDoing"></span><span id="mConn"></span></h2><div id="mMode" role="group" aria-label="Real or emulated"><button id="mReal">Real</button><button id="mPractice">Emulated</button></div><p id="manual" class="note" title="Set these at the machine"></p><div id="machine"></div><div id="pPractice"><div id="practice"></div></div></section>
 </aside>
 <footer><div id="say" role="status"></div><div id="where"></div></footer>
 <dialog id="dlg"><form method="dialog"><h2 id="dt"></h2><p id="dp"></p><div id="df"></div><div id="db" class="row"></div></form></dialog>

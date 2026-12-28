@@ -1,6 +1,6 @@
 """Lets an AI assistant work on the open drawing, over MCP (Model Context Protocol) at /mcp.
 
-The drawing lives in the browser window, so the window does the work: it ticks "Allow AI assistants", then keeps asking here for the
+The drawing lives in the browser window, so the window does the work: while it's open it keeps asking here for the
 next request, and app/web/assistant.js carries it out. No tool saves a file, changes a material, or touches the practice cutter.
 """
 import json
@@ -123,7 +123,7 @@ class Window:
         self.queue, self.answers = deque(), {}
 
     def listen(self, q, alive=lambda: True):
-        """The window asks for work, handing in the last answer. The newest window to tick the box is the one that's used."""
+        """The window asks for work, handing in the last answer. The window used last is the one that's used."""
         me = str(q["window"])
         with self.on:
             done = q.get("done")
@@ -156,9 +156,9 @@ class Window:
     def ask(self, name, args):
         with self.on:
             if self.id is None:
-                raise LookupError("No SheetCut window allows assistants. Ask the user to open SheetCut and tick File > Allow AI assistants (MCP).")
+                raise LookupError("No SheetCut window is open. Ask the user to open SheetCut in a browser.")
             if not self.busy and time.monotonic() - self.seen > 5:
-                raise LookupError("The SheetCut window that allowed assistants is closed or asleep. Ask the user to open it, and check File > Allow AI assistants (MCP) is ticked.")
+                raise LookupError("The SheetCut window is closed or asleep. Ask the user to open it.")
             self.last += 1
             n, call, end, who = self.last, dict(id=self.last, tool=name, args=args), time.monotonic() + self.patience, self.id
             self.answers[n] = None
@@ -168,7 +168,7 @@ class Window:
                 while not self.answers[n]:
                     waiting = call in self.queue
                     if waiting and self.id != who:
-                        raise LookupError("The user switched assistants off, or to another window. Nothing was done.")
+                        raise LookupError("The user went to another SheetCut window. Nothing was done.")
                     if time.monotonic() > end:
                         raise LookupError("SheetCut didn't answer. " + ("Nothing was done." if waiting else "The change may still have been made: look with get_shapes before trying again."))
                     self.on.wait(0.5)
