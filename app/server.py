@@ -37,6 +37,7 @@ JOBS = ROOT / "jobs"
 TOKEN = secrets.token_urlsafe(24)
 MAX_BODY = 120_000_000
 NAMES = {"22ga": "22 ga steel, air", "22ga-studio": "22 ga steel, Studio's settings"}
+EXTRA = ("pierces", "soft_len", "soft_speed", "soft_height")       # a material has these only if it uses them
 WEB = {"/screen_test.js": "text/javascript", "/style.css": "text/css", "/geom.js": "text/javascript", "/tools.js": "text/javascript", "/app.js": "text/javascript", "/assistant.js": "text/javascript"}
 PAGES = {p: (HERE / "web" / p[1:]).read_bytes() for p in ("/index.html", *WEB)}     # read once, so an update can't mix a new page with an old program
 
@@ -304,7 +305,7 @@ def save_material(q):
         s = q["settings"]
         planner.layer_settings({**s, "tabs": 0, "tab_size": 0.5, "overcut": 0, "name": title})
         own[key] = dict(title=title, tested=q.get("lock") is True, source=time.strftime("your test cuts, locked on %Y-%m-%d") if q.get("lock") is True else "your own settings", manual=dict(gas="air", psi=planner.number(q["psi"], "air", 0, 150), focus=planner.number(q["focus"], "focus", -20, 20), nozzle=str(q.get("nozzle") or "ordinary 2 mm")[:40]),
-                        **{k: s[k] for k in ("speed", "power", "height", "kerf", "lead", "start")})
+                        **{k: s[k] for k in ("speed", "power", "height", "kerf", "lead", "start")}, **{k: s[k] for k in EXTRA if s.get(k)})
     JOBS.mkdir(exist_ok=True)
     tmp = f.with_suffix(".tmp")
     tmp.write_text(json.dumps(own, indent=1), encoding="utf8")

@@ -62,11 +62,12 @@ const pathShape=(paths,more={})=>newShape('path',{geo:{paths},...more});
 const selBox=()=>G.joinBox(picked().map(boxOf));
 const family=s=>s.group.length?doc.shapes.filter(o=>o.group[0]===s.group[0]&&editable(o)).map(o=>o.id):[s.id];
 
-const DEFAULTS={role:'cut',on:true,show:true,lock:false,side:'auto',tabs:0,tab_size:0.5,overcut:0,lead_shape:'straight'};
+const NOPIERCE={pierces:[],soft_len:0,soft_speed:5,soft_height:0};
+const DEFAULTS={role:'cut',on:true,show:true,lock:false,side:'auto',tabs:0,tab_size:0.5,overcut:0,lead_shape:'straight',lead_out:0,...NOPIERCE};
 const GUIDE='#ffffff', OLDGUIDE='#8b95a1';        // the old grey was too hard to see on the photo
 const COLORS=['#ff4d1a','#2f9bff','#9aa7ff','#ffb300','#c061ff','#00c8c8','#ff5fa2','#b08968'];
 function newLayer(name,more={}){let n=1; while(doc.layers.some(l=>l.id==='L'+n)) n++; const k=Object.keys(S.materials)[0]; return {id:'L'+n,name:name||'Cut '+n,color:COLORS[(n-1)%COLORS.length],...DEFAULTS,material:k,...cutOf(S.materials[k]),...more}}
-const cutOf=m=>({speed:m.speed,power:m.power,height:m.height,kerf:m.kerf,lead:m.lead,start:m.start});
+const cutOf=m=>({speed:m.speed,power:m.power,height:m.height,kerf:m.kerf,lead:m.lead,start:m.start,...Object.fromEntries(Object.entries(NOPIERCE).map(([k,v])=>[k,m[k]??v]))});
 function blank(){
   doc={shapes:[],layers:[]}; doc.layers=[newLayer('Cut')]; active='L1';
   doc.layers.push({id:'guide',name:'Guides (not cut)',color:GUIDE,...DEFAULTS,role:'guide'},{id:'stock',name:'Stock (the sheet)',color:'#39d0ff',...DEFAULTS,role:'stock',lock:true});
@@ -143,7 +144,7 @@ async function runCheck(){
   if(checking){again=true; return} checking=true; const at=doc; let r,e; say('','Checking…'); const j=job(); try{r=await call('/make',j)}catch(x){e=x}
   checking=false; if(again||at!==doc){again=false; if(cutting().length) runCheck(); return}
   if(e){trouble={ids:new Set((e.shapes||[]).map(i=>j.ids[i])),at:e.at}; say('bad','This can\'t be cut yet: '+e.message)}
-  else{made=r; const warn=worries(); say(warn.length?'bad':'ok',`${warn.length?'Check first':'Ready'}: ${r.parts} part(s), ${r.holes} cutout(s), ${(r.cut_mm/1000).toFixed(2)} m of cutting, roughly ${clock(r.seconds)}, averaging ${r.average} mm/s.`,[...warn,...r.notes])}
+  else{made=r; const warn=[...worries(),...r.warnings]; say(warn.length?'bad':'ok',`${warn.length?'Check first':'Ready'}: ${r.parts} part(s), ${r.holes} cutout(s), ${(r.cut_mm/1000).toFixed(2)} m of cutting, roughly ${clock(r.seconds)}, averaging ${r.average} mm/s.`,[...warn,...r.notes])}
   practiceButtons(); draw();
 }
 const clock=s=>s<90?`${Math.round(s)} s`:s<5400?`${(s/60).toFixed(1)} min`:`${(s/3600).toFixed(1)} h`;
@@ -206,7 +207,9 @@ function jogs(j,px){                                // the moves between cuts, l
 const CUTLINE='#39ff14', nearLine=()=>Math.max(0,...doc.layers.filter(l=>l.role==='cut'&&l.on).map(l=>l.side==='line'?0:l.kerf))/2*view.k<4;
 function realCut(j,px,close){                       // where the laser really goes, lead-ins included, over the drawn line
   const a=j.p2d??=(()=>{const a=new Path2D(); for(const m of j.moves) if(m[0]!=='rapid'){a.moveTo(m[2],m[3]); for(let i=4;i<m.length;i+=2) a.lineTo(m[i],m[i+1])} return a})();
-  jogs(j,px); if(!close){ctx.strokeStyle='#000a'; ctx.lineWidth=3.6*px; ctx.stroke(a)} ctx.strokeStyle=CUTLINE; ctx.lineWidth=(close?1.5:1.8)*px; ctx.stroke(a);
+  jogs(j,px); for(const [x,y,u,v] of j.over){ctx.strokeStyle='#ff2d2d'; ctx.lineWidth=3*px; ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(u,v); ctx.stroke()}
+  ctx.strokeStyle='#ffb300'; ctx.lineWidth=1.5*px; for(const [x,y] of j.marks){ctx.beginPath(); ctx.arc(x,y,7*px,0,7); ctx.stroke()}
+  if(!close){ctx.strokeStyle='#000a'; ctx.lineWidth=3.6*px; ctx.stroke(a)} ctx.strokeStyle=CUTLINE; ctx.lineWidth=(close?1.5:1.8)*px; ctx.stroke(a);
   ctx.fillStyle=CUTLINE; ctx.strokeStyle='#000'; ctx.lineWidth=px;
   for(const [x,y,u,v,w] of j.leads||[]){const d=Math.hypot(x-u,y-v); if(!d) continue; const ex=(x-u)/d, ey=(y-v)/d; ctx.beginPath();
     if(d*view.k>=9) ctx.arc(x,y,3*px,0,7); else if(w*view.k>30){const h=10*px, s=4*px; ctx.moveTo(u,v); ctx.lineTo(u+ex*h-ey*s,v+ey*h+ex*s); ctx.lineTo(u+ex*h+ey*s,v+ey*h-ex*s); ctx.closePath()} else continue; ctx.fill(); ctx.stroke()}
@@ -261,7 +264,8 @@ function adjustSheet(){
   const l=sheet(); if(!l) return say('bad','This drawing has no sheet outline.'); if(!l.lock){setLayer(l.id,{lock:true,show:true}); pick(sel.filter(i=>shape(i).layer!==l.id)); useTool('select'); return}
   setLayer(l.id,{lock:false,show:true}); pick(doc.shapes.filter(s=>s.layer===l.id).map(s=>s.id)); useTool('node'); hint('Drag the points of the sheet outline. Pick Arrange > Adjust sheet outline again when it\'s right.');
 }
-const LOCKED=['speed','power','height','kerf'], drifted=l=>{const m=S.materials[l.material]; return !!m?.tested&&LOCKED.some(k=>Math.abs(l[k]-m[k])>1e-9)};
+const LOCKED=['speed','power','height','kerf'], drifted=l=>{const m=S.materials[l.material]; return !!m?.tested&&(LOCKED.some(k=>Math.abs(l[k]-m[k])>1e-9)||recipe(l)!==recipe(m))};
+const recipe=o=>JSON.stringify([o.pierces||[],o.soft_len||0,...(o.soft_len?[o.soft_speed,o.soft_height||0]:[])]);          // slow start and pierce, as part of a material
 function settings(){
   const l=doc.layers.find(l=>l.id===active)||doc.layers[0]; $('layerName').textContent=l.name; const box=$('settings');
   if(l.role!=='cut'){box.replaceChildren(el('p',{className:'note',textContent:'Shapes on this layer are only for you to line things up with. They are never cut.'})); return manual()}
@@ -270,11 +274,21 @@ function settings(){
     fixed('Speed, mm/s','speed',{min:1,max:400}),fixed('Power, %','power',{min:1,max:100}),fixed('Height, mm','height',{min:.1,max:20}),fixed('Kerf, mm','kerf',{min:0,max:2,title:'Width of the slot the laser leaves. Half goes on the scrap side.'}),
     field('Lead-in, mm',l.lead,set('lead'),{min:0,max:20}),field('Lead-in shape',l.lead_shape||'straight',set('lead_shape'),{title:'Curved runs smoothly onto the line, so the head needn\'t slow for a turn. A start at a corner already runs straight in, so it stays as it is.',options:[['straight','straight'],['curved','curved']]}),field('Outlines start',l.start,set('start'),{options:[['at a corner','corner'],['mid-side','side']]}),
     field('Cut on which side',l.side,set('side'),{wide:true,options:[['Automatic: holes inside, parts outside','auto'],['Always inside the line','inside'],['Always outside the line','outside'],['On the line, no kerf','line']]}),
-    field('Tabs per part',l.tabs,v=>set('tabs')(Math.round(v)),{min:0,max:50}),field('Tab size, mm',l.tab_size,set('tab_size'),{min:.05,max:20}),field('Overcut, mm',l.overcut,set('overcut'),{min:0,max:20})),
+    field('Tabs per part',l.tabs,v=>set('tabs')(Math.round(v)),{min:0,max:50}),field('Tab size, mm',l.tab_size,set('tab_size'),{min:.05,max:20}),field('Overcut, mm',l.overcut,set('overcut'),{min:0,max:20}),field('Lead-out, mm',l.lead_out||0,set('lead_out'),{min:0,max:20,title:'After the cut closes, runs on and curves away into the scrap, so the head doesn\'t stop on the finished edge. 0 turns it off.'})),pierceBox(l,m),
     el('p',{className:'note',textContent:m?(m.tested?(drifted(l)?'This layer\'s numbers don\'t match the locked ones. Press Reset to put them back. ':'Locked: tested on your machine. Speed, power, height and kerf can\'t be changed. '):'Not locked yet. ')+(m.source?`Numbers from ${m.source}.`:''):'Your own settings.'}),
     el('div',{className:'row'},el('button',{textContent:'Reset',title:"Back to the material's numbers",onclick:()=>m&&setLayer(l.id,cutOf(m))}),el('button',{textContent:m?.tested?'Copy to change':'Save as material',title:m?.tested?'Makes a copy you can change. The locked one stays as it is.':'',onclick:()=>keepMaterial(l)}),...(m&&!m.tested&&!m.builtin?[el('button',{textContent:'Lock settings',title:'Locks this material with the numbers on this layer',onclick:()=>lockMaterial(l)})]:[]),el('button',{textContent:'Cut sooner',disabled:i<1,onclick:()=>{const a=[...doc.layers]; [a[i-1],a[i]]=[a[i],a[i-1]]; commit({...doc,layers:a})}}),
       el('button',{textContent:'Clone layer',title:'A new empty layer with these same settings',onclick:()=>cloneLayer(l)}),...(picked().some(s=>s.layer!==l.id&&layerOf(s).role!=='stock')?[el('button',{textContent:'Move selected here',title:'Move the selected shapes to this layer',onclick:()=>toLayer(l)})]:[]),
       el('button',{textContent:'Delete layer',disabled:doc.layers.filter(x=>x.role==='cut').length<2,onclick:()=>{const rest=doc.layers.filter(x=>x!==l); commit({shapes:doc.shapes.filter(s=>s.layer!==l.id),layers:rest})}}))); manual();
+}
+const PIERCE=[['Power, %',100,1,100],['Time, ms',100,1,5000],['Height, mm',3,.1,20],['Duty, %',100,1,100],['Frequency, Hz',3000,1,50000],['Then wait, ms',0,0,5000]];
+let pierceOpen=false;
+function pierceBox(l,m){                            // for thicker metal: the hole is made first, then the cut starts slowly
+  const off=!!m?.tested, P=l.pierces||[], set=more=>setLayer(l.id,more), lock=f=>{if(off){f.querySelector('input,select').disabled=true; f.title='Locked. Press Copy to change to try other numbers.'} return f}, put=(i,j,v)=>set({pierces:P.map((p,a)=>a===i?p.map((q,b)=>b===j?v:q):p)});
+  return el('details',{open:pierceOpen||P.length>0||l.soft_len>0,ontoggle:e=>pierceOpen=e.target.open,className:'more'},el('summary',{textContent:'Pierce and slow start, for thicker metal'}),el('div',{className:'fields'},
+    lock(field('Pierce first',P.length,v=>set({pierces:Array.from({length:+v},(_,i)=>P[i]||PIERCE.map(p=>p[1]))}),{wide:true,options:[['no',0],['one step',1],['two steps',2]]})),
+    ...P.flatMap((p,i)=>PIERCE.map(([t,,min,max],j)=>lock(field((P.length>1?i+1+': ':'')+t,p[j],v=>put(i,j,v),{min,max})))),
+    lock(field('Slow start, mm',l.soft_len||0,v=>set({soft_len:v}),{min:0,max:50,title:'How far to go slowly at the start of each cut, lead-in included. 0 turns it off.'})),
+    ...(l.soft_len?[lock(field('Its speed, mm/s',l.soft_speed,v=>set({soft_speed:v}),{min:1,max:400})),lock(field('Its height, mm',l.soft_height||0,v=>set({soft_height:v}),{min:0,max:20,title:'0 is the same as the cut'}))]:[])));
 }
 function cloneLayer(l){const {id,color}=newLayer(), c={...l,id,color,name:(l.name+' copy').slice(0,40)}, a=[...doc.layers]; a.splice(a.indexOf(l)+1,0,c); commit({...doc,layers:a}); active=id; panels(); say('',`"${c.name}" has the same settings. Select shapes, then click this layer's name to move them to it.`)}
 function manual(){const l=doc.layers.find(l=>l.id===active&&l.role==='cut')||doc.layers.find(l=>l.role==='cut'&&l.on)||{}, m=S.materials[l.material]; $('manual').replaceChildren(...(m?[['Focus',m.manual.focus],['Air',m.manual.psi+' PSI'+(m.manual.psi>S.max_psi?' (over your compressor)':'')],['Nozzle',m.manual.nozzle]]:[['','Pick a material']]).flatMap(([a,b])=>[el('dt',{textContent:a}),el('dd',{textContent:b})]))}

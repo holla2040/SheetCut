@@ -19,7 +19,7 @@ function drawOn(id){const l=id?layer(id):[doc.layers.find(l=>l.id===active),...d
 const change=(ids,f)=>{const have=new Set(ids); commit({...doc,shapes:doc.shapes.map(s=>have.has(s.id)?f(s):s)}); return report(ids)};
 const put=shapes=>{add(shapes); return report(shapes.map(s=>s.id))};
 const tag=()=>'a'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
-const SET=['speed','power','height','kerf','lead','lead_shape','start','side','tabs','tab_size','overcut'];
+const SET=['speed','power','height','kerf','lead','lead_shape','start','side','tabs','tab_size','overcut','lead_out'];
 const layerInfo=l=>({id:l.id,name:l.name,use:l.role,shapes:doc.shapes.filter(s=>s.layer===l.id).length,shown:l.show,locked:l.lock,...(l.role==='cut'?{cut:l.on,material:l.material,...Object.fromEntries(SET.map(k=>[k,l[k]]))}:{})});
 const byHand=()=>[...new Set(cutting().map(s=>layerOf(s).material))].filter(k=>S.materials[k]).map(k=>{const m=S.materials[k]; return {material:m.title,locked:!!m.tested,focus:m.manual.focus,air_psi:m.manual.psi,nozzle:m.manual.nozzle}});
 
@@ -36,7 +36,7 @@ get_picture(q){
 async check_job(){
   for(let i=0;i<5;i++){const at=doc, j=job(); if(!j.shapes.length) return {ready:false,problem:'there is nothing on a layer that is cut'}; let r,e; try{r=await call('/make',j)}catch(x){e=x} if(at!==doc) continue;
     if(e) return {ready:false,problem:e.message,...(e.at?{at:e.at.map(r3)}:{}),shapes:(e.shapes||[]).slice(0,200).map(i=>j.ids[i])};
-    const w=worries(); draw(); return {ready:!w.length,warnings:w,notes:r.notes,parts:r.parts,holes:r.holes,cut_mm:Math.round(r.cut_mm),estimated_seconds:Math.round(r.seconds),average_mm_s:r.average,set_by_hand:byHand()}}
+    const w=[...worries(),...r.warnings]; draw(); return {ready:!w.length,warnings:w,notes:r.notes,parts:r.parts,holes:r.holes,cut_mm:Math.round(r.cut_mm),estimated_seconds:Math.round(r.seconds),average_mm_s:r.average,set_by_hand:byHand()}}
   no('the drawing keeps changing; try again when the user has stopped editing')},
 find_fonts(q){const l=fontList.filter(f=>f.toLowerCase().includes(q.name.toLowerCase())); return {total:l.length,fonts:l.slice(0,100)}},
 add_shapes(q){

@@ -735,6 +735,7 @@ class Path_:
     pts: list            # first point is where the laser starts
     tabs: tuple = ()     # (start, end) distances along pts
     s: Settings = None   # this path's own settings, if they differ from the job's
+    via: tuple = ()      # places the head goes through, laser off, on its way here
 
 
 def rotate_to(poly, i, p):
@@ -996,7 +997,8 @@ def write_gcode(order, job: Settings, date=None):
         cuts = [d for t in path.tabs for d in t] + ([s.soft_len] if s.soft_len else [])
         pts, dist = along(path.pts, cuts)
         out.append(BLOCK_HEAD)
-        out.append(f"G0 {xy(pts[0])} F9600\n")
+        for p in (*(path.via if k else ()), pts[0]):
+            out.append(f"G0 {xy(p)} F9600\n")
         if k == 0:
             out.append("G200.3 A1\n")
         for p in s.pierces:

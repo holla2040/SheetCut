@@ -171,6 +171,190 @@ class Rules(unittest.TestCase):
         self.assertEqual(data.count(b"breakPointStart"), 4)
 
 
+class LeadOut(unittest.TestCase):
+    def test_leaves_without_a_turn_into_the_scrap(self):
+        whole = lambda p: next(j for j in range(len(p) - 1, 0, -1) if any(math.dist(p[i], p[j]) < 2e-4 for i in range(j - 2)))
+        for shapes, k, scrap in (([square(100, 100, 80), disc(140, 140, 20)], 0, lambda q: math.dist(q, (140, 140)) < 19.96), ([disc(140, 140, 20)], 0, lambda q: math.dist(q, (140, 140)) > 20.04),
+                                 ([square(100, 100, 80), disc(140, 140, 20)], 1, lambda q: not (99.957 < q[0] < 180.043 and 99.957 < q[1] < 180.043)), ([square(100, 100, 40)], 0, lambda q: not (99.957 < q[0] < 140.043 and 99.957 < q[1] < 140.043))):
+            for kw in (dict(lead_out=1), dict(lead_out=3), dict(lead_out=3, lead=3, lead_shape="curved"), dict(lead_out=2, overcut=1), dict(lead_out=2, lead=0, overcut=0)):
+                p = cut_paths(make(*shapes, **kw)[0])[k]
+                old = cut_paths(make(*shapes, **{**kw, "lead_out": 0})[0])[k]
+                self.assertEqual(p[:len(old)], old)                         # only something added at the end
+                out = p[len(old):]
+                self.assertEqual(len(out), 8, kw)
+                self.assertTrue(all(scrap(q) for q in out), (kw, out))
+                self.assertAlmostEqual(sum(math.dist(a, b) for a, b in zip(p[len(old) - 1:], out)), kw["lead_out"], delta=0.02)
+                way = [math.atan2(b[1] - a[1], b[0] - a[0]) for a, b in zip(p[len(old) - 2:], p[len(old) - 1:])]
+                self.assertLess(max(abs((v - u + math.pi) % (2 * math.pi) - math.pi) for u, v in zip(way, way[1:])), math.radians(8))
+                self.assertEqual(len(stock.rings([p])), 1)
+
+    def test_with_tabs(self):
+        long = lambda **kw: sum(math.dist(a, b) for k, a, b, _ in g.check(make(square(100, 100, 40), tabs=2, **kw)[0])[0] if k == "cut")
+        self.assertAlmostEqual(long(lead_out=2) - long(), 2, delta=0.02)
+
+    def test_gives_way_where_there_is_no_room(self):
+        data, info = make(disc(140, 140, 0.6, side="inside"), lead_out=3)
+        self.assertTrue([n for n in info["notes"] if "no room for a lead-out" in n])
+        with self.assertRaisesRegex(g.JobError, "lead-out"):
+            make(square(10, 10, 20), lead_out=-1)
+
+    def test_off_changes_nothing(self):
+        shapes = square(100, 100, 40), disc(120, 120, 10)
+        body = lambda d: d.split(b"G17")[1]
+        self.assertEqual(body(make(*shapes)[0]), body(make(*shapes, lead_out=0)[0]))
+
+
+class Jogs(unittest.TestCase):
+    """Re-reads the finished file and walks every jog, looking for metal that's already loose under it. The last move is made with the head up."""
+
+    def over(self, shapes, **kw):
+        data, info = make(*shapes, **kw)
+        loose, hits, run, last = [], [], [], None
+        for kind, a, b, _ in [*g.check(data)[0][:-1], ("rapid", (0, 0), (0, 0.001), 0)]:
+            if kind != "rapid":
+                run += [b] if run else [a, b]
+                continue
+            if run:
+                r = stock.loop(run)
+                if r and not kw.get("tabs"):
+                    P = np.asarray(r)
+                    loose.append((P.min(0), P.max(0), P))
+                run, last = [], a
+            d = math.dist(a, b)
+            if d < 0.01 or b == (0, 0.001):
+                continue
+            for t in np.linspace(0, 1, max(3, int(d / 0.5))):
+                p = (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t)
+                if math.dist(p, last) < 1.4 * kw.get("lead_out", 0) + 0.3:         # still leaving the piece just cut
+                    continue
+                for lo, hi, P in loose:
+                    if (p > lo + 0.1).all() and (p < hi - 0.1).all() and min(g.seg_dist(p, u, v) for u, v in zip(P, np.roll(P, -1, 0))) > 0.1 and planner.within(P, p):
+                        hits.append(p)
+        return hits, info
+
+    def test_none_pass_over_loose_pieces(self):
+        rng = random.Random(4)
+        mixed = [s for i in range(7) for j in range(7) for s in (square(10 + i * 50, 10 + j * 50, 40, rng.uniform(20, 45)), disc(30 + i * 50, 22 + j * 50, rng.uniform(4, 7)))]
+        rng.shuffle(mixed)
+        layouts = dict(row=[square(10 + i * 33, 100, 30) for i in range(12)], holes=[square(50, 50, 300)] + [disc(80 + i * 45, 80 + j * 45, 18) for i in range(6) for j in range(6)], mixed=mixed)
+        for name, shapes in layouts.items():
+            for kw in (dict(), dict(start="side"), dict(lead=3, lead_shape="curved", lead_out=2), dict(overcut=2)):
+                hits, info = self.over(shapes, **kw)
+                self.assertEqual((hits, info["over"]), ([], []), (name, kw))
+
+    def test_goes_round_when_it_must(self):
+        # two strips far apart with a wall of plates between them that has to be cut first, being on an earlier layer
+        shapes = [square(100, 100 + i * 60, 200, 50) for i in range(3)] + [{**square(60, 180, 20), "layer": 2}, {**square(320, 180, 20), "layer": 2}]
+        data, info = planner.make(shapes, {1: LAYER, 2: LAYER})
+        self.assertGreater(info["around"], 0)
+        self.assertEqual(info["over"], [])
+        self.assertTrue([m for m in info["moves"] if m[0] == "rapid" and len(m) > 6])            # shown as one jog with corners
+        self.assertTrue([n for n in info["notes"] if "go round" in n])
+
+    def test_says_when_there_is_no_way(self):
+        # a slot in a loose ring of metal: the next cut is inside the bay of a piece that's already free
+        c = [(100, 100), (200, 100), (200, 200), (100, 200), (100, 151), (190, 151), (190, 110), (110, 110), (110, 148), (185, 148), (185, 149.2), (100, 149.2)]
+        bay = dict(paths=[d.polyline(c, True)], layer=1)
+        data, info = planner.make([bay, {**square(140, 120, 15), "layer": 2}, square(300, 300, 20)], {1: LAYER, 2: {**LAYER, "lead": 0.5}})
+        self.assertEqual(len(info["warnings"]), 1 if info["over"] else 0)
+        self.assertTrue(info["over"] or info["around"])
+
+    def test_the_chosen_start_is_kept(self):
+        shapes = [square(100 + i * 33, 100, 30, start=[130 + i * 33, 130]) for i in range(5)]
+        for p in cut_paths(make(*shapes)[0]):
+            self.assertLess(min(math.dist(p[1], (130 + i * 33, 130)) for i in range(5)), 0.1)
+
+
+class SharedLines(unittest.TestCase):
+    K = LAYER["kerf"]
+
+    def grid(self, n, m, w=30, h=20, **kw):
+        return [square(50 + i * (w + self.K), 50 + j * (h + self.K), w, h, **kw) for i in range(n) for j in range(m)]
+
+    def test_each_side_is_cut_once(self):
+        for n, m in ((2, 1), (1, 3), (2, 2), (5, 4), (3, 3)):
+            data, info = make(*self.grid(n, m))
+            moves = g.check(data)[0]
+            cut = sum(math.dist(a, b) for k, a, b, _ in moves if k == "cut")
+            w, h = 30 + self.K, 20 + self.K
+            self.assertAlmostEqual(cut, (m + 1) * n * w + (n + 1) * m * h + 1, delta=0.05)          # +1: the only lead-in
+            self.assertEqual((info["parts"], info["over"]), (n * m, []))
+            r = stock.rings(stock.chains(moves))
+            self.assertEqual([round(abs(clip.area(p)), 1) for p in r], [round(w * h, 1)] * (n * m))  # and every part comes out whole
+
+    def test_different_sizes_meeting_partway(self):
+        k = self.K
+        shapes = [square(50, 50, 60, 40), square(50, 90 + k, 20, 20), square(70 + k, 90 + k, 40 - k, 20), square(110 + k, 60, 30, 45)]
+        moves = g.check(make(*shapes)[0])[0]
+        self.assertEqual(sorted(round(abs(clip.area(p))) for p in stock.rings(stock.chains(moves))), [round((w + k) * (h + k)) for w, h in ((20, 20), (40 - k, 20), (30, 45), (60, 40))])
+
+    def test_holes_come_first(self):
+        shapes = self.grid(3, 2) + [disc(65 + i * (30 + self.K), 60 + j * (20 + self.K), 4) for i in range(3) for j in range(2)]
+        random.Random(1).shuffle(shapes)
+        P = cut_paths(make(*shapes)[0])
+        self.assertTrue(all(len(p) > 20 for p in P[:6]) and all(len(p) < 20 for p in P[6:]))
+
+    def test_refusals(self):
+        with self.assertRaisesRegex(g.JobError, "tabs"):
+            make(*self.grid(2, 1), tabs=2)
+        with self.assertRaisesRegex(g.JobError, "thinner than the kerf"):
+            make(square(50, 50, 30), square(80.05, 50, 30))
+        self.assertTrue([n for n in make(*self.grid(2, 1))[1]["notes"] if "share cut lines" in n])
+        self.assertFalse([n for n in make(square(50, 50, 30), square(83, 50, 30))[1]["notes"] if "share cut lines" in n])
+
+    def test_leads_stay_out_of_the_neighbors(self):
+        for kw in (dict(start="side", lead=3), dict(start="side", lead=3, lead_shape="curved", lead_out=2), dict(lead=3)):
+            p = cut_paths(make(*self.grid(3, 3), **kw)[0])[0]
+            for i in range(3):
+                for j in range(3):
+                    x, y = 50 + i * (30 + self.K), 50 + j * (20 + self.K)
+                    self.assertFalse(x < p[0][0] < x + 30 and y < p[0][1] < y + 20, kw)
+
+
+class Notes(unittest.TestCase):
+    def has(self, text, *shapes, **kw):
+        return [n for n in make(*shapes, **kw)[1]["notes"] if text in n]
+
+    def test_thin_metal(self):
+        self.assertTrue(self.has("thinner than 1 mm between cuts in 1 place(s); the thinnest is 0.33", square(100, 100, 40), square(140.5, 100, 40)))
+        self.assertTrue(self.has("the thinnest is 0.70", square(100, 100, 40), disc(110, 120, 9.3)))        # a hole close to an edge
+        self.assertFalse(self.has("thinner than 1 mm", square(100, 100, 40), square(141.2, 100, 40), disc(120, 120, 10)))
+        self.assertEqual(len(make(square(100, 100, 40), square(140.5, 100, 40))[1]["marks"]), 1)
+
+    def test_pieces_that_could_tip(self):
+        self.assertTrue(self.has("tip up", square(100, 100, 30)))
+        self.assertFalse(self.has("tip up", square(100, 100, 120)))
+        self.assertFalse(self.has("tip up", square(100, 100, 30), tabs=2))
+
+    def test_too_small_to_reach_speed(self):
+        self.assertTrue(self.has("set speed", disc(100, 100, 1.5, side="inside")))
+        self.assertFalse(self.has("set speed", square(100, 100, 100)))
+
+
+class PierceAndSlowStart(unittest.TestCase):
+    P = [[80, 60, 3, 50, 1000, 20], [90, 40, 1.5, 60, 2000, 0]]
+
+    def test_pierce(self):
+        data, info = make(square(100, 100, 40), disc(120, 120, 10), pierces=self.P)
+        self.assertEqual(data.count(b"G200.1 S500 F1000 W800 T60 C1 I800"), 2)
+        self.assertEqual(data.count(b"G200.1 S600 F2000 W900 T40 C1 I800"), 2)
+        self.assertEqual(len(g.check(data)[1]), 4)
+        self.assertAlmostEqual(info["seconds"], make(square(100, 100, 40), disc(120, 120, 10))[1]["seconds"] + 0.24, delta=0.11)
+        for bad in ([[80, 60, 3, 50, 1000]], self.P * 2, [[180, 60, 3, 50, 1000, 20]], "x", [[80, 60, 3, 50, 1000, None]]):
+            with self.assertRaises(g.JobError):
+                make(square(100, 100, 40), pierces=bad)
+
+    def test_slow_start(self):
+        data, _ = make(square(100, 100, 40), soft_len=5, soft_speed=10, soft_height=1.5, tabs=2)
+        moves = g.check(data)[0]
+        self.assertAlmostEqual(sum(math.dist(a, b) for k, a, b, v in moves if k == "cut" and v == 10), 5, delta=0.01)
+        self.assertEqual(data.count(b"D1.50"), 1)
+        make(disc(100, 100, 0.6, side="inside"), square(200, 200, 40), soft_len=5, soft_speed=10, soft_height=0)     # longer than the little hole
+        with self.assertRaises(g.JobError):
+            make(square(100, 100, 40), soft_len=5)
+        self.assertNotIn(b"G200.1 ", make(square(100, 100, 40), pierces=[], soft_len=0)[0])
+
+
 class UsedMetal(unittest.TestCase):
     """However a hole was cut, the metal inside it is gone."""
 

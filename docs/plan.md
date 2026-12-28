@@ -40,14 +40,16 @@ Added 2026-12-27, roughly in the order to do them.
 **Better cuts**
 
 - [ ] **Test-piece sets** (step 6): speed, focus and air pieces for a new gauge. Only 22 ga is proven.
-- [ ] **Rapids that avoid tip-ups.** A freed piece can tip on a slat and stand up, and the head can hit it. Route each jog around pieces and
-  cutouts that are already cut free instead of straight across them, and choose the cutting order and end points so there is less to cross. Where there is
-  no way round, warn. Show the new routes in the path view and Preview. Today every jog is a straight line, and our files have no lift between cuts:
-  height follow stays on. Studio's estimator has a "leapfrog" lift turned on, but whether the machine lifts by itself is unknown; watch for it at the shop.
-- [ ] **Curved lead-out,** for the end of the cut, where the head still slows to a stop on the finished edge. Cut the curved lead-in on metal first.
-- [ ] **More warnings:** small cutouts that could tip up, thin metal between cuts, detail too fine to reach the set speed.
-- [ ] **Slow start and pierce settings.** `tools/metalfab_gcode.py` has both; the app doesn't. For thicker metal.
-- [ ] **Shared cut lines** between neighboring parts.
+- [x] **Jogs that avoid tip-ups** (built 2026-12-28, not tried on metal). A jog goes round pieces that are already loose, the order prefers a cut
+  that can be reached without crossing one, and a cut may start on another corner or side so its end faces the next one. Where there is no way
+  round, the job says "Check first" and the jog is red. Pieces under 6 mm are ignored, since they drop between the slats. The files still have no lift
+  between cuts. Studio's estimator has a "leapfrog" lift turned on, but whether the machine lifts by itself is unknown; watch for it at the shop.
+- [x] **Curved lead-out** (built 2026-12-28, not tried on metal). A layer setting, off by default. Cut the curved lead-in on metal first.
+- [x] **More warnings** (built 2026-12-28): loose pieces that could tip up, metal under 1 mm between cuts, and detail too fine to get near the set speed.
+  They are notes, not "Check first", because ordinary jobs have them. The 48 mm between slats was read off the bed snapshot.
+- [x] **Slow start and pierce settings** (built 2026-12-28, not tried on metal). Under Cut settings. They belong to the material, so a locked one keeps its own.
+- [x] **Shared cut lines** (built 2026-12-28, not tried on metal). Straight sides drawn exactly one kerf apart are cut once. The first part is cut all
+  the way round; its neighbors start and end in that slot. Not with tabs.
 - [ ] **Find the sheet and its holes from the snapshot,** using the trace code already in the app. Comes after the New snapshot button. Shows the outline
   and holes it found for you to correct and accept, then uses them for Fit on stock and the checks. One darkness level won't do for the whole
   bed: the light is uneven, slats show through the holes and the arm hides part of it. The flattened snapshot is only good to a few mm, so keep a margin,
@@ -121,9 +123,9 @@ You also tick off focus, nozzle, clear sheet and closed lid each time. The app c
 
 ## Settings: what belongs where
 
-- **Material:** speed, power, height, kerf, focus, air, nozzle. Once tested on the machine it is locked, and the app can't change or delete it.
+- **Material:** speed, power, height, kerf, pierce, slow start, focus, air, nozzle. Once tested on the machine it is locked, and the app can't change or delete it.
   22 ga steel with air is locked. To experiment, copy it.
-- **Layer:** the material, plus lead-in, overcut, start, tabs and cut side. For different values, clone the layer and move shapes to it.
+- **Layer:** the material, plus lead-in, lead-out, overcut, start, tabs and cut side. For different values, clone the layer and move shapes to it.
 - **Shape:** cut side and start point only.
 
 ## Safety rules

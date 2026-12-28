@@ -42,7 +42,7 @@ LAYER = words("Layer id from get_layers. Left out: the layer the user is drawing
 POS = no(-10000, 10000)
 CUTTING = dict(speed=no(1, 400, "mm/s"), power=no(1, 100, "%"), height=no(0.1, 20, "Nozzle height, mm"), kerf=no(0, 2, "Slot width, mm"),
                lead=no(0, 20, "Lead-in, mm"),
-               lead_shape=one("straight", "curved", about="curved runs smoothly onto the line on holes and round parts"), start=one("corner", "side"), side=SIDE, tabs=no(0, 50, "Tabs per part", "integer"), tab_size=no(0.05, 20), overcut=no(0, 20))
+               lead_shape=one("straight", "curved", about="curved runs smoothly onto the line on holes and round parts"), start=one("corner", "side"), side=SIDE, tabs=no(0, 50, "Tabs per part", "integer"), tab_size=no(0.05, 20), overcut=no(0, 20), lead_out=no(0, 20, "Run-on into the scrap after the cut closes, mm"))
 TOOLS = [
     tool("get_status", "The open drawing, bed and stock size, metal already cut out, selection, and what must be set by hand at the machine.", reads=True),
     tool("get_layers", "Layers with their cut settings, in cutting order, and the materials to choose from. Locked materials are the tested ones.", reads=True),
@@ -71,7 +71,7 @@ TOOLS = [
          dict(ids=IDS, width=no(0.01, 610), height=no(0.01, 610), flip=one("left-right", "back-front"), rotate=no(-360, 360, "Degrees clockwise"), dx=POS, dy=POS,
               cx={**POS, "description": "Move the center to this X"}, cy={**POS, "description": "Move the center to this Y"}), ["ids"]),
     tool("copy_shapes", "Makes a grid of copies. columns and rows count the original.",
-         dict(ids=IDS, columns=no(1, 3000, kind="integer"), rows=no(1, 3000, kind="integer"), gap_x=no(-610, 610, "Between copies, mm; default 3"), gap_y=no(-610, 610, "Default 3")), ["ids", "columns", "rows"]),
+         dict(ids=IDS, columns=no(1, 3000, kind="integer"), rows=no(1, 3000, kind="integer"), gap_x=no(-610, 610, "Between copies, mm; default 3. Exactly the layer's kerf makes straight sides share one cut"), gap_y=no(-610, 610, "Default 3")), ["ids", "columns", "rows"]),
     tool("delete_shapes", "Deletes shapes.", dict(ids=IDS), ["ids"], removes=True),
     tool("set_shapes", "Moves shapes to another layer, or sets which side of the line they are cut on.", dict(ids=IDS, layer=words("Layer id"), side=SIDE), ["ids"]),
     tool("combine_shapes", "Replaces closed shapes with one: weld them, subtract the others from the first, or keep the overlap.", dict(ids=IDS, how=one("union", "subtract", "intersect", "exclude")), ["ids", "how"], removes=True),

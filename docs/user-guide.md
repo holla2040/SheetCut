@@ -35,7 +35,7 @@ SheetCut has an MCP server, as LightBurn 2.3 does. An assistant such as Claude C
 
 2. Open the drawing you want to work on, then ask the assistant.
 
-- **It can't save, open a job, load or run the practice cutter, or change a material.** Speed, power, height and kerf of a locked material are refused. **Review any other cut setting it changes.**
+- **It can't save, open a job, load or run the practice cutter, or change a material.** Speed, power, height and kerf of a locked material are refused, and it can't set pierce or slow start at all. **Review any other cut setting it changes.**
 - Each change is one Undo. It can only undo its own last change, and it waits while you have a dialog or the preview open.
 - It works on one window: the last one where you ticked the box. The tick lasts until that tab closes or SheetCut restarts. **AI allowed** shows at the top while it's on; click that to stop it.
 - The assistant has to run on the same computer as `server.py`. The window can be on any PC. There is no password, so any program on that computer can use it while it's ticked.
@@ -70,11 +70,21 @@ Then open one of your own drawings: drop a DXF, an SVG or a picture onto the bed
 
 **Lead-in shape:** **curved** runs onto the line like a slip road instead of turning 90° onto it, so the head slows less on the finished edge. It affects holes, and parts that don't start at a square corner; a corner start already runs straight in. Where there's no room it stays straight. A longer lead-in, 2 or 3 mm, helps it most. **Not cut on metal yet.**
 
+**Lead-out:** after a cut closes, the laser runs on and curves away into the scrap, so the head doesn't stop on the finished edge. Off unless you give it a length; 1 to 2 mm is a sensible first try. **Not cut on metal yet.**
+
+**Jogs go round loose pieces.** A piece that is already cut free can tip up on a slat, and the head could hit it. Where there is no way round, the job says **Check first** and that jog is drawn in red. Tabs hold a piece down.
+
+**Shared cut lines:** straight sides exactly one kerf apart are cut once. Tick **Share cut lines** in Grid of copies, or select a few parts and use **Arrange > Butt up to share cut lines**. Tabs can't be used on those parts. **Not cut on metal yet.**
+
+**Pierce and slow start** are for thicker metal, under Cut settings. They belong to the material, so they can't be changed on a locked one. **Not cut on metal yet.**
+
+**Notes:** point at the message along the bottom to read them. Small amber rings mark metal thinner than 1 mm between two cuts.
+
 **Moving shapes to another layer:** select them and click the layer's name under **Layers**. Guides works too. To look at a layer's settings without moving anything, press Esc first.
 
 **Inside or outside** is worked out for you: holes are cut on their inside, parts on their outside, and holes before the part around them. To override it, use **Cut side** on a shape, or **Cut on which side** on a layer.
 
-**Locked materials can't be changed:** speed, power, height, kerf, focus, air and nozzle. To experiment, press **Copy to change**. Once your own material cuts well, **Lock settings** locks it too, for good. Lead-in, overcut, start and tabs can still differ by layer.
+**Locked materials can't be changed:** speed, power, height, kerf, pierce, slow start, focus, air and nozzle. To experiment, press **Copy to change**. Once your own material cuts well, **Lock settings** locks it too, for good. Lead-in, overcut, start and tabs can still differ by layer.
 
 **Metals:** only 22 ga steel with air is tested and locked. Other materials say "Not locked yet" until you test and lock them.
 

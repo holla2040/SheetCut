@@ -66,12 +66,13 @@ def fatten(m, r):
 
 def chains(moves):
     """Each cut as one run of points. Tabs belong to the run: the metal inside is spoken for, even if it still hangs on."""
-    out, pos = [], None
+    out, pos, tab = [], None, False
     for kind, a, b, _ in moves:
         if kind == "rapid":
-            if math.dist(a, b) > 1e-6:          # after a tab the file has a move to where it already is
+            if math.dist(a, b) > 1e-6 or not tab:       # after a tab the file has a move to where it already is
                 pos = None
             continue
+        tab = kind == "tab"
         if pos is None or math.dist(pos, a) > 1e-3:
             out.append([tuple(a)])
         out[-1].append(tuple(b))
