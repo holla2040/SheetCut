@@ -197,10 +197,7 @@ const draw=()=>{if(!due){due=true; requestAnimationFrame(paint)}};
 const toScreen=(x,y)=>[(x-view.x)*view.k,(y-view.y)*view.k], mm=e=>{const r=canvas.getBoundingClientRect(); return [view.x+(e.clientX-r.left)/view.k,view.y+(e.clientY-r.top)/view.k]};
 const cutPaths=c=>c.p2d??=(()=>{const a=new Path2D(); for(const l of c.lines){a.moveTo(l[0],l[1]); for(let i=2;i<l.length;i+=2) a.lineTo(l[i],l[i+1])} return a})();
 const solidPath=c=>c.fill??=(()=>{const a=new Path2D(); for(let {p} of c.gone??=solids(c)) if(p.length){if(G.area(p)<0) p=[...p].reverse(); a.moveTo(...p[0]); for(const q of p) a.lineTo(...q); a.closePath()} return a})();
-const KEEPSHADE=.5, striped={}, stripes=(color,px)=>{                // slanted stripes that stay the same size on the screen at any zoom
-  const p=striped[color]??=(()=>{const t=document.createElement('canvas'), n=t.width=t.height=24, c=t.getContext('2d'); c.strokeStyle=color; c.lineWidth=8; c.beginPath(); for(const x of [-n,0,n]){c.moveTo(x-4,n+4); c.lineTo(x+n+4,-4)} c.stroke(); return ctx.createPattern(t,'repeat')})();
-  p.setTransform(new DOMMatrix().scale(px/2)); return p;
-};
+const KEEPSHADE=.3;
 function paint(){
   due=false; if(!S) return; const r=canvas.getBoundingClientRect(), dpr=devicePixelRatio||1, W=Math.round(r.width*dpr), H=Math.round(r.height*dpr); if(canvas.width!==W||canvas.height!==H){canvas.width=W; canvas.height=H}
   const px=1/view.k; ctx.setTransform(1,0,0,1,0,0); ctx.fillStyle='#0e0f10'; ctx.fillRect(0,0,W,H); ctx.setTransform(dpr*view.k,0,0,dpr*view.k,-view.x*view.k*dpr,-view.y*view.k*dpr);
@@ -211,7 +208,7 @@ function paint(){
   if(apart) return Loose.paint(px);
   const on=new Set(sel), live=player||run?.live, list=doc.shapes.filter(s=>visible(s)&&seen(boxOf(s)));
   if(show.fill){const f=new Path2D(); for(const s of list) if(layerOf(s).role==='cut') f.addPath(pathOf(s)); ctx.fillStyle='#c9d2da66'; ctx.fill(f,'evenodd')}
-  for(const s of list) if(layerOf(s).role==='keep'){ctx.globalAlpha=KEEPSHADE; ctx.fillStyle=stripes(layerOf(s).color,px); ctx.fill(pathOf(s))}
+  for(const s of list) if(layerOf(s).role==='keep'){ctx.globalAlpha=KEEPSHADE; ctx.fillStyle=layerOf(s).color; ctx.fill(pathOf(s))}
   ctx.globalAlpha=live?.3:1; const real=!live&&show.path&&made, close=real&&nearLine();
   for(const s of list){const l=layerOf(s), bad=trouble?.ids.has(s.id); ctx.globalAlpha=l.role==='keep'&&!on.has(s.id)?KEEPSHADE:live?.3:1; ctx.strokeStyle=bad?(Math.floor(Date.now()/400)%2&&!trouble.warn?'#fff':'#ff2d2d'):l.color; ctx.lineWidth=(close&&l.role==='cut'&&l.on?4.5:on.has(s.id)?1.7:bad?2.5:1.4)*px; if(l.role==='guide'){ctx.save(); ctx.setLineDash([]); ctx.strokeStyle='#000c'; ctx.lineWidth=4.5*px; ctx.stroke(pathOf(s)); ctx.restore(); ctx.lineWidth=2.2*px} ctx.setLineDash(l.role==='stock'?[7*px,4*px]:l.role==='guide'?[8*px,4*px]:l.on?[]:[1.5*px,4*px]); if(on.has(s.id)){ctx.save(); ctx.strokeStyle='#fff'; ctx.lineWidth=(close?7:3.4)*px; ctx.globalAlpha*=.3; ctx.stroke(pathOf(s)); ctx.restore()} ctx.stroke(pathOf(s))}
   ctx.setLineDash([]); ctx.globalAlpha=1;

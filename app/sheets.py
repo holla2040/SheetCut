@@ -13,6 +13,7 @@ from pathlib import Path
 
 import planner
 import stock
+from save import save
 
 g = planner.g
 VERDICTS = ("", "clean", "ridge", "dross", "not cut through")
@@ -102,9 +103,7 @@ class Bed:
     def write(self, conf):
         self.dir.mkdir(parents=True, exist_ok=True)
         for f, text in ((self.file(conf["id"]), json.dumps(conf, indent=1)), (self.dir / "current.txt", conf["id"])):
-            tmp = f.with_suffix(".tmp")
-            tmp.write_text(text, encoding="utf8")
-            tmp.replace(f)
+            save(f, text)
 
     def change(self, **more):
         """Write first, then show it, so a full disk can't leave the screen ahead of the file."""

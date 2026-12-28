@@ -17,6 +17,7 @@ import metalfab_gcode as g
 from metalfab_head import FIRMWARE, PARK, STEP, Head
 from metalfab_load import KPA_TO_PSI, RESTING  # noqa: F401
 from runner import BUSY, Runner
+from save import save
 
 PORT = 28900
 
@@ -96,9 +97,7 @@ class Machine(Runner):
                 raise g.JobError(f"nothing answered at {self.ip}. Is the cutter on, and on this network?") from None
             self.wanted = True
             self.conf.parent.mkdir(exist_ok=True)
-            tmp = self.conf.with_suffix(".tmp")
-            tmp.write_text(json.dumps(dict(ip=self.ip)), encoding="utf8")
-            tmp.replace(self.conf)
+            save(self.conf, json.dumps(dict(ip=self.ip)))
             self.state = "idle"
             self.say("Connected" + (" to the practice cutter" if self.pretend else ""))
             self._read()

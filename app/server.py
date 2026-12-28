@@ -33,6 +33,7 @@ import planner  # noqa: E402
 import practice  # noqa: E402
 import sheets  # noqa: E402
 import stock  # noqa: E402
+from save import save as write_whole  # noqa: E402
 
 g = drawio.g
 JOBS = ROOT / "jobs"
@@ -226,9 +227,7 @@ def save(q):
     except g.JobError as e:
         out["why"] = str(e)
     JOBS.mkdir(exist_ok=True)
-    tmp = doc.with_suffix(".tmp")
-    tmp.write_text(json.dumps(q["doc"], separators=(",", ":")), encoding="utf8")
-    tmp.replace(doc)
+    write_whole(doc, json.dumps(q["doc"], separators=(",", ":")))
     if data:
         code.write_bytes(data)
         out["gcode"] = str(code.relative_to(ROOT))
@@ -279,9 +278,7 @@ def save_material(q):
         own[key] = dict(title=title, tested=q.get("lock") is True, source=time.strftime("your test cuts, locked on %Y-%m-%d") if q.get("lock") is True else "your own settings", manual=dict(gas="air", psi=planner.number(q["psi"], "air", 0, 150), focus=planner.number(q["focus"], "focus", -20, 20), nozzle=str(q.get("nozzle") or "ordinary 2 mm")[:40]),
                         **{k: s[k] for k in ("speed", "power", "height", "kerf", "lead", "start")}, **{k: s[k] for k in EXTRA if s.get(k)})
     JOBS.mkdir(exist_ok=True)
-    tmp = f.with_suffix(".tmp")
-    tmp.write_text(json.dumps(own, indent=1), encoding="utf8")
-    tmp.replace(f)
+    write_whole(f, json.dumps(own, indent=1))
     return dict(materials=materials())
 
 
