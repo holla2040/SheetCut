@@ -54,7 +54,7 @@ def fine(method, url, params, data):
 
 class Head(Cutter):
     def __init__(self, ip, port=28900):
-        self.lid, self.arrived, self.homed = None, set(), set()
+        self.lid, self.at, self.arrived, self.homed = None, None, set(), set()
         super().__init__(ip, port)
         info = self.ask("GET", "/v1/device/machineInfo")
         self.firmware = str((info.get("firmware") or {}).get("package_version") or "unknown")[:40]
@@ -85,7 +85,8 @@ class Head(Cutter):
     def where(self):
         at = self.ask("GET", PARAM, {"type": "laser_head"}, {"action": "get_coord"})
         try:
-            return {k: round(float(at[k]), 3) for k in "xyz"}
+            self.at = {k: round(float(at[k]), 3) for k in "xyz"}
+            return dict(self.at)
         except (KeyError, TypeError, ValueError):
             raise JobError("the cutter didn't say where its head is") from None
 

@@ -11,6 +11,7 @@
 - **Start from almost anything.** Open DXF, SVG, PDF, LightBurn or Illustrator files, trace a photo, or draw it there with a full set of tools.
 - **One design becomes a batch.** Paste in a spreadsheet and get a named or numbered part for every row.
 - **Settings you can trust.** Dial in a material once and lock it. Each layer can use its own.
+- **Run it from your phone.** Stand at the machine and move the head, calibrate, load, pause and stop from a page made for a phone, while the PC stays in step.
 - **Design by voice.** Connect an AI assistant that takes speech, such as Claude, say what you want, and watch it draw, arrange and nest your parts on the open drawing.
 
 **It's real:** SheetCut went from an empty folder to clean parts, within about a tenth of a millimeter, in about a day. It's free and open source.
@@ -23,14 +24,14 @@ A drawing and job-planning app for the xTool MetalFab 800 W laser cutter, with t
 Unofficial, and not supported by xTool.
 
 **Nothing here can start a cut: that takes the button on the machine.** The app has a practice cutter that runs on the same PC. It can also connect to the
-real one to load a job, move the head and take snapshots, but only from the computer it runs on. It was tried on the real machine on 2026-12-28, on 22 ga steel only: [the results](docs/shop-test.md).
+real one to load a job, move the head and take snapshots, from this PC, another one or your phone, with no login. It was tried on the real machine on 2026-12-28, on 22 ga steel only: [the results](docs/shop-test.md).
 
 ## Run it
 
 Needs Python 3.10 or newer and numpy.
 
-    python3 app/server.py                               # this PC only
-    python3 app/server.py --host 0.0.0.0 --no-browser   # any PC on the network, no login
+    python3 app/server.py                     # any PC on the network can open it, no login
+    python3 app/server.py --host 127.0.0.1    # this PC only
 
 On Windows, double-click `SheetCut.cmd`.
 
@@ -48,6 +49,7 @@ It works on the open drawing. It can't save, use the cutter or change a material
 |---|---|
 | [docs/features.md](docs/features.md) | Everything it does, with screenshots. Also as a [PDF](docs/SheetCut-features.pdf) |
 | [docs/user-guide.md](docs/user-guide.md) | How to use the app |
+| [docs/phone.md](docs/phone.md) | How to run the cutter from your phone |
 | [docs/plan.md](docs/plan.md) | What's built, what's next, safety rules |
 | [docs/characterization.md](docs/characterization.md) | Everything measured about the machine: G-code, network, cameras, test cuts |
 | [docs/shop-test.md](docs/shop-test.md) | What was tried on the real machine, and the results |

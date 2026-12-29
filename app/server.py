@@ -2,8 +2,8 @@
 
     python app/server.py            opens the screen in your browser; close this window to quit
 
-It answers only this PC, on 127.0.0.1, unless started with --host 0.0.0.0. The real cutter is reached through machine.py alone, and only
-when asked from the computer this runs on. Nothing here can start a cut. Needs Python 3.10 or newer and numpy.
+Anyone on the network can open it, unless it's started with --host 127.0.0.1. The real cutter is reached through machine.py alone.
+There is no login: anyone who can open the page can use the cutter, from a PC or a phone (phone.py). Nothing here can start a cut. Needs Python 3.10 or newer and numpy.
 """
 import argparse
 import json
@@ -29,6 +29,7 @@ import clip  # noqa: E402
 import drawio  # noqa: E402
 import fonts  # noqa: E402
 import machine  # noqa: E402
+import phone  # noqa: E402
 import planner  # noqa: E402
 import practice  # noqa: E402
 import sheets  # noqa: E402
@@ -41,8 +42,8 @@ TOKEN = secrets.token_urlsafe(24)
 MAX_BODY = 120_000_000
 NAMES = {"22ga": "22 ga steel, air", "22ga-studio": "22 ga steel, Studio's settings"}
 EXTRA = ("pierces", "soft_len", "soft_speed", "soft_height")       # a material has these only if it uses them
-WEB = {"/screen_test.js": "text/javascript", "/loose.js": "text/javascript", "/lesson.js": "text/javascript", "/style.css": "text/css", "/geom.js": "text/javascript", "/tools.js": "text/javascript", "/app.js": "text/javascript", "/extra.js": "text/javascript", "/machine.js": "text/javascript", "/assistant.js": "text/javascript"}
-PAGES = {p: (HERE / "web" / p[1:]).read_bytes() for p in ("/index.html", *WEB)}     # read once, so an update can't mix a new page with an old program
+WEB = {"/screen_test.js": "text/javascript", "/loose.js": "text/javascript", "/lesson.js": "text/javascript", "/style.css": "text/css", "/geom.js": "text/javascript", "/tools.js": "text/javascript", "/app.js": "text/javascript", "/extra.js": "text/javascript", "/photos.js": "text/javascript", "/machine.js": "text/javascript", "/assistant.js": "text/javascript"}
+PAGES = {p: (HERE / "web" / p[1:]).read_bytes() for p in ("/index.html", "/phone.html", *WEB, *phone.WEB)}     # read once, so an update can't mix a new page with an old program
 
 
 # ------------------------------------------------------------ what the screen sends
@@ -296,18 +297,20 @@ def on_close(f):
 # ------------------------------------------------------------ the web part
 
 class Handler(BaseHTTPRequestHandler):
-    bed, port, run, window, cutter, lessons = None, 0, None, None, None, None
+    bed, port, run, window, cutter, lessons, phone, token, emulated = None, 0, None, None, None, None, None, "", False
 
     def log_message(self, *a):
         pass
 
-    def reply(self, code, body, kind="application/json"):
+    def reply(self, code, body, kind="application/json", cookie=None):
         if not isinstance(body, bytes):
             body = json.dumps(body, separators=(",", ":")).encode()
         self.send_response(code)
         self.send_header("Content-Type", kind)
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
+        if cookie:
+            self.send_header("Set-Cookie", cookie)
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("X-Frame-Options", "DENY")
         self.send_header("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; frame-ancestors 'none'")
@@ -354,19 +357,50 @@ class Handler(BaseHTTPRequestHandler):
         code, r = assistant.reply(self.window, self.rfile.read(int(n)), self.headers.get("MCP-Protocol-Version"))
         self.reply(code, b"" if r is None else r)
 
-    def here(self):
-        """Is the page open on the computer SheetCut runs on? There is no login, so only that one may use the real cutter."""
+    def local(self):
+        """Is the page open on the computer SheetCut runs on? The phone shows that one's job."""
         return self.client_address[0].startswith("127.") and self.headers.get("Host", "").lower().rpartition(":")[0] in ("127.0.0.1", "localhost")
 
-    def away(self):
-        self.reply(403, dict(error="the cutter can only be used from the computer that runs SheetCut, at http://localhost"))
+    last = ("", None)
 
-    def drive(self, q):
+    def made(self, q):
+        """The job's file, and what's in it. The last one is kept: the page's check, the phone and Load ask for the same one in turn."""
+        key = json.dumps([q[k] for k in ("geos", "shapes", "layers")]) if "geos" in q and "shapes" in q else ""
+        had, r = Handler.last
+        if not key or had != key:
+            r = planner.make(shapes_in(q), q["layers"])
+            Handler.last = key, r
+        return r
+
+    def fit(self, q):
+        """A job, checked against the metal that's left. -> its file, what's in it"""
+        data, info = self.made(q)
+        moves, _ = g.check(data)
+        new = stock.chains(moves)
+        if (stock.used([new], stock.rings(new)) & self.bed.used(practice=False)).any():
+            raise g.JobError("part of this job is on metal that's already cut out. Move it, or take that old cut off the map under Sheet > Cuts on this sheet")
+        return data, info
+
+    def mode(self, on):
+        """Emulated or MetalFab. It's picked on the PC and kept here, so every screen works the same cutter."""
+        if on and self.cutter.state in machine.BUSY:
+            raise g.JobError("a job is on the cutter, so Machine control stays on MetalFab")
+        Handler.emulated = on
+        JOBS.mkdir(exist_ok=True)
+        write_whole(JOBS / "control.json", json.dumps(dict(emulated=on)))
+        if on:
+            self.run.join()
+        else:
+            self.cutter.let_go, self.cutter.again = False, 0.0
+
+    def drive(self, q, m=None):
         """The real cutter. machine.py can't start a cut, and neither can this."""
-        do, m = q["do"], self.cutter
+        do, m = q["do"], m or self.cutter
         if do == "connect":
+            m.let_go = False
             m.connect(q["ip"])
         elif do == "disconnect":
+            m.let_go = True
             m.disconnect()
         elif do == "move":
             return m.info() | m.move(q)
@@ -378,12 +412,10 @@ class Handler(BaseHTTPRequestHandler):
             m.left()
         elif do == "cancel":
             m.cancel()
+        elif do == "pause":
+            m.pause()
         elif do == "load":
-            data, info = planner.make(shapes_in(q), q["layers"])
-            moves, _ = g.check(data)
-            new = stock.chains(moves)
-            if (stock.used([new], stock.rings(new)) & self.bed.used(practice=False)).any():
-                raise g.JobError("part of this job is on metal that's already cut out. Move it, or take that old cut off the map under Sheet > Cuts on this sheet")
+            data, info = self.fit(q)
             hand = {k: q["set"][k] for k in ("focus", "psi", "nozzle") if k in q.get("set", {})}
             names = {k: v["title"] for k, v in materials().items()}
             layers = [dict(name=str(v.get("name"))[:40], material=names.get(v.get("material"), ""), **{k: v.get(k) for k in ("speed", "power", "height", "kerf", "lead", "lead_shape", "lead_out", "start", "tabs", "overcut", *EXTRA) if v.get(k)})
@@ -410,21 +442,19 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/bed.jpg":
                 return self.reply(200, self.bed.image(), "image/jpeg")
             if path == "/state":
-                return self.reply(200, dict(self.bed.info(), materials=materials(), bed=g.BED, max_psi=g.MAX_PSI, version=3, here=self.here()))
+                return self.reply(200, dict(self.bed.info(), materials=materials(), bed=g.BED, max_psi=g.MAX_PSI, version=3, local=self.local()))
             if path == "/machine":
-                if not self.here():
-                    return self.away()
                 self.cutter.asked = time.time()
-                return self.reply(200, self.cutter.info())
+                return self.reply(200, dict(self.cutter.info(), emulated=self.emulated))
             if path == "/machine.jpg":
                 q = dict(p.split("=", 1) for p in self.path.partition("?")[2].split("&") if "=" in p)
-                return self.reply(200, self.cutter.photo(q["key"], int(q["n"])), "image/jpeg") if self.here() else self.away()
+                return self.reply(200, (self.run if q["key"] in self.run.photos else self.cutter).photo(q["key"], int(q["n"])), "image/jpeg")
             if path == "/fonts":
                 return self.reply(200, dict(fonts=fonts.names()))
             if path == "/jobs":
                 return self.reply(200, dict(jobs=saved_jobs()))
             if path == "/practice":
-                return self.reply(200, self.run.info())
+                return self.reply(200, self.run.brief())
             self.reply(404, dict(error="no such page"))
         except (g.JobError, OSError, KeyError, ValueError) as e:
             self.reply(400, dict(error=str(e)))
@@ -433,8 +463,9 @@ class Handler(BaseHTTPRequestHandler):
         """bed: where practice cuts are kept. A lesson has none, so its cuts never reach the sheet."""
         do, emu = q["do"], run.emu
         if do == "load":
-            data, _ = planner.make(shapes_in(q), q["layers"])
-            run.load(data, planner.number(q["psi"], "air", 0, 150))
+            data, info = planner.make(shapes_in(q), q["layers"])
+            psi = planner.number(q["psi"], "air", 0, 150)
+            run.begin(data, psi, dict(name="Practice", seconds=info["seconds"])) if run is self.run else run.load(data, psi)
         elif do == "press":
             if not emu.press():
                 raise g.JobError("nothing is loaded and ready, so the button does nothing")
@@ -451,7 +482,7 @@ class Handler(BaseHTTPRequestHandler):
             return dict(cuts=bed.practise([]) if bed else [])
         elif do != "info":
             raise g.JobError("unknown practice step")
-        return run.info()
+        return run.brief()
 
     def lesson(self, q):
         if q["do"] == "end":
@@ -475,7 +506,7 @@ class Handler(BaseHTTPRequestHandler):
             elif self.path == "/export":
                 r = dict(text={"svg": drawio.write_svg, "dxf": drawio.write_dxf}[q["format"]](shapes_in(q)))
             elif self.path == "/make":
-                r = planner.make(shapes_in(q), q["layers"])[1]
+                r = self.made(q)[1]
             elif self.path == "/save":
                 r = save(q)
             elif self.path == "/job":
@@ -492,9 +523,14 @@ class Handler(BaseHTTPRequestHandler):
             elif self.path == "/loose":
                 r = dict(pieces=planner.plan(shapes_in(q), q["layers"], pieces=True)[1]["pieces"])
             elif self.path == "/machine":
-                if not self.here():
-                    return self.away()
-                r = self.drive(q)
+                if q["do"] == "mode":
+                    self.mode(q["emulated"] is True)
+                    r = self.cutter.info()
+                else:
+                    if q["do"] == "phone":
+                        self.run.air((self.phone.hand or {}).get("psi") if not isinstance(q.get("hand"), dict) else q["hand"].get("psi"))
+                    r = self.phone.pc(q, self.fit) if q["do"] == "phone" else self.drive(q, self.run if q.get("emulated") is True else None)
+                r = dict(r, emulated=self.emulated)
             elif self.path == "/sheet":
                 if q["do"] != "list" and self.cutter.state in machine.BUSY:
                     raise g.JobError("a job is on the cutter, so the sheet can't be changed now")
@@ -519,6 +555,16 @@ class Server(ThreadingHTTPServer):
     allow_reuse_address = False
 
 
+def keep_connected(cutter, run):
+    """Emulated is always connected. The real cutter is tried while a page is open and Machine control is on MetalFab."""
+    while Handler.cutter is cutter:
+        if Handler.emulated:
+            run.keep_on()
+        elif time.time() - cutter.asked < 15:
+            cutter.keep_on()
+        time.sleep(1)
+
+
 def start(port=8610, tries=10, host="127.0.0.1"):
     for p in [0] if port == 0 else range(port, port + tries):
         try:
@@ -529,16 +575,23 @@ def start(port=8610, tries=10, host="127.0.0.1"):
     else:
         sys.exit(f"ports {port} to {port + tries - 1} are all in use")
     Handler.shared = host != "127.0.0.1"
-    Handler.port, Handler.bed, Handler.run, Handler.window = srv.server_address[1], sheets.Bed(ROOT, JOBS), practice.Practice(), assistant.Window()
+    Handler.port, Handler.bed, Handler.run, Handler.window = srv.server_address[1], sheets.Bed(ROOT, JOBS), practice.Emulated(), assistant.Window()
     Handler.lessons = practice.Lessons()
     Handler.cutter = machine.Machine(JOBS / "machine.json", Handler.run.emu.port, Handler.bed.record)
+    Handler.phone, Handler.token = phone.Phone(Handler.bed), TOKEN
+    try:
+        Handler.emulated = json.loads((JOBS / "control.json").read_text(encoding="utf8"))["emulated"] is True
+    except (OSError, ValueError, KeyError, TypeError):
+        Handler.emulated = False
+    threading.Thread(target=keep_connected, args=(Handler.cutter, Handler.run), daemon=True).start()
+    srv.RequestHandlerClass = phone.handler(Handler, Handler.phone, PAGES)
     return srv
 
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--port", type=int, default=8610)
-    ap.add_argument("--host", default="127.0.0.1", help="0.0.0.0 lets other computers on the network use it")
+    ap.add_argument("--host", default="0.0.0.0", help="127.0.0.1 keeps it to this PC, so no phones")
     ap.add_argument("--no-browser", action="store_true")
     a = ap.parse_args()
     srv = start(a.port, host=a.host)
@@ -546,6 +599,8 @@ if __name__ == "__main__":
     print(f"SheetCut is running at {url}\nClose this window to quit.", flush=True)
     if not a.no_browser:
         webbrowser.open(url)
+    if Handler.shared:
+        print(f"From the network: {' or '.join(f'http://{a}:{Handler.port}/' for a in phone.addresses(Handler.cutter.ip))}", flush=True)
     try:
         on_close(Handler.cutter.leave)
         srv.serve_forever()

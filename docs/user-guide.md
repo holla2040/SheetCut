@@ -18,14 +18,16 @@ Keep it open on one PC at a time. If both PCs save the same job, Dropbox makes a
 
 ## Sharing it on your network
 
-Run this from the project folder, then open `http://<that computer's address>:8610/` from any PC on the network:
+SheetCut can be opened from any PC on the network, at the address its black window shows. To keep it to the PC it runs on, start it with `--host 127.0.0.1`.
 
-    python3 app/server.py --host 0.0.0.0 --no-browser
-
-- There is no login: anyone on the network can open it, save jobs, and change the sheets. Everyone shares one practice cutter. **The real cutter can only be used from the computer it runs on,** at `http://localhost:8610`.
+- There is no login: anyone on the network can open it, save jobs, and change the sheets. Everyone shares one practice cutter. **That includes the real cutter:** anyone on the network can move the head, load a job or stop one. Only the button on the machine starts a cut.
 - It doesn't restart after a reboot. Restarting it clears the practice cuts.
 - If port 8610 is busy it takes the next free one, up to 8619, and prints the address. After stopping it, wait a minute before starting it again.
-- Without `--host 0.0.0.0`, only the PC it runs on can open it.
+- With `--host 127.0.0.1`, only the PC it runs on can open it, so phones can't.
+
+## Your phone at the machine
+
+Open the same address on your phone and you get a page made for it. It moves the head, calibrates, loads, pauses and stops, and works at the same time as the PC, on the same job. The [phone guide](phone.md) covers all of it.
 
 ## Letting an AI assistant work on the drawing
 
@@ -54,21 +56,22 @@ SheetCut has an MCP server, as LightBurn 2.3 does. An assistant such as Claude C
 
 1. **File > Open saved job > Example 100s of parts.** 280 parts, packed around the holes in a used sheet.
 2. Press **Preview** to watch the cutting order. Click the work area to close it.
-3. Bottom right, under **Machine control**, pick **Emulated**. While it's picked, nothing on the page reaches the real cutter, so the camera buttons are off. Press **▶**, then **Press the button**.
-4. Open **Practice options** and try **Pretend a problem**: an alarm, a rejected file, or a pulled network cable.
-5. **Clear practice cuts** when you're done, or **File > New** to clear your drawing and the practice cuts together. A practice cut counts as used metal until you do. With the real cutter connected, **New** is for a sheet you just put in: it also does everything **Find the holes in the sheet** does, and a box shows each step.
+3. Bottom right, under **Machine control**, pick **Emulated**. While it's picked, nothing on the page reaches the real cutter, so Home, Park and the camera buttons at the top are off. Click the crosshair, then click solid metal to calibrate, as on the real one. Press **▶**, then the round button. Emulated cuts in real time, and its air always matches the job.
+4. **File > New** when you're done, to clear your drawing and the practice cuts together. A practice cut counts as used metal until you do. With the real cutter connected, **New** is for a sheet you just put in: it also does everything **Find the holes in the sheet** does, and a box shows each step.
 
 Then open one of your own drawings: drop a DXF, SVG, LightBurn, Illustrator or PDF file, or a picture, onto the bed.
 
 ## The real cutter
 
-Bottom right, under **Machine control**, with **MetalFab** picked. Type its address, as shown in xTool Studio, and press **Connect** on the title line. After that it connects by itself whenever SheetCut opens. It stays connected; a lesson lets go of the cutter and connects again afterwards. The address `127.0.0.1` gives you the practice cutter, to try the panel.
+Bottom right, under **Machine control**, with **MetalFab** picked. Type its address, as shown in xTool Studio, and press **Connect** on the title line. After that it connects by itself whenever SheetCut opens. If the cutter doesn't answer, it counts down 10 seconds and tries again. It stays connected; a lesson lets go of the cutter and connects again afterwards. The address `127.0.0.1` gives you the practice cutter, to try the panel.
 
 - **▶** sends the job. Then press the button on the machine: nothing in SheetCut starts a cut. It won't load if the air is more than 5 PSI off, the lid is open, there's an alarm, xTool Studio is open on this PC, or the job lies on metal that's already cut out. **Focus, nozzle and the sheet's position are up to you;** the panel shows what to set by hand.
-- **■ is not an emergency stop.** It cancels the job over the network. **⏸** isn't built yet.
+- **While a job is loaded or running,** the panel shows the **run time**, counting up, the time **remaining** and the estimated **total**.
+- **■ is not an emergency stop.** It cancels the job over the network. **⏸** pauses the cut, and the button on the machine carries on. Pausing hasn't been tried on the real cutter yet.
 - **If a job is refused,** the reason stays in the message bar at the bottom.
-- **Jog** with the arrow keys on the panel; **P** parks the head at the back and takes a new bed snapshot. **H** homes it: it loads a laser-off job, and the head goes home once you press the blue button on the machine. **■** cancels. The head is raised before every move, and won't move with the lid open. You can also push it by hand: the position follows.
-- **The camera buttons** are in the bar at the top, with **Park** left of the snapshot. Park takes a snapshot too, without asking. For the close-up, click its button, then click the spot to look at: the head goes there first. Click the button twice to look where the head is now. Esc leaves aiming. The snapshot parks the head, takes two photos and swaps the background. Live view is one still after another, about 0.8 a second on the real cutter, with the FPS in the upper right corner. It stops during a job. If you press ▶ or calibrate while it's on, that waits for the picture being taken.
+- **Jog** with the arrows on the panel, by the step you pick beside them. The blue dashed square zooms to the sheet, and the camera takes a bed snapshot. The panel is laid out like the phone's.
+- **Home** is the house in the bar at the top. It loads a laser-off job, and the head goes home once you press the blue button on the machine. **■** cancels. The head is raised before every move, and won't move with the lid open. You can also push it by hand: the position follows.
+- **The camera buttons** are in the bar at the top, with **Home** and **Park** left of the snapshot. Park moves the head to the back and takes a snapshot too, without asking. For the close-up, click its button, then click the spot to look at: the head goes there first. Click the button twice to look where the head is now. Esc leaves aiming. The snapshot parks the head, takes two photos and swaps the background. Live view is one still after another, about 0.8 a second on the real cutter, with the FPS in the upper right corner. It stops during a job. If you press ▶ or calibrate while it's on, that waits for the picture being taken.
 - **A different firmware** than the one this was written for asks you once before loading.
 - **Restarting SheetCut:** the page reloads by itself, keeps your drawing, and connects again.
 - **Bed photo correction:** `jobs/camera.json` holds `scale`, `x` and `y`, measured from holes at known positions. The photo shows a spot at p mm at p + (x, y) + scale × (p − 305). Without the file, the photo is only good to about 3 mm.
@@ -84,7 +87,7 @@ The map belongs to the sheet on the bed: its outline, its snapshot and every cut
 - **Real cuts are added by themselves** when they end. A cut that was stopped partway counts as all cut. **Cuts on this sheet** is where you say how one came out. **Remove from the map** there takes one off, for a job that didn't really cut.
 - **Find the holes in the sheet** is for a sheet you just put in. It parks the head, takes a new bed snapshot, clears the old cuts and the Keep out layer but leaves your parts, fits the outline to the sheet, and puts what it finds on the **Keep out** layer, where you can correct it. If the outline is off, correct it with **Adjust sheet outline**. If the sheet's edges can't be found, it uses the outline you had. The snapshot is only good to a few mm, so a margin is added. Holes in the lights' reflection can be missed: draw those yourself. With Machine control on **Emulated**, it searches the snapshot already on screen instead, and leaves the cutter, the outline and the old cuts alone.
 - **Keep out areas:** click the **Keep out** layer and draw round the area with any drawing tool, such as Freehand. **Fit on stock** stays out of it, and a part placed over it gets a warning. Opening a saved job keeps the areas you have now; if there are none, it brings its own.
-- **Calibrate the height sensor** with the button left of ▶ in Machine control. A plus follows the mouse, green over solid metal and red near a hole or an edge. Click, and the head goes there and calibrates. It leaves a plus on the **Guides** layer at that spot, replacing the last one. The button is gray until then, green while the cutter says it's calibrated, and red if the last try failed. Click it to try again. **File > New** clears it, because a new sheet needs a new calibration. The cutter seems to forget it when it's switched off. Without it a job would stop at its first cut with error E104, so ▶ stays off until the button is green. It's also off while the air is more than 5 PSI from what the job wants. The pressure is green in range, and red and blinking when it's off. The lid is green when it's closed, and red and blinking when it's open. Point at ▶ to see why it's off.
+- **Calibrate the height sensor** with the crosshair button in Machine control. A plus follows the mouse, green over solid metal and red near a hole or an edge. Click, and the head goes there and calibrates. It leaves a plus on the **Guides** layer at that spot, replacing the last one. The button is gray until then, green while the cutter says it's calibrated, and red if the last try failed. Click it to try again. **File > New** clears it, because a new sheet needs a new calibration. The cutter seems to forget it when it's switched off. Without it a job would stop at its first cut with error E104, so ▶ stays off until the button is green. It's also off while the air is more than 5 PSI from what the job wants. The pressure is green in range, and red and blinking when it's off. The lid is green when it's closed, and red and blinking when it's open. Point at ▶ to see why it's off.
 - **Move to here:** right-click a spot on the bed, and the head goes there, so you can see whether the red dot lands where the map says. **Zoom to selection** is on the same menu when something is selected.
 
 ## Finding things
@@ -182,5 +185,6 @@ The map belongs to the sheet on the bed: its outline, its snapshot and every cut
 | `tools` | The command-line loader used on 2026-12-27, and the parts the app uses to talk to the real cutter |
 | `examples`, `parts` | The test pieces and the skull cut on 2026-12-27. The skull artwork isn't in the public repository |
 | `captures` | Snapshots, calibration and Studio's own files, used by the tests |
+| `docs/phone.md` | SheetCut on your phone |
 | `docs/characterization.md` | Everything measured about the machine |
 | `docs/plan.md` | What's built and what's next |

@@ -10,7 +10,7 @@ Commands are for Linux; on Windows use `py -3` instead of `python3`. `<ip>` is t
 ## 1. Start
 
 - [ ] Wait for Dropbox to finish syncing. Close SheetCut on the other PCs, so two of them don't write the same files.
-- [x] Start SheetCut on a PC on the cutter's network and open it **on that same PC** at `http://localhost:8610`. The cutter's panel doesn't work from any other computer.
+- [x] Start SheetCut on a PC on the cutter's network and open it **on that same PC** at `http://localhost:8610`. That day the cutter's panel didn't work from any other computer; now it does.
 - [x] Close xTool Studio.
 
 Result: 2026-12-28, Windows PC at the shop. Runs on port 8610; xTool Studio not running on this PC.
@@ -101,3 +101,16 @@ The command-line loader made every cut on 2026-12-27 and doesn't use the new cod
     python3 tools/metalfab_load.py <ip> "jobs/Shop 1 coupon.gcode.txt" --cut --psi 100    # load, then you press the button
 
 It uses the position saved in the file and doesn't check the map, so check the spot by eye. It doesn't record the cut on the sheet either.
+
+## Phone (not tried yet)
+
+How it works is in the [phone guide](phone.md). On the PC, pick **MetalFab** first.
+
+- [ ] Open SheetCut on the phone. Does it say **MetalFab** in green at the top left, without you connecting it?
+- [ ] Jog 5 mm each way. Does **Position** follow?
+- [ ] Tap the house, then press the blue button on the machine. Does the head go home?
+- [ ] Touch and hold, then **Move to here**. Does the red dot land there?
+- [ ] Tap the crosshair, then tap solid metal. Does it calibrate there and turn green?
+- [ ] Take a bed snapshot, then **Zoom to sheet**.
+- [ ] **▶** on the phone, don't press the button, then **■**. Does the machine go back to idle?
+- [ ] On scrap: load, press the button. Do the run time and time remaining match the cut? Then **⏸**. Do the laser and gas stop? Does the button on the machine carry on, or end the job?

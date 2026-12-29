@@ -17,6 +17,7 @@ class Runner:
     def __init__(self):
         self.state, self.log, self.want = "idle", [], None
         self.lock, self.no, self.started = threading.Lock(), 0, False
+        self.halt, self.paused = False, ""       # paused: "" | "asked", until the cutter says so | "yes"
         self.asked = 0          # when a page last asked how it's going
 
     # ---- what each kind of cutter fills in
@@ -66,8 +67,31 @@ class Runner:
             self.want = "cancel"
             self.say("Cancel asked for")
 
+    def pause(self):
+        """Stops the cut where it is. Only the button on the machine carries on."""
+        if self.state != "cutting":
+            raise g.JobError("nothing is being cut, so there's nothing to pause")
+        self.halt = True
+
+    def _pause(self, c, sub):
+        """During a cut. A cutter that won't pause is left cutting."""
+        if self.halt:
+            self.halt = False
+            try:
+                c.pause()
+                self.paused = "asked"
+                self.say("Paused. Press the button on the machine to carry on")
+            except g.JobError as e:
+                self.say(f"Not paused: use the button on the machine ({e})")
+        elif self.paused and sub != "working":
+            self.paused = "yes"
+        elif self.paused == "yes":
+            self.paused = ""
+            self.say("Cutting again")
+
     def _run(self, data, psi):
         c, self.started, end = None, False, lambda state, text: (self.over(state, self.started), self.go(state, text))
+        self.halt, self.paused = False, ""
         try:
             c = self.open()
             mode, alarms = c.status()
@@ -102,6 +126,8 @@ class Runner:
                 if mode.get("subMode") == "working" and not self.started or "WORK_STARTED" in events:
                     self.started = True
                     self.go("cutting", "Cutting")
+                if self.state == "cutting":
+                    self._pause(c, mode.get("subMode"))
                 self.saw(c, mode, alarms)
                 if "WORK_FINISHED" in events:
                     why = self.short(c)

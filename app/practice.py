@@ -9,7 +9,8 @@ import time
 from emulator import Emulator                 # also makes the loader's folder importable
 import metalfab_gcode as g
 from metalfab_load import Cutter
-from runner import Runner
+from machine import Machine
+from runner import BUSY, Runner
 
 HOST = "127.0.0.1"
 
@@ -26,6 +27,56 @@ class Practice(Runner):
 
     def info(self):
         return dict(state=self.state, log=self.log[-12:], no=self.no, machine=self.emu.info())
+
+    brief = info
+
+
+class Emulated(Machine):
+    """The pretend cutter that Machine control uses on Emulated. It does all the real one does, so the PC and the phone can both work it."""
+    name, doubt, patience = Practice.name, Practice.doubt, 20
+
+    def __init__(self):
+        self.emu = Emulator()
+        self.emu.set(rate=1)                # in real time, so the time left is true
+        self.emu.calibrated = False         # as on the real one, Calibrate has to be done first. Here it always works
+        super().__init__("", self.emu.port)
+
+    def _saved(self):
+        return HOST
+
+    def _remember(self):
+        pass
+
+    def join(self):
+        if self.c is None and self.state not in BUSY:
+            self.connect(HOST)
+
+    def begin(self, data, psi, about):
+        try:
+            self.join()
+        except g.JobError:                  # its pretend cable is out. The job then fails as it would on the real one
+            self.job = dict(about)
+            return self.load(data, psi)
+        self.load_job(data, psi, about)
+
+    def air(self, psi):
+        """There's no regulator to turn here, so the air is always what the job wants."""
+        if isinstance(psi, (int, float)) and self.state not in BUSY:
+            self.emu.set(psi=psi)
+
+    def load_job(self, data, psi, about, other_firmware=False):
+        self.air(psi)
+        super().load_job(data, psi, about, other_firmware)
+
+    def brief(self):
+        """For the PC's Emulated panel."""
+        return dict(state=self.state, log=self.log[-12:], no=self.no, machine=self.emu.info(), busy=self.busy, calibrated=self.emu.calibrated, paused=self.paused if self.state == "cutting" else "")
+
+    def info(self):
+        r, e = super().info(), self.emu.info()
+        if r["job"]["at"] is not None:
+            r["job"].update(at=e["at"], seconds=e["total"])         # its clock runs faster
+        return r
 
 
 class Lessons:

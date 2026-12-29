@@ -60,6 +60,9 @@ class Emulator:
     def press(self):
         """The button on the machine. Only this starts a cut."""
         with self.lock:
+            if (self.mode, self.sub) == ("Work", "workPause"):
+                self.sub, self.running, self.begun = "working", True, time.time()
+                return True
             if (self.mode, self.sub) != ("Work", "workReady"):
                 return False
             self.sub, self.running, self.elapsed, self.begun = "working", True, 0.0, time.time()
@@ -71,7 +74,7 @@ class Emulator:
         with self.lock:
             if self.mode != "Work":
                 return False
-            self._end(cut=self.sub == "working")
+            self._end(cut=self.sub in ("working", "workPause"))
         self._push("EMERGENCY_STOP" if kind == "EMERGENCY_STOP" else "STATUS_CONTROLLER", kind)
         return True
 
@@ -320,7 +323,13 @@ class Emulator:
         elif url.endswith("/processing/state") and par.get("action") == "stop":
             with self.lock:
                 if self.mode == "Work":
-                    self._end(cut=self.sub == "working")
+                    self._end(cut=self.sub in ("working", "workPause"))
+        elif url.endswith("/processing/state") and par.get("action") == "pause":      # what the real one then says is a guess
+            with self.lock:
+                if self.running:
+                    self.elapsed, self.running, self.sub = self.at(), False, "workPause"
+                else:
+                    code = -1
         else:
             code = -404
         self._send("instruction", json.dumps({"type": "response", "code": code, "data": out, "transactionId": r["transactionId"]}).encode(), to=to)

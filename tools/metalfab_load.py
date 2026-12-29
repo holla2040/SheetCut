@@ -148,6 +148,10 @@ class Cutter:
             time.sleep(0.3)
         raise JobError("the cutter didn't report the job as ready")
 
+    def pause(self):
+        """Stops a cut where it is. Only the button on the machine carries on. Not tried on the real cutter yet."""
+        self.ask("PUT", "/v1/processing/state", {"action": "pause"}, {})
+
     def cancel(self, wait=20):
         self.ask("PUT", "/v1/processing/state", {"action": "stop"}, {})
         end = time.time() + wait

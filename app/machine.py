@@ -1,7 +1,7 @@
 """The real cutter, from the app: status, head moves, photos and loading a job.
 
 The only part of the app that can reach it. It has no way to start a cut: only the button on the machine does that.
-server.py answers these requests only on the computer that runs SheetCut, and assistants (MCP) get none of them.
+server.py answers these requests from SheetCut's own pages, on this PC, another one or a phone, and assistants (MCP) get none of them.
 
 Given the address 127.0.0.1 it talks to the practice cutter instead, to try all of this without the machine.
 """
@@ -44,6 +44,12 @@ def studio_open():
     return '"xtool studio.exe"' in out.lower()
 
 
+def planned(v):
+    if not isinstance(v, (int, float)) or isinstance(v, bool):
+        raise g.JobError("where to?")
+    return float(v)
+
+
 def corrected(calib, fix):
     """The cutter's own bed calibration, put right with what was measured on this machine: the photo shows a spot at p mm
     at p + (x, y) + scale * (p - 305). Only the matrix changes, so the page straightens photos as before."""
@@ -67,7 +73,8 @@ class Machine(Runner):
         self.conf, self.practice_port, self.record = Path(conf), practice_port, record
         self.ip = self._saved()
         self.c, self.hold, self.wanted, self.busy = None, threading.RLock(), False, ""
-        self.now, self.job, self.photos = {}, None, {}
+        self.now, self.job, self.photos, self.calibrations, self.give_up, self.shot = {}, None, {}, 0, False, None
+        self.link, self.again, self.let_go = "", 0.0, False         # link: "" | "trying" | "waiting", to connect
 
     # ---- the address
     def _saved(self):
@@ -75,6 +82,10 @@ class Machine(Runner):
             return address(json.loads(self.conf.read_text(encoding="utf8"))["ip"])
         except (OSError, ValueError, KeyError, TypeError, g.JobError):
             return ""
+
+    def _remember(self):
+        self.conf.parent.mkdir(exist_ok=True)
+        save(self.conf, json.dumps(dict(ip=self.ip)))
 
     @property
     def pretend(self):
@@ -96,12 +107,23 @@ class Machine(Runner):
             except OSError:
                 raise g.JobError(f"nothing answered at {self.ip}. Is the cutter on, and on this network?") from None
             self.wanted = True
-            self.conf.parent.mkdir(exist_ok=True)
-            save(self.conf, json.dumps(dict(ip=self.ip)))
+            self._remember()
             self.state = "idle"
             self.say("Connected" + (" to the practice cutter" if self.pretend else ""))
             self._read()
         threading.Thread(target=self._watch, args=(self.c,), daemon=True).start()
+
+    def keep_on(self):
+        """Called every second while Machine control is on this cutter: connects, and tries again 10 seconds after a failure."""
+        if self.c is not None or self.state in BUSY or self.let_go or not self.ip:
+            self.link = ""
+        elif time.time() >= self.again:
+            self.link = "trying"
+            try:
+                self.connect(self.ip)
+                self.link = ""
+            except (OSError, g.JobError):
+                self.link, self.again = "waiting", time.time() + 10
 
     def disconnect(self):
         with self.hold:
@@ -137,14 +159,20 @@ class Machine(Runner):
                         alarm=str(alarms[0].get("type") if isinstance(alarms, list) and isinstance(alarms[0], dict) else alarms)[:80] if alarms and alarms != "[]" else "")
         if self.job and self.started:
             self.job.setdefault("began", time.time())
+            t, self.job["seen"] = self.job.get("seen", time.time()), time.time()
+            if self.paused:
+                self.job["held"] = self.job.get("held", 0) + time.time() - t
             if c.psi:
                 self.job["psi"] = [min(self.job["psi"][0], c.psi), max(self.job["psi"][1], c.psi)] if self.job.get("psi") else [c.psi, c.psi]
 
     def info(self):
-        j = self.job or {}
+        j, c = self.job or {}, self.c
+        if c and getattr(c, "at", None) and self.now:
+            self.now["head"] = c.at         # it's read all the way through a move
         return dict(ip=self.ip, pretend=self.pretend, connected=self.c is not None or self.state in BUSY, state=self.state, busy=self.busy, no=self.no, log=self.log[-12:],
                     now=self.now, resting=self.now.get("mode") in RESTING, firmware_ok=self.now.get("firmware") in (None, FIRMWARE), firmware=FIRMWARE, step=STEP,
-                    job=dict(name=j.get("name"), seconds=j.get("seconds"), at=round(time.time() - j["began"], 1) if "began" in j and self.state in BUSY else None))
+                    paused=self.paused if self.state == "cutting" else "", link=self.link, retry=round(max(0.0, self.again - time.time()), 1), calibrations=self.calibrations, shot=self.shot,
+                    job=dict(name=j.get("name"), seconds=j.get("seconds"), at=round(time.time() - j["began"] - j.get("held", 0), 1) if "began" in j and self.state in BUSY else None))
 
     # ---- one thing at a time, and never during a job
     def _alone(self, what, f):
@@ -192,7 +220,19 @@ class Machine(Runner):
                 return c.where(), result
             at, result = self._alone("Moving to the calibration spot", work)
             self.now["calibrated"] = True
+            self.calibrations += 1
             self.say(f"Height sensor calibrated at X {x:g}, Y {y:g}, result {result}")
+        elif "frame" in q:              # round the job's edges with the laser off, head up
+            a, b, c2, d = (planned(v) for v in q["frame"])
+            self.give_up = False
+
+            def round_it(c):
+                for x, y in ((a, b), (c2, b), (c2, d), (a, d), (a, b)):
+                    if self.give_up:
+                        break
+                    at = c.go(x, y, PARK)
+                return at if not self.give_up else c.where()
+            at = self._alone("moving round the job", round_it)
         elif "to" in q:                 # where a close-up was aimed
             x, y = q["to"]
             if any(not isinstance(v, (int, float)) or isinstance(v, bool) for v in (x, y)):
@@ -212,7 +252,8 @@ class Machine(Runner):
             self.now["head"] = c.where()
             return stills, self._calibration(c, "main")
         stills, calib = self._alone("Taking a snapshot", work)
-        return self._keep(stills, calib, None)
+        self.shot = self._keep(stills, calib, None)        # the PC and the phone both pick it up
+        return self.shot
 
     def look(self, cam):
         """One still for the live view. Moves nothing and leaves the lights alone."""

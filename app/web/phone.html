@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#25272a" media="(prefers-color-scheme: dark)">
+<meta name="token" content="%TOKEN%">
+<title>SheetCut phone</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/phone.css">
+</head>
+<body>
+<main id="app">
+  <section id="bed"><canvas id="map" aria-label="The cutting bed. Touch and hold to move the head"></canvas><p id="conn"></p><button id="home" aria-label="Home the head, once you press the blue button on the machine"><svg viewBox="2 3 20 18" aria-hidden="true"><path d="M3 11.5L12 4l9 7.5M5.5 9.5V20h13V9.5M10 20v-6h4v6"/></svg></button><p id="hint"></p></section>
+  <dl id="table">
+    <div><dt>Focus</dt><dd id="tFocus">–</dd></div><div><dt>Air</dt><dd id="tAir">–</dd></div><div><dt>Nozzle</dt><dd id="tNozzle">–</dd></div>
+    <div><dt>Air</dt><dd id="nAir">–</dd></div><div><dt>Lid</dt><dd id="nLid">–</dd></div><div><dt>Position</dt><dd id="nHead">–</dd></div>
+  </dl>
+  <section id="jog" aria-label="Move the head">
+    <button id="snap" aria-label="New bed snapshot"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4zM12 10a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z"/></svg></button><button data-jog="y,-1" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true" class="solid"><path d="M12 5l9 14H3z"/></svg></button><button id="step"><small>Step</small><span>5 mm</span></button><button id="zoom" aria-label="Zoom to sheet"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V4h4M10 4h4M16 4h4v4M20 10v4M20 16v4h-4M14 20h-4M8 20H4v-4M4 14v-4"/></svg></button>
+    <button data-jog="x,-1" aria-label="Left"><svg viewBox="0 0 24 24" aria-hidden="true" class="solid"><path d="M5 12l14-9v18z"/></svg></button><button data-jog="y,1" aria-label="Front"><svg viewBox="0 0 24 24" aria-hidden="true" class="solid"><path d="M12 19L3 5h18z"/></svg></button><button data-jog="x,1" aria-label="Right"><svg viewBox="0 0 24 24" aria-hidden="true" class="solid"><path d="M19 12L5 21V3z"/></svg></button><button id="cal" aria-label="Calibrate the height sensor"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M3 12h18M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10z"/></svg></button>
+  </section>
+  <section id="run"><dl><div><dt>Run time</dt><dd id="ran">–</dd></div><div><dt>Remaining</dt><dd id="left">–</dd></div><div><dt>Total</dt><dd id="total">–</dd></div></dl><progress id="bar" max="1" value="0"></progress></section>
+  <section id="play"><button id="load" class="go" aria-label="Load"><svg viewBox="0 0 24 24" aria-hidden="true" class="solid"><path d="M19 12L5 21V3z"/></svg></button><button id="press" aria-label="Start: the emulated machine's button" hidden></button><button id="pause" aria-label="Pause"><svg viewBox="0 0 24 24" aria-hidden="true" class="solid"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></button><button id="stop" aria-label="Stop"><svg viewBox="0 0 24 24" aria-hidden="true" class="solid"><path d="M5 5h14v14H5z"/></svg></button></section>
+  <footer><p id="state" role="status"></p></footer>
+</main>
+<div id="sheet" hidden><div role="dialog" aria-modal="true" aria-labelledby="sheetTitle"><h2 id="sheetTitle"></h2><p id="sheetText"></p><div id="sheetGo"></div></div></div>
+<div id="steps" hidden></div>
+<div id="turn"><p>Turn the phone upright</p><button id="stop2" aria-label="Stop"><svg viewBox="0 0 24 24" aria-hidden="true" class="solid"><path d="M5 5h14v14H5z"/></svg></button></div>
+<script src="/photos.js"></script><script src="/phone.js"></script>
+</body>
+</html>

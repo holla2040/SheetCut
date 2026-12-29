@@ -28,14 +28,15 @@ All sizes are in mm, speeds in mm/s and air pressure in PSI.
 9. [Cameras](#cameras)
 10. [Checks and preview](#checks-and-preview)
 11. [Running the machine](#running-the-machine)
-12. [Safety](#safety)
-13. [Test pieces and kerf](#test-pieces-and-kerf)
-14. [Practice cutter and first lesson](#practice-cutter-and-first-lesson)
-15. [AI assistants (MCP)](#ai-assistants-mcp)
-16. [Command-line tools](#command-line-tools)
-17. [What has been tried on the real machine](#what-has-been-tried-on-the-real-machine)
-18. [Requirements and how to run it](#requirements-and-how-to-run-it)
-19. [Current limits](#current-limits)
+12. [Your phone](#your-phone)
+13. [Safety](#safety)
+14. [Test pieces and kerf](#test-pieces-and-kerf)
+15. [Practice cutter and first lesson](#practice-cutter-and-first-lesson)
+16. [AI assistants (MCP)](#ai-assistants-mcp)
+17. [Command-line tools](#command-line-tools)
+18. [What has been tried on the real machine](#what-has-been-tried-on-the-real-machine)
+19. [Requirements and how to run it](#requirements-and-how-to-run-it)
+20. [Current limits](#current-limits)
 
 ## Drawing
 
@@ -285,10 +286,10 @@ You also get the number of parts and cutouts, the cutting length, an estimated t
 
 ## Running the machine
 
-The **Machine control** panel works only in a browser on the computer that runs SheetCut.
+The **Machine control** panel works in a browser on any PC on your network, and there's a page for [your phone](#your-phone). At the top, pick **MetalFab** for the real cutter or **Emulated** for the practice one. Both have the same buttons.
 
-- **Connect** with the cutter's network address. After that it connects by itself when SheetCut opens.
-- **Status:** air pressure, lid, head position, alarms, and time during a cut. Air turns red and blinks when it's more than 5 PSI off what the job wants. The lid does when it's open. Both are green when they're right.
+- **Connect** with the cutter's network address. After that it connects by itself when SheetCut opens. If the cutter doesn't answer, it tries again every 10 seconds.
+- **Status:** air pressure, lid, head position and alarms. While a job is loaded or running, also the run time, the time remaining and the estimated total. Air turns red and blinks when it's more than 5 PSI off what the job wants. The lid does when it's open. Both are green when they're right.
 - **What to set by hand:** focus, air pressure and nozzle are shown for the layer you're on. SheetCut can't set them.
 - **Jog** by 1, 5, 10 or 50 mm. The head goes up before every move.
 - **Park** sends the head to the back and takes a new bed snapshot.
@@ -296,10 +297,14 @@ The **Machine control** panel works only in a browser on the computer that runs 
 - **Move to here:** right-click a spot on the bed and the head goes there, so you can check that the red dot lands where the map says.
 - **Calibrate the height sensor:** click a spot of solid metal. The marker is green over metal and red near a hole or edge. The spot is then marked on the drawing.
 - **Load (▶)** sends the job. The machine then waits for its button.
+- **Pause (⏸)** stops the cut where it is. Only the button on the machine carries on. Not tried on the real cutter yet.
+- **Zoom to sheet** fills the view with the sheet.
 - **Cancel (■)** takes the job off over the network. It is **not** an emergency stop.
 - **Dropped connection:** SheetCut keeps trying for about a minute to pick up a running job again. The cutter carries on by itself.
 
 ![Machine control](images/machine-control.jpg)
+
+*Machine control on Emulated. The round button stands in for the one on the machine, and isn't there on MetalFab.*
 
 ### Load is refused when
 
@@ -312,6 +317,20 @@ The **Machine control** panel works only in a browser on the computer that runs 
 
 If the cutter's firmware isn't the version SheetCut was written for (40.70.014.00.ht2), it asks before loading.
 
+## Your phone
+
+Open SheetCut's address on a phone on the same Wi-Fi and it gets a page of its own. There's no login and nothing to pair.
+
+- **The phone and the PC both work at any time,** on the same job and the same cutter.
+- **It shows** the bed with the job on it, what to set by hand, the live air, lid and position, and the job times.
+- **It can** jog, home, calibrate, move the head to a spot you touch, take a bed photo, load, pause and cancel.
+- **It can't** start a real cut or carry on after a pause. Only the button on the machine does.
+- **Not tried on the real cutter yet.**
+
+![The phone page, before a cut and during one](images/phone.jpg)
+
+The [phone guide](phone.md) has the details.
+
 ## Safety
 
 - **There is no start command** anywhere in the program. The part that talks to the cutter has a fixed list of requests it may send, and blocks everything else.
@@ -319,7 +338,7 @@ If the cutter's firmware isn't the version SheetCut was written for (40.70.014.0
 - The head won't move during a job, with the lid open, or while there's an alarm.
 - The finished G-code is read back by a separate check that refuses unknown commands and anything off the bed.
 - If you close the browser while a job is waiting for the button, the job is taken off the cutter after about 5 seconds.
-- By default SheetCut answers only the PC it runs on. You can share it on your network for drawing and practice, but there's no login. Other computers can't use the real cutter.
+- **There's no login.** Anyone on your network can open SheetCut, and move the head, load a job or stop one on the real cutter. Only the button on the machine starts a cut. Start it with `--host 127.0.0.1` to keep it to the PC it runs on.
 - The app only connects to private network addresses.
 
 **You still have to** set the focus, air and nozzle, make sure the sheet is where the map says, and stay with the machine while it cuts.
@@ -335,9 +354,8 @@ If the cutter's firmware isn't the version SheetCut was written for (40.70.014.0
 ## Practice cutter and first lesson
 
 - **The practice cutter** runs on the same PC and uses the same loading code as the real one. You press a pretend button to start the cut.
-- It runs at 1, 10, 100 or 1,000 times real speed.
-- It can pretend an alarm, a rejected file, a pulled network cable or the wrong air pressure.
-- Practice cuts show on the map as used metal until you clear them.
+- It runs in real time, and has to be calibrated before the first load, like the real one. Its air always matches the job.
+- Practice cuts show on the map as used metal until you pick **File > New**.
 - **What comes loose** shows by itself after a practice cut finishes.
 - **Cut your first part** is a five-step lesson for people new to laser cutting. You cut a name tag, see the middles of the letters fall out, fix it with stencil bridges, and put your own name on it. Your own drawing is put away first and comes back afterwards.
 
@@ -414,9 +432,9 @@ On Windows, install Python and numpy, then double-click `SheetCut.cmd`. Or, in a
     pip install numpy
     python3 app/server.py
 
-Your browser opens the app at `http://localhost:8610`. To use it from other PCs on your network:
+Your browser opens the app at `http://localhost:8610`. Other PCs and phones on your network can open it at the address in its window. For this PC only:
 
-    python3 app/server.py --host 0.0.0.0 --no-browser
+    python3 app/server.py --host 127.0.0.1
 
 To connect Claude Code on the same computer:
 
@@ -429,7 +447,7 @@ The [user guide](user-guide.md) explains the rest. Close xTool Studio before con
 - **One machine.** It has been used on a single MetalFab with one firmware version. Yours may differ.
 - **One locked material.** You have to test anything else yourself.
 - **Cutting only.** No engraving, fills, photo engraving, barcodes or rotary.
-- **No pause from the PC.** The pause button is there but doesn't work yet. Use the machine.
+- **Pause hasn't been tried on the real cutter.** Neither has the phone page. Keep a hand near the machine's own stop the first time.
 - **No way back to an earlier sheet.** Its map stays in a file, but there's no menu to reopen it.
 - **One setting is for one shop.** The warning for too much air is fixed at 110 PSI.
 - **Times are estimates.** A job estimated at about 9 s took 12 s.

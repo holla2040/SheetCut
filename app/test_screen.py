@@ -1,6 +1,7 @@
 """Runs app/web/screen_test.js in a real browser, on a throwaway copy, so your jobs and materials aren't touched.
 
 Needs Playwright (pip install playwright; playwright install chromium). Without it, this is skipped.
+BROWSER=msedge or chrome uses a browser that's already installed.
 """
 import os
 import shutil
@@ -38,7 +39,7 @@ class Screen(unittest.TestCase):
                     except OSError:
                         time.sleep(0.1)
                 with sync_playwright() as p:
-                    b = p.chromium.launch()
+                    b = p.chromium.launch(channel=os.environ.get("BROWSER"))
                     page = b.new_page(bypass_csp=True, viewport={"width": 1500, "height": 950})
                     wrong = []
                     page.on("pageerror", lambda e: wrong.append(str(e)))

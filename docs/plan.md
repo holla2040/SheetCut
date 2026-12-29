@@ -33,8 +33,15 @@ Added 2026-12-27, roughly in the order to do them.
 - [x] **Record of real cuts.** Each one goes on the sheet's map with its file, settings, air reading and result, and you add a note. A cut that was stopped partway counts as all cut.
 - [x] **More than one sheet.** Start a new one. Lining up on two points was removed on 2026-12-28: if a sheet moves, its holes are found again instead.
 
-**Who may use the cutter (decided 2026-12-28, change it if you disagree):** only a browser on the computer that runs SheetCut, because there is no login.
-Other PCs on the network can draw and use the practice cutter, but get no connect, camera, jog or Load.
+**Who may use the cutter (changed 2026-12-28):** anyone on the network, from a PC or a phone, with no login and no pairing. Only the button on the machine starts a cut.
+
+**The phone: built 2026-12-28, not tried on the real cutter yet**
+
+- [x] **A page for the phone at the machine.** It jogs, homes, calibrates, loads, pauses and cancels. See the [phone guide](phone.md).
+- [x] **The phone and the PC both in control at any time,** on the job that's open on the PC. MetalFab or Emulated is picked on the PC, and the phone follows.
+- [x] **Connects by itself,** and tries again every 10 seconds.
+- [x] **Emulated works like the real cutter,** in real time and with the same buttons as MetalFab. Its practice options were taken out.
+- [ ] **Try it at the machine.** The list is at the end of [shop-test.md](shop-test.md).
 
 - [x] **Calibrate the height sensor.** Without it the cutter stops at the first cut with error E104 and still reports the job as finished. A job that ends that way isn't recorded as cut.
 - [x] **Take a waiting job off when the browser is closed.** A refresh keeps it, and a running cut carries on.
@@ -135,9 +142,8 @@ Focus, nozzle and a clear sheet are up to you: the app can't see those, and show
 
 - **Python on this PC, with the screen in your browser.** It reuses today's code and needs nothing new installed: Python, numpy and Pillow are
   already here. A double-click starts it.
-- **It answers only this PC unless started with `--host 0.0.0.0`.** Then anyone on the network can open it, with no login.
+- **Anyone on the network can open it, with no login,** unless it's started with `--host 127.0.0.1`. That includes the real cutter, decided 2026-12-28. Only the button on the machine starts a cut.
   It always refuses requests from other websites open in the same browser. Otherwise a web page could try to load a job.
-  Only the computer SheetCut runs on may use the real cutter.
 - **One part talks to the cutter:** `app/machine.py`, through the loader and `tools/metalfab_head.py`, each with a fixed list of allowed requests. The screen can't send anything else.
 - **Tests run against the fake cutter** we already have. The real one is only used when you say so.
 
@@ -150,9 +156,9 @@ Focus, nozzle and a clear sheet are up to you: the app can't see those, and show
 
 ## Safety rules
 
-1. No start command, ever, and no `autoStart`.
+1. No start command, ever, and no `autoStart`. That includes carrying on after a pause, from the PC or the phone.
 2. The lid, key, emergency stop and alarms stay with the machine. The app never bypasses or changes them.
-3. The Cancel button is not an emergency stop, and says so.
+3. The Cancel button is not an emergency stop. The guides say so.
 4. The app moves the head only when someone clicks for it. Never during a job, with the lid open or in alarm.
 5. No firmware changes. If the firmware version isn't 40.70.014.00.ht2, the app warns before loading, because the protocol may have changed.
 

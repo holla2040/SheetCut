@@ -181,7 +181,7 @@ function check(){made=null; trouble=null; clearTimeout(checkTimer); const n=cutt
 async function runCheck(){
   if(checking){again=true; return} checking=true; const at=doc; let r,e; say('','Checking…'); const j=job(); try{r=await call('/make',j)}catch(x){e=x}
   checking=false; if(again||at!==doc){again=false; if(cutting().length) runCheck(); return}
-  if(e){trouble={ids:new Set((e.shapes||[]).map(i=>j.ids[i])),at:e.at}; say('bad','This can\'t be cut yet: '+e.message)}
+  if(e){trouble={ids:new Set((e.shapes||[]).map(i=>j.ids[i])),at:e.at,why:e.message}; say('bad','This can\'t be cut yet: '+e.message)}
   else{made=r; const warn=[...worries(),...r.warnings]; say(warn.length?'bad':'ok',`${warn.length?'Check first':'Ready'}: ${r.parts} part(s), ${r.holes} cutout(s), ${(r.cut_mm/1000).toFixed(2)} m of cutting, roughly ${clock(r.seconds)}, averaging ${r.average} mm/s.`,[...warn,...r.notes])}
   practiceButtons(); machinePanel(); draw();
 }
@@ -378,23 +378,23 @@ for(const k in barSet){$(k).onchange=()=>{const v=G.parse($(k).value), b=selBox(
 
 // ------------------------------------------------ the practice cutter
 let practiceOn=null;
-const STATE={idle:'Nothing loaded',checking:'Checking the machine',loading:'Sending the job',ready:'Loaded. Press the button to cut',cutting:'Cutting',cancelling:'Cancelling',cancelled:'Cancelled',finished:'Finished',stopped:'Stopped at the machine',failed:'Not cut',reconnecting:'Connection lost; trying again'};
+const wentWrong=(state,t)=>/^(Not paused|The cut couldn|The bed photo|Lost|Disconnected)/.test(t)||state==='failed'&&!/^(Connected|Height sensor)/.test(t);      // the line under the buttons is only for something that went wrong
+const STATE={idle:'Nothing loaded',checking:'Checking the machine',loading:'Sending the job',ready:'',cutting:'Cutting',cancelling:'Cancelling',cancelled:'Cancelled',finished:'Finished',stopped:'Stopped at the machine',failed:'Not cut',reconnecting:'Connection lost; trying again'};
 function practicePanel(){
-  const P=(d,f)=>async()=>{try{seenPractice(await pretend({do:d,...(f?f():{})}))}catch(e){oops(e)}}, set=k=>v=>P('set',()=>({values:{[k]:v}}))();
-  $('practice').replaceChildren(el('p',{className:'state',id:'pState',textContent:''}),el('progress',{id:'pBar',max:1,value:0}),
-    el('div',{className:'row',style:'margin:8px 0'},el('button',{id:'pLoad',className:'main',textContent:'▶','aria-label':'Load',title:'Send the job to the practice cutter',onclick:async()=>{const j=job(), l=doc.layers.find(l=>l.role==='cut'&&l.on&&doc.shapes.some(s=>s.layer===l.id)), m=handOf(l); run={moves:made.moves,at:0,no:-1,doc}; await P('load',()=>({...j,psi:m?.psi??100}))()}}),
-      el('button',{id:'pPress','aria-label':'Press the button',title:'The button on the machine. Only this starts a cut.',onclick:P('press')}),el('button',{id:'pCancel',textContent:'■','aria-label':'Cancel',title:'Cancel from the computer',onclick:P('cancel')}),el('button',{id:'pStop',textContent:'Stop',title:"The machine's own stop button",onclick:P('stop')})),
-    el('details',{className:'more'},el('summary',{textContent:'Practice options'}),el('div',{className:'fields'},field('Speed of time',10,v=>set('rate')(+v),{options:[['Real time',1],['10 times',10],['100 times',100],['1000 times',1000]]}),field('Air, PSI',100,set('psi'),{min:0,max:150}),
-      field('Pretend a problem','',v=>{set('alarm')(v==='alarm'?'pretend alarm':''); set('reject')(v==='reject'); set('offline')(v==='offline')},{wide:true,options:[['None',''],['Alarm showing on the machine','alarm'],['Machine rejects the file','reject'],['Network cable pulled out','offline']]})),
-    el('div',{className:'row'},el('button',{textContent:'Clear practice cuts',onclick:async()=>{practiceCuts=(await pretend({do:'clear'})).cuts; check(); draw()}}))),el('ul',{id:'log'}));
+  const P=(d,f)=>async()=>{try{seenPractice(await pretend({do:d,...(f?f():{})}))}catch(e){oops(e)}};
+  $('practice').replaceChildren(el('p',{className:'state',id:'pState'}),pad('p'),running('p'),
+    el('div',{id:'pPlay',className:'row play'},picture('pLoad','Load','right',async()=>{const j=job(), l=doc.layers.find(l=>l.role==='cut'&&l.on&&doc.shapes.some(s=>s.layer===l.id)), m=handOf(l); run={moves:made.moves,at:0,no:-1,doc}; await P('load',()=>({...j,psi:m?.psi??100}))()},{className:'main',title:'Send the job to the practice cutter'}),
+      el('button',{id:'pPress','aria-label':'Press the button',title:'The button on the machine. Only this starts a cut.',onclick:P('press')}),picture('pPause','Pause','pause',async()=>{try{await drive('pause',{emulated:true}); seenPractice(await pretend())}catch(e){oops(e)}},{title:'Pauses the cut. Press the blue button to carry on.'}),
+      picture('pCancel','Cancel','stop',async()=>{if(!homing) return P('cancel')(); try{await drive('move',{home:'cancel',emulated:true})}catch(e){oops(e)}},{title:'Cancel from the computer'})),
+    el('ul',{id:'log'}));
 }
-function practiceButtons(){const s=practiceOn?.state||'idle', busy=['checking','loading','ready','cutting','cancelling','reconnecting'].includes(s); if(!$('pLoad')) return; $('pLoad').disabled=busy||!made; $('pPress').disabled=s!=='ready'; $('pCancel').disabled=!busy||s==='cancelling'; $('pStop').disabled=!['ready','cutting','reconnecting'].includes(s)}
+function practiceButtons(){const s=practiceOn?.state||'idle', busy=['checking','loading','ready','cutting','cancelling','reconnecting'].includes(s); if(!$('pLoad')) return; const uncal=!lesson&&(practiceOn?.calibrated===false||pCalFailed); $('pLoad').disabled=busy||!made||uncal; $('pLoad').title=uncal?'Calibration required':'Send the job to the practice cutter'; $('pPress').disabled=s!=='ready'&&!practiceOn?.paused&&!/blue button/.test(practiceOn?.busy); $('pPause').disabled=s!=='cutting'||!!practiceOn?.paused; for(const b of $('pPad').querySelectorAll('button')) b.disabled=busy||taking||homing; $('pZoom').disabled=false; pCalButton(); $('pCancel').disabled=!homing&&(!busy||s==='cancelling')}
 let lastNo=-1, poll;
 async function seenPractice(r){
-  if(!r?.machine) return; const was=practiceOn; practiceOn=r; $('pState').textContent=STATE[r.state]+(r.state==='cutting'?`: ${clock(r.machine.at)} of ${clock(r.machine.total)}`:''); $('pBar').value=r.machine.total&&['cutting','finished','reconnecting'].includes(r.state)?r.machine.at/r.machine.total:0;
-  $('log').replaceChildren(...r.log.slice(-1).map(l=>el('li',{textContent:`${l.t}  ${l.text}`}))); practiceButtons();
-  if(run){run.live=['ready','cutting','reconnecting','cancelling'].includes(r.state); run.at=r.machine.at; run.rate=r.machine.rate; run.seen=performance.now(); run.base=r.machine.at; if(run.live&&r.state==='cutting') glide(); draw()}
-  if(was&&was.machine.jobs!==r.machine.jobs){practiceCuts=(await pretend({do:'cuts'})).cuts; draw(); if(r.state==='finished'&&run?.doc===doc&&!lesson) Loose.show(); if(r.state!=='cutting'&&!lesson) say('ok','The practice cut is on the bed map now, as metal that\'s gone. Clear practice cuts puts it back.')}
+  if(!r?.machine) return; const was=practiceOn; practiceOn=r; liveRow(); $('pState').textContent=r.paused?'Paused. Press the blue button to carry on':r.state==='idle'?'':STATE[r.state]; showRun('p',BUSYSTATES.includes(r.state),r.state==='cutting',r.machine.at,r.machine.total);
+  $('log').replaceChildren(...r.log.slice(-1).filter(l=>wentWrong(r.state,l.text)).map(l=>el('li',{textContent:`${l.t}  ${l.text}`}))); practiceButtons();
+  if(run){run.live=['ready','cutting','reconnecting','cancelling'].includes(r.state); run.at=r.machine.at; run.rate=r.paused?0:r.machine.rate; run.seen=performance.now(); run.base=r.machine.at; if(run.live&&r.state==='cutting') glide(); draw()}
+  if(was&&was.machine.jobs!==r.machine.jobs){practiceCuts=(await pretend({do:'cuts'})).cuts; draw(); if(r.state==='finished'&&run?.doc===doc&&!lesson) Loose.show(); if(r.state!=='cutting'&&!lesson) say('ok','The practice cut is on the bed map now, as metal that\'s gone. File > New puts it back.')}
   clearTimeout(poll); const busy=!['idle','cancelled','finished','stopped','failed'].includes(r.state); if(busy) poll=setTimeout(async()=>{try{seenPractice(await pretend())}catch(e){oops(e)}},300);
 }
 async function freshSheet(){                        // the sheet as it really is: only practice cuts go, never the real ones
