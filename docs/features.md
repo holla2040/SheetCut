@@ -203,7 +203,7 @@ Four kinds of layer are never cut:
 **Fit on stock** packs parts onto the metal that's left. It keeps clear of the sheet's edges, old cuts, Keep out areas and other parts.
 
 - Places the selected parts, or all of them, up to 3,000 at a time.
-- You set the gap between parts and the gap to edges and old cuts. They start at 3 mm and 4 mm.
+- You set the gap between parts and the gap to edges and old cuts. Both start at 2 mm.
 - Turning can be off, half turns, quarter turns or any 30° step.
 - Starts from the corner you choose.
 - Makes a set number of copies, or **as many as will fit**.
