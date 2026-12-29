@@ -294,8 +294,8 @@ let busyText=0;
 function panels(){
   $('docname').textContent=(jobName||'Untitled')+(doc===saved||lesson?'':' (not saved)'); document.title=(jobName||'Untitled')+' - SheetCut';
   $('layers').replaceChildren(...doc.layers.filter(l=>l.role!=='stock').map(l=>{const n=doc.shapes.reduce((a,s)=>a+(s.layer===l.id),0), b=(d,on,title,f)=>el('button',{className:'icon'+(on?'':' off'),title,'aria-label':title,innerHTML:svgIcon(d),onclick:f});
-    return el('div',{className:'layer'+(l.id===active?' on':'')},el('input',{type:'color',value:l.color,title:'Color','aria-label':'Color of '+l.name,onchange:e=>setLayer(l.id,{color:e.target.value})}),
-      el('button',{className:'name',textContent:`${l.name} (${n})`,title:sel.length?'Click to move the selected shapes to this layer':'Click to draw on this layer and see its settings. Double-click to rename.',onclick:()=>toLayer(l),ondblclick:async()=>{const r=await ask('Rename layer','',[{id:'n',label:'Name',type:'text',value:l.name,wide:true}]); if(r?.n.trim()) setLayer(l.id,{name:r.n.trim().slice(0,40)})}}),
+    return el('div',{className:'layer'+(l.id===active?' on':''),oncontextmenu:e=>{e.preventDefault(); if(l.role==='cut'&&!lesson) layerMenu(l,e)}},el('input',{type:'color',value:l.color,title:'Color','aria-label':'Color of '+l.name,onchange:e=>setLayer(l.id,{color:e.target.value})}),
+      el('button',{className:'name',textContent:`${l.name} (${n})`,title:sel.length?'Click to move the selected shapes to this layer':'Click to draw on this layer and see its settings. Double-click to rename.'+(l.role==='cut'?' Right-click to clone.':''),onclick:()=>toLayer(l),ondblclick:async()=>{const r=await ask('Rename layer','',[{id:'n',label:'Name',type:'text',value:l.name,wide:true}]); if(r?.n.trim()) setLayer(l.id,{name:r.n.trim().slice(0,40)})}}),
       ...(l.role==='cut'?[b(FIRE,l.on,l.on?'This layer is cut. Click to leave it out.':'Not cut. Click to include it.',()=>setLayer(l.id,{on:!l.on}))]:[]),b(EYE,l.show,l.show?'Hide':'Show',()=>setLayer(l.id,{show:!l.show})),b(LOCK,l.lock,l.lock?'Locked. Click to unlock.':'Lock',()=>setLayer(l.id,{lock:!l.lock})))}));
   settings(); shapePanel(); bar(); for(const [id,b] of Object.entries(toolButtons)) b.setAttribute('aria-pressed',tool?.id===id); menuState?.(); Lesson.welcome();
 }
@@ -308,7 +308,7 @@ function toLayer(l){                                // clicking a layer moves th
 const sheet=()=>doc.layers.find(l=>l.role==='stock'), adjusting=()=>!!sheet()&&!sheet().lock;
 function adjustSheet(){
   const l=sheet(); if(!l) return say('bad','This drawing has no sheet outline.'); if(!l.lock){setLayer(l.id,{lock:true,show:true}); pick(sel.filter(i=>shape(i).layer!==l.id)); useTool('select'); return outlineDone()}
-  setLayer(l.id,{lock:false,show:true}); pick(doc.shapes.filter(s=>s.layer===l.id).map(s=>s.id)); useTool('node'); hint('Drag the points of the sheet outline. Pick Sheet > Adjust sheet outline again when it\'s right.');
+  setLayer(l.id,{lock:false,show:true}); pick(doc.shapes.filter(s=>s.layer===l.id).map(s=>s.id)); useTool('node'); hint('Drag the corners or edges of the sheet outline. Pick Sheet > Adjust sheet outline again when it\'s right.');
 }
 const LOCKED=['speed','power','height','kerf'], drifted=l=>{const m=S.materials[l.material]; return !!m?.tested&&(LOCKED.some(k=>Math.abs(l[k]-m[k])>1e-9)||recipe(l)!==recipe(m)||['focus','psi'].some(k=>l.hand&&k in l.hand&&l.hand[k]!==m.manual[k]))};
 const recipe=o=>JSON.stringify([o.pierces||[],o.soft_len||0,...(o.soft_len?[o.soft_speed,o.soft_height||0]:[])]);          // slow start and pierce, as part of a material
@@ -326,7 +326,7 @@ function settings(){
     field('Cut on which side',l.side,set('side'),{wide:true,options:[['Automatic: holes inside, parts outside','auto'],['Always inside the line','inside'],['Always outside the line','outside'],['On the line, no kerf','line']]}),
     field('Tabs per part',l.tabs,v=>set('tabs')(Math.round(v)),{min:0,max:50}),field('Tab size, mm',l.tab_size,set('tab_size'),{min:.05,max:20}),field('Overcut, mm',l.overcut,set('overcut'),{min:0,max:20}),field('Lead-out, mm',l.lead_out||0,set('lead_out'),{min:0,max:20,title:'After the cut closes, runs on and curves away into the scrap, so the head doesn\'t stop on the finished edge. 0 turns it off.'})),pierceBox(l,m),
       el('div',{className:'row'},el('button',{textContent:'Cut sooner',disabled:i<1,onclick:()=>{const a=[...doc.layers]; [a[i-1],a[i]]=[a[i],a[i-1]]; commit({...doc,layers:a})}}),
-      el('button',{textContent:'Clone layer',title:'A new empty layer with these same settings',onclick:()=>cloneLayer(l)}),...(picked().some(s=>s.layer!==l.id&&layerOf(s).role!=='stock')?[el('button',{textContent:'Move selected here',title:'Move the selected shapes to this layer',onclick:()=>toLayer(l)})]:[]),
+      ...(picked().some(s=>s.layer!==l.id&&layerOf(s).role!=='stock')?[el('button',{textContent:'Move selected here',title:'Move the selected shapes to this layer',onclick:()=>toLayer(l)})]:[]),
       el('button',{textContent:'Delete layer',disabled:doc.layers.filter(x=>x.role==='cut').length<2,onclick:()=>{const rest=doc.layers.filter(x=>x!==l); commit({shapes:doc.shapes.filter(s=>s.layer!==l.id),layers:rest})}}))),
     el('div',{className:'row'},el('button',{textContent:'Reset',title:"Back to the material's numbers",onclick:()=>m&&setLayer(l.id,{...cutOf(m),hand:undefined})}),el('button',{textContent:m?.tested?'Copy to change':'Save as material',title:m?.tested?'Makes a copy you can change. The locked one stays as it is.':'',onclick:()=>keepMaterial(l)}),...(m&&!m.tested&&!m.builtin?[el('button',{textContent:'Lock settings',title:'Locks this material with the numbers on this layer',onclick:()=>lockMaterial(l)})]:[])));
 }
@@ -340,7 +340,15 @@ function pierceBox(l,m){                            // for thicker metal: the ho
     lock(field('Slow start, mm',l.soft_len||0,v=>set({soft_len:v}),{min:0,max:50,title:'How far to go slowly at the start of each cut, lead-in included. 0 turns it off.'})),
     ...(l.soft_len?[lock(field('Its speed, mm/s',l.soft_speed,v=>set({soft_speed:v}),{min:1,max:400})),lock(field('Its height, mm',l.soft_height||0,v=>set({soft_height:v}),{min:0,max:20,title:'0 is the same as the cut'}))]:[])));
 }
-function cloneLayer(l){const {id,color}=newLayer(), c={...l,id,color,name:(l.name+' copy').slice(0,40)}, a=[...doc.layers]; a.splice(a.indexOf(l)+1,0,c); commit({...doc,layers:a}); active=id; panels(); say('',`"${c.name}" has the same settings. Select shapes, then click this layer's name to move them to it.`)}
+function layerMenu(l,e){                            // right-click on a cut layer in the list. It borrows the bed's menu, which closes by itself
+  spot.replaceChildren(el('button',{title:'A second layer with the same settings, and copies of its shapes',onclick:()=>{unspot(); cloneLayer(l)}},el('span',{textContent:'Clone layer'})));
+  spot.hidden=false; spot.style.left=Math.min(e.clientX,innerWidth-spot.offsetWidth-6)+'px'; spot.style.top=Math.min(e.clientY,innerHeight-spot.offsetHeight-6)+'px';
+}
+function cloneLayer(l){                             // a second layer with the same settings, and its shapes again next to the first ones
+  const {id,color}=newLayer(), c={...l,id,color,on:true,show:true,lock:false,name:(l.name+' copy').slice(0,40)}, a=[...doc.layers]; a.splice(a.indexOf(l)+1,0,c);
+  const old=doc.shapes.filter(s=>s.layer===l.id); let more=[]; if(old.length){const b=G.joinBox(old.map(boxOf)), dx=b.w+3, dy=b.h+3, by=b.x+b.w+dx<=BED?[dx,0]:b.x-dx>=0?[-dx,0]:b.y+b.h+dy<=BED?[0,dy]:b.y-dy>=0?[0,-dy]:[dx,0]; more=copies(old).map(s=>({...xf(s,G.move(...by)),layer:id}))}
+  active=id; commit({shapes:[...doc.shapes,...more],layers:a}); pick(more.map(s=>s.id)); panels(); say('ok',`"${c.name}" has the same settings`+(more.length?', and copies of the shapes. Drag them where you want them.':'.'));
+}
 async function lockMaterial(l){const m={...S.materials[l.material],manual:handOf(l)}; const r=await ask('Lock settings',`Locks "${m.title}" for good: speed ${l.speed}, power ${l.power}, height ${l.height}, kerf ${l.kerf}, focus ${m.manual.focus}, ${m.manual.psi} PSI. The app can't change or delete it afterwards.`,[],[['Lock settings','ok'],['Cancel','']]); if(r?.button!=='ok') return;
   try{S.materials=(await call('/material',{title:m.title,focus:m.manual.focus,psi:m.manual.psi,nozzle:m.manual.nozzle,settings:l,lock:true})).materials; panels(); check()}catch(e){oops(e)}}
 async function keepMaterial(l){const was=S.materials[l.material], m=handOf(l)||{psi:100,focus:-3,nozzle:'ordinary 2 mm'}; const r=await ask(was?.tested?'Copy to change':'Save as material',was?.tested?'Makes a copy you can change. The locked one stays as it is.':"Keeps this layer's settings under a name.",[{id:'t',label:'Name',type:'text',value:was?.tested?was.title+' test':was&&!was.builtin?was.title:'',wide:true},{id:'f',label:'Focus',value:m.focus},{id:'p',label:'Air, PSI',value:m.psi}],[['Save','ok'],['Cancel','']]); if(!r||!r.t.trim()) return;

@@ -4,7 +4,7 @@ Draft, 2026-12-27.
 
 **Built the same evening:** steps 1 and 2, the "part fits between old cuts" half of step 5, and from the "later" list: automatic nesting and text.
 The app is `SheetCut.cmd` on Windows, or `app/server.py` on Linux; see `docs/user-guide.md`. It has a pretend cutter for practice.
-**Added later that evening:** the laser path and lead-ins drawn over the drawing, cloned layers, locked materials, and use from other PCs on the network.
+**Added later that evening:** the laser path and lead-ins drawn over the drawing, cloned layers (since 2026-12-28 with their shapes, on a right-click), locked materials, and use from other PCs on the network.
 **Added after LightBurn's:** an MCP server, so an AI assistant can work on the open drawing. It has no tool for the cutter or the sheets, and must not get one.
 **Built 2026-12-28:** steps 3 to 6 below: connect, load, snapshots, sheets, history and test pieces.
 **Tried on the real cutter the same day:** steps 3 to 5, on 22 ga steel. The results are in [shop-test.md](shop-test.md). Step 6, a second gauge, hasn't been tried.
@@ -38,12 +38,15 @@ Other PCs on the network can draw and use the practice cutter, but get no connec
 
 - [x] **Calibrate the height sensor.** Without it the cutter stops at the first cut with error E104 and still reports the job as finished. A job that ends that way isn't recorded as cut.
 - [x] **Take a waiting job off when the browser is closed.** A refresh keeps it, and a running cut carries on.
+- [x] **Start with a blank sheet.** A new copy no longer shows the first shop's sheet.
+- [x] **Drag whole edges of the sheet outline,** and look for holes even when the sheet's edges aren't found.
 - [x] **Keep out and Already cut layers.** Keep out areas stay when a job is opened, and parts stay when the holes are found again.
 
 ### At the machine
 
-[shop-test.md](shop-test.md) was worked through on 2026-12-28. Skipped, so still untested: closing the program itself with a job waiting, and losing the network during a cut.
+[shop-test.md](shop-test.md) was worked through on 2026-12-28, with overcut, tabs and canceling in the middle of a cut added later that day. Skipped, so still untested: closing the program itself with a job waiting, and losing the network during a cut.
 
+- [ ] **Test pierce and slow start on thicker metal.** Both are built, but neither has been cut yet.
 - [ ] **Fine-tune the bed photo correction.** Seen at the machine on 2026-12-28: it works well but is still a little off. The fit left about 0.3 mm on average, 0.8 mm at worst,
   and only used holes at X 276 to 608, Y 210 to 503. Holes over the rest of the bed would improve it. The values are in `jobs/camera.json`.
 - [x] **Work on finding the holes in the sheet.** Used all day on 2026-12-28, and good enough. Holes in the lights' reflection can still be missed.

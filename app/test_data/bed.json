@@ -1,0 +1,85 @@
+{
+ "name": "22 ga sheet from 2026-12-27",
+ "photo": "app/test_data/bed-2026-12-28.jpg",
+ "taken": "2026-12-28 11:13",
+ "stock": [
+  [
+   238,
+   197
+  ],
+  [
+   608,
+   197
+  ],
+  [
+   608,
+   537
+  ],
+  [
+   238,
+   537
+  ]
+ ],
+ "stock_note": "The 22 ga sheet in the bed snapshot. Its front right corner is held in the clamp, which the head can't hit.",
+ "cuts": [
+  {
+   "name": "First skull and roses, cut 2026-12-26 (fitted to the bed snapshot, within about 1 mm)",
+   "file": "parts/skull-roses-100mm.gcode.txt",
+   "move": [
+    69.39,
+    -203.08
+   ]
+  },
+  {
+   "name": "First 30 mm square (position from the bed snapshot, approximate)",
+   "rect": [
+    457.9,
+    216.6,
+    29.6,
+    30.2
+   ]
+  },
+  {
+   "file": "captures/2026-12-27-square/job2-gcode-verified.txt"
+  },
+  {
+   "file": "examples/22ga-coupon.gcode.txt"
+  },
+  {
+   "file": "examples/22ga-coupon-110mms.gcode.txt"
+  },
+  {
+   "file": "examples/22ga-square40-70mms.gcode.txt"
+  },
+  {
+   "file": "examples/22ga-rect-50mms.gcode.txt"
+  },
+  {
+   "file": "examples/22ga-focus-test-1.gcode.txt"
+  },
+  {
+   "file": "examples/22ga-focus-test-2.gcode.txt"
+  },
+  {
+   "file": "examples/22ga-air-test.gcode.txt"
+  },
+  {
+   "file": "examples/22ga-speed-test.gcode.txt"
+  },
+  {
+   "file": "examples/22ga-rect40x50-100mms.gcode.txt"
+  },
+  {
+   "file": "examples/22ga-rect45x60-120mms.gcode.txt"
+  },
+  {
+   "file": "examples/22ga-corner-start.gcode.txt"
+  },
+  {
+   "file": "examples/22ga-coupon-new-preset.gcode.txt"
+  },
+  {
+   "file": "parts/skull-roses-100mm.gcode.txt"
+  }
+ ]
+}

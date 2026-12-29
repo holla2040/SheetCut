@@ -1,6 +1,6 @@
 """The sheet on the bed: its outline, its photo, what has been cut out of it, and the other sheets you've kept.
 
-bed.json is the first sheet, as entered by hand on 2026-12-27, and is never written to. Changes go in jobs/sheets,
+bed.json is the blank sheet a new copy starts with, and is never written to. Changes go in jobs/sheets,
 one file for each sheet, with the photos and a copy of every file that was really cut.
 """
 import itertools
@@ -94,7 +94,7 @@ class Bed:
     def read(self, key, f=None):
         f = f or self.file(key)
         c = json.loads((f if f.exists() or key != "first" else self.first).read_text(encoding="utf8"))
-        c = dict(dict(id=key, name="22 ga sheet from 2026-12-27", photo=None, taken="", stock_note=""), **c)
+        c = dict(dict(id=key, name="New sheet", photo=None, taken="", stock_note=""), **c)
         for i, q in enumerate(c["cuts"]):
             q.setdefault("id", f"c{i}")
         outline(c["stock"])

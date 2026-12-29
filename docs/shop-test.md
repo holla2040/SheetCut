@@ -82,6 +82,13 @@ Result: with the air at 85 PSI and a job that wants 100, it refused and sent not
 
 Closing the browser with a job waiting now takes the job off the machine; seen working. Closing the SheetCut program itself was skipped: only the browser gets closed.
 
+## Added later the same day
+
+- [x] **Cancel in the middle of a cut.** Result: ■ stopped the machine partway through a 58-shape job.
+- [x] **Too much air.** Result: at 108.5 PSI, with a job that wants 100, ▶ was gray and the pressure blinked red. Both cleared when it came back down.
+- [x] **Overcut, 1 mm.** Result: two 25 mm squares with 10 mm holes, one with overcut and one without. Both look fine; the difference is too small to see.
+- [x] **Tabs.** Result: two tabs of 0.5 mm on a part. They work fine.
+
 ## Leave for another day
 
 Pierce and slow start (they need thicker metal and a new material), test-piece sets, and the tutorial.

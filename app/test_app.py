@@ -61,6 +61,7 @@ class Web(unittest.TestCase):
         cls.old, cls.tmp = s.JOBS, tempfile.TemporaryDirectory()      # not your own jobs, sheets or cutter address
         s.JOBS = Path(cls.tmp.name) / "jobs"
         cls.srv = s.start(0)
+        s.Handler.bed = s.sheets.Bed(s.ROOT, s.JOBS, s.ROOT / "app/test_data/bed.json")        # a used sheet, with old cuts on it
         threading.Thread(target=cls.srv.serve_forever, daemon=True).start()
 
     @classmethod

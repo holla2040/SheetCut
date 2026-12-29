@@ -333,6 +333,7 @@ class Web(unittest.TestCase):
         with tempfile.TemporaryDirectory() as t:
             old, s.JOBS = s.JOBS, Path(t)
             srv = s.start(0, host="0.0.0.0")
+            s.Handler.bed = sheets.Bed(s.ROOT, s.JOBS, s.ROOT / "app/test_data/bed.json")        # a used sheet
             threading.Thread(target=srv.serve_forever, daemon=True).start()
             try:
                 def ask(method, path, body=None, host=None):
@@ -374,7 +375,7 @@ class Sheets(unittest.TestCase):
         self.t.cleanup()
 
     def bed(self):
-        return sheets.Bed(self.root, self.root / "jobs")
+        return sheets.Bed(self.root, self.root / "jobs", s.ROOT / "app/test_data/bed.json")        # a used sheet
 
     def test_first_sheet_is_never_written_to(self):
         was = self.b.first.read_bytes()
@@ -382,6 +383,10 @@ class Sheets(unittest.TestCase):
         self.assertEqual(self.b.first.read_bytes(), was)
         self.assertEqual(self.bed().conf["stock"][1], [100, 0])
         self.assertEqual(len(self.bed().real), len(json.loads(was)["cuts"]))
+
+    def test_a_new_copy_starts_blank(self):
+        b = sheets.Bed(self.root, self.root / "jobs")
+        self.assertEqual((b.real, b.info()["photo"], b.info()["trouble"], b.conf["name"]), ([], False, "", "New sheet"))
 
     def test_new_switch_and_back(self):
         old = len(self.b.real)

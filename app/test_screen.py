@@ -25,7 +25,8 @@ class Screen(unittest.TestCase):
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as t:
             for d in ("app", "tools", "parts", "examples", "captures"):
                 shutil.copytree(ROOT / d, Path(t) / d, ignore=shutil.ignore_patterns("__pycache__", "*.log"))
-            (Path(t) / "jobs").mkdir()
+            (Path(t) / "jobs/sheets").mkdir(parents=True)
+            shutil.copy(ROOT / "app/test_data/bed.json", Path(t) / "jobs/sheets/first.json")        # a used sheet, with old cuts on it
             with socket.create_server(("127.0.0.1", 0)) as s:
                 port = s.getsockname()[1]
             srv = subprocess.Popen([sys.executable, "-B", "app/server.py", "--no-browser", "--port", str(port)], cwd=t, stdout=subprocess.DEVNULL)

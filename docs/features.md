@@ -140,7 +140,8 @@ Some text fills itself in:
 
 - Each cut layer has its own color, material and cut settings.
 - Layers are cut in order, and **Cut sooner** moves one up.
-- A layer can be renamed, hidden, locked, cloned, or left out of the cut.
+- A layer can be renamed, hidden, locked, or left out of the cut.
+- **Clone layer** copies a cut layer with its settings and its shapes. Right-click the layer's name to get it.
 - Click a layer's name to move the selected shapes to it.
 - You work on one layer at a time, so shapes on other layers don't get picked by accident.
 
@@ -217,15 +218,16 @@ Four kinds of layer are never cut:
 
 SheetCut keeps a map of the sheet on the bed, so you can use up leftovers.
 
+- A new copy of SheetCut starts with a blank sheet the size of the bed.
 - The map holds the sheet's outline, its bed snapshot and every cut made from it.
 - **Real cuts are added by themselves** when they end. Each one keeps its G-code, settings, time and air pressure readings.
 - You can record how a cut came out (clean, ridge, dross, not cut through) and add a note.
 - A job stopped partway counts as fully cut, to be safe.
 - You can take a cut off the map if it didn't really happen.
 - **New sheet** starts an empty map of the size you give.
-- **File > New**, with the cutter connected, is for a sheet you just put in. It parks the head, takes a snapshot, starts a new map, finds the sheet's edges and then looks for its holes.
+- **File > New**, with the cutter connected, is for a sheet you just put in. It parks the head, takes a snapshot, starts a new map, finds the sheet's edges and then looks for its holes. If the edges can't be found, it uses the outline from before.
 - **Find the holes in the sheet** marks holes from the snapshot on the Keep out layer. Sliders adjust it, a margin is added (0.5 mm to start with), and you can correct the result by hand.
-- **Adjust sheet outline** lets you drag the sheet's corners.
+- **Adjust sheet outline** lets you drag the sheet's corners, or a whole edge.
 
 ![Find the holes in the sheet](images/find-holes.jpg)
 
@@ -383,8 +385,10 @@ All of this was on one machine, with 22 ga steel and air. The full record is in 
 | Six 22 mm squares with holes | The head went around the loose pieces, and nothing tipped |
 | Straight 1 mm lead-in on a 30 mm hole | No dross |
 | Curved 3 mm lead-in, with and without a 1.5 mm lead-out | A bit of dross where the circle starts. The straight 1 mm lead-in is the better choice so far |
+| 25 mm square with a 10 mm hole, with and without a 1 mm overcut | Both look fine. No clear difference by eye |
+| Two 0.5 mm tabs on a part | The tabs came out as they should |
 
-**Also worked on the real machine:** connecting, status, jogging, parking, homing, bed snapshots, live view, close-up, height sensor calibration, loading, canceling a waiting job, and recording cuts on the map. It also refused to jog with the lid open, and to load with the wrong air pressure or on metal already cut.
+**Also worked on the real machine:** connecting, status, jogging, parking, homing, bed snapshots, live view, close-up, height sensor calibration, loading, canceling a waiting job or one in the middle of a cut, taking a waiting job off when the browser is closed, and recording cuts on the map. It also refused to jog with the lid open, and to load with the wrong air pressure or on metal already cut.
 
 **Finding holes works, but needs checking.** It can miss holes under the reflection of the lights and mark places that aren't holes.
 
@@ -392,12 +396,10 @@ All of this was on one machine, with 22 ga steel and air. The full record is in 
 
 **Not proven on the real machine:**
 
-- Pierce and slow start, and any metal other than 22 ga steel
+- Pierce and slow start, which need thicker metal, and any metal other than 22 ga steel
 - Test-piece sets
-- Tabs and overcut, which have no recorded test cut
 - Picking up a job after a dropped connection
-- Taking a waiting job off when the SheetCut program itself is closed
-- Canceling in the middle of a cut
+- Taking a waiting job off when the SheetCut program itself is closed, not just the browser
 
 These have run on the practice cutter or in the automated tests only.
 
@@ -429,7 +431,7 @@ The [user guide](user-guide.md) explains the rest. Close xTool Studio before con
 - **Cutting only.** No engraving, fills, photo engraving, barcodes or rotary.
 - **No pause from the PC.** The pause button is there but doesn't work yet. Use the machine.
 - **No way back to an earlier sheet.** Its map stays in a file, but there's no menu to reopen it.
-- **Starting values are for one shop.** The first sheet on the map is the author's, so start a new one. The warning for too much air is fixed at 110 PSI.
+- **One setting is for one shop.** The warning for too much air is fixed at 110 PSI.
 - **Times are estimates.** A job estimated at about 9 s took 12 s.
 - **Fonts:** TrueType only, from the usual Windows and Linux font folders.
 - **Curves** are sent to the cutter as short straight lines, not true arcs.

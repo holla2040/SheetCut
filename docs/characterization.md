@@ -579,7 +579,7 @@ Studio's cancel is `PUT /v1/processing/state`, `action: stop` [read].
      Cut 2026-12-27 about 17:00 at 97 PSI; the cutter reported it finished. **Result (user):** all four sides smooth, no ridge.
      Size not measured. **This is now the generator's `22ga` preset:** 120 mm/s, focus -3, 100 PSI, 0.3 mm height, 100% power,
      kerf 0.084 mm, 1 mm lead-in, corner start. Proven on one piece with straight sides. The coupon below then proved it with a 1/4 in hole.
-     The skull further down adds fine detail and a cut of a few minutes. Not tested: large parts at full speed, tabs.
+     The skull further down adds fine detail and a cut of a few minutes. Not tested: large parts at full speed. Tabs were tried on 2026-12-28, see section 13.
    - Next: `examples/22ga-coupon-new-preset.gcode.txt`, the 3 x 1 in coupon with its 1/4 in hole at the new preset, X287.5 Y365.
      Cut 2026-12-27 about 17:04 at 97 PSI; the cutter reported it finished. **Result (user):** "hole is good, cuts are clean".
      Hole read 6.25 mm by calipers (user, one reading) against 6.35. The beam's centre line is a 6.27 mm circle and the slot adds to that, so a
@@ -600,7 +600,7 @@ Studio's cancel is `PUT /v1/processing/state`, `action: stop` [read].
 - `SHIELDING_GAS VALUE_LOW` in the logs means the pressure read zero; it had cleared before the cuts.
 
 - Sending Studio's `gcode` field empty in the config request is accepted, and cancel works from `workReady`. [tested] Cancelling during a
-  cut has not been tried.
+  cut works too, tried 2026-12-28. [tested]
 - `cap_alarm_temp` / `cap_alarm_up_temp`: Studio sends 80 / 0.8 if the material is marked carbon or galvanized steel, else 65 / 0.6
   [read]. The loader sends 65 / 0.6, as Studio did for the 22 ga squares.
 
@@ -618,7 +618,7 @@ Studio's cancel is `PUT /v1/processing/state`, `action: stop` [read].
 
 ## 12. Bed map used by the app (2026-12-27)
 
-- `app/bed.json` holds the flattened photo, the sheet outline and every known cut. It is the first sheet and never changes; later changes and other sheets are in `jobs/sheets`. Fit on stock keeps clear of all of them.
+- `app/test_data/bed.json` holds the flattened photo, the sheet outline and every known cut. Since 2026-12-28 only the tests use it: a new copy starts with a blank sheet, `app/bed.json`. Your own sheets are in `jobs/sheets`. Fit on stock keeps clear of all of them.
 - **The skull cut on 2026-12-26** is on it too: box X 345.4 to 445.4, Y 206.9 to 300 mm. The head partly hid it in the photo; the position comes from matching the drawing to the visible holes.
 - The front right corner of the sheet is held in the clamp, which the head can't hit.
 - With kerf 0.084 the skull now plans fully (147 cuts). The clean cut was made with kerf off, so the kerf version is **not proven on metal**.
@@ -634,6 +634,9 @@ All on 22 ga steel with the `22ga` preset. The full list is in [shop-test.md](sh
 - **Calibrating:** PUT `/v1/peripheral/param` with `type: calibration`, `action: start`, the head over solid metal. It takes about 15 s and pushes `CAP_CALIBRATION` progress, then a result: 98 was a success. [read]
 - **Size:** a 30 mm square with a 10 mm hole measured 29.92 x 29.97 mm, hole 9.95 mm. The edges looked perfect (user). Four 25 mm squares with shared cut lines were within 0.05 mm (user).
 - **Lead-ins, on 30 mm holes:** straight 1 mm left no dross. Curved 3 mm left a bit where the circle starts, the same with and without a 1.5 mm lead-out (user). One plate only.
+- **Overcut:** two 25 mm squares with 10 mm holes, one with 1 mm of overcut and one without. Both look fine, with no difference the eye can see (user).
+- **Tabs:** two tabs of 0.5 mm held the way they should (user).
+- **Cancel during a cut:** stopped a 58-shape job partway (user).
 - **Loose pieces:** on six 22 mm squares with holes the head went round the ones already cut free, and nothing tipped (user).
 - **Air:** 96 to 98 PSI before each cut. The lowest reading during a cut was 85 PSI. [read]
 - **File connection:** the cutter seems to hang up on a file connection that sits idle, so the next photo failed with "closed the file channel". A fresh connection for each photo after a pause is the fix. [estimated]
