@@ -226,7 +226,7 @@ SheetCut keeps a map of the sheet on the bed, so you can use up leftovers.
 - You can take a cut off the map if it didn't really happen.
 - **New sheet** starts an empty map of the size you give.
 - **File > New**, with the cutter connected, is for a sheet you just put in. It parks the head, takes a snapshot, starts a new map, finds the sheet's edges and then looks for its holes. If the edges can't be found, it uses the outline from before.
-- **Find the holes in the sheet** marks holes from the snapshot on the Keep out layer. Sliders adjust it, a margin is added (0.5 mm to start with), and you can correct the result by hand.
+- **Find the holes in the sheet** marks holes from the snapshot on the Keep out layer. Sliders adjust it, a margin is added (0.5 mm to start with), and you can correct the result by hand. On **Emulated**, it searches the snapshot already on screen.
 - **Adjust sheet outline** lets you drag the sheet's corners, or a whole edge.
 
 ![Find the holes in the sheet](images/find-holes.jpg)

@@ -34,12 +34,12 @@ async function loadCutter(){                         // the program checks the a
   if(sending||!canLoad()) return; const now=doc; if(looking){sending=true; say('','Waiting for the live view picture…'); await lookOver(); sending=false; setLive(''); if(now!==doc||!canLoad()) return say('bad','Not sent: something changed while the live view finished. Press ▶ again.')} const h=handOf(firstLayer())||{}, more={}; if(!M.firmware_ok){const r=await ask('Load anyway?',`The cutter's software is ${M.now.firmware}. SheetCut was only tried on ${M.firmware}.`,[],[['Load','ok'],['Cancel','']]); if(!r||now!==doc||!canLoad()) return; more.other_firmware=true}
   try{const r=await drive('load',{...job(),name:jobName||'Untitled',psi:h.psi,set:{focus:h.focus,psi:h.psi,nozzle:h.nozzle},...more}); liveCam=''; overlay=null; say('',`Sending. Focus ${h.focus}, air ${h.psi} PSI, nozzle ${nozzleName(h.nozzle)}.`); sawMachine(r)}catch(e){oops(e)}
 }
-async function jog(more){try{say('',more.home?'Press the blue button on the machine to home.':'Moving the head…'); const r=await drive('move',more); M.now.head=r.head; say('ok',`The head is at X ${r.head.x}, Y ${r.head.y}.`); machinePanel()}catch(e){oops(e)}}
+async function jog(more){if(practising) return say('bad',EMULATED); try{say('',more.home?'Press the blue button on the machine to home.':'Moving the head…'); const r=await drive('move',more); M.now.head=r.head; say('ok',`The head is at X ${r.head.x}, Y ${r.head.y}.`); machinePanel()}catch(e){oops(e)}}
 let homing=false;                                    // waiting for the button on the machine, or on the way home
 async function homeHead(){                          // ■ calls it off, as long as the button hasn't been pressed
   if(homing) return; homing=true; setLive(''); await jog({home:true}); homing=false; machinePanel();
 }
-const setLive=cam=>{if(cam!=='deep') awaited=null; liveCam=cam; overlay=null; draw(); machinePanel(); lookOn()};
+const setLive=cam=>{if(cam&&practising) return say('bad',EMULATED); if(cam!=='deep') awaited=null; liveCam=cam; overlay=null; draw(); machinePanel(); lookOn()};
 // Aiming the close-up: a rectangle the size of its picture follows the mouse, and a click sends the head there.
 const NEAR={x:5,y:-95,w:160,h:132};                  // the picture, from the head
 let aiming=null, awaited=null;                       // aiming: {head:[x,y]}, null when not aiming. awaited: the clicked rectangle, shown empty until its picture arrives
@@ -61,7 +61,7 @@ function drawPlus(px){
   if(!aiming?.cal||!aiming.head) return; const [x,y]=aiming.head, r=16*px, good=onMetal(aiming.head); for(const [w,c] of [[5,'#000'],[2.5,good?'#39ff14':'#ff3b30']]){ctx.strokeStyle=c; ctx.lineWidth=w*px; ctx.beginPath(); ctx.moveTo(x-r,y); ctx.lineTo(x+r,y); ctx.moveTo(x,y-r); ctx.lineTo(x,y+r); ctx.stroke()}
 }
 function calibrate(){
-  if(aiming?.cal) return aim(false); if(lesson||taking) return; if(!M?.connected) return say('bad','Connect to the cutter first, at the bottom right.'); if(BUSYSTATES.includes(M.state)||tied()) return say('bad','Not while the cutter is busy.');
+  if(aiming?.cal) return aim(false); if(lesson||taking) return; if(practising) return say('bad',EMULATED); if(!M?.connected) return say('bad','Connect to the cutter first, at the bottom right.'); if(BUSYSTATES.includes(M.state)||tied()) return say('bad','Not while the cutter is busy.');
   if(player) endPreview(); aim(true,true);
 }
 let calFailed=false;                                 // the last try failed: the button is red until one works
@@ -73,11 +73,11 @@ async function calibrateAt(p){
   if(!onMetal(p)) return say('bad','That\'s too close to a hole or an edge. Click on solid metal.'); calFailed=false; aim(false); setLive(''); taking=true; camButtons(); say('','Moving to the calibration spot…'); await lookOver(); const peek=setInterval(async()=>{try{const b=(await call('/machine')).busy; if(b&&taking) say('',b+'…')}catch{}},500);
   try{const r=await drive('move',{calibrate:p}); clearInterval(peek); taking=false; M.now.head=r.head; M.now.calibrated=true; calAgain(false); calMark(p); say('ok','The height sensor is calibrated.')}catch(e){calFailed=true; say('bad','Calibration failed. Retry: click Calibrate again.',[e.message])} finally{clearInterval(peek); taking=false; camButtons(); machinePanel()}
 }
-function closeUp(){if(liveCam==='deep') return setLive(''); if(aiming&&!aiming.cal){aim(false); return setLive('deep')} if(player) endPreview(); aim(true)}
+function closeUp(){if(practising) return say('bad',EMULATED); if(liveCam==='deep') return setLive(''); if(aiming&&!aiming.cal){aim(false); return setLive('deep')} if(player) endPreview(); aim(true)}
 const CAMS=[['park','Park at the back and take a bed snapshot','M4 4h16v16H4zM9.5 17V7.5h3.5a2.75 2.75 0 0 1 0 5.5H9.5'],['','New bed snapshot','M4 8h3l2-3h6l2 3h3v11H4zM12 10a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z'],['main','Live view of the whole bed','M3 7h12v10H3zM15 11l6-3v8l-6-3z'],['deep','Live close-up','M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM15.5 15.5L21 21M7.5 8.5h4v4h-4zM11.5 10l2-1v3l-2-1']];
 function camButtons(){                               // on the toolbar, next to Snap
   const box=$('cams'); if(!box.children.length) box.append(...CAMS.map(([cam,name,d])=>{const b=el('button',{className:'icon',innerHTML:`<svg viewBox="0 0 24 24"><path d="${d}"/></svg>`,onclick:()=>{if(!M?.connected)return say('bad','Connect to the cutter first, at the bottom right.'); if(cam==='deep') return closeUp(); if(aiming) aim(false); if(cam==='park') return newSnapshot(); cam?setLive(liveCam===cam?'':cam):newSnapshot()}}); b.setAttribute('aria-label',name); return b}));
-  const busy=BUSYSTATES.includes(M?.state), why=S&&!S.here?'Only on the computer SheetCut runs on':busy?'Not while a job is on the cutter':''; CAMS.forEach(([cam,name],i)=>{const b=box.children[i], on=!!cam&&liveCam===cam||cam==='deep'&&!!aiming&&!aiming.cal; b.disabled=!!why||(!cam||cam==='park')&&taking; b.title=name+(why?`. ${why}`:cam==='deep'&&aiming&&!aiming.cal?'. Click again to look where the head is now':cam==='deep'&&!on?'. Click, then click the spot to look at':on?'. Click to stop':''); if(cam&&cam!=='park') b.setAttribute('aria-pressed',on)});
+  const busy=BUSYSTATES.includes(M?.state), why=S&&!S.here?'Only on the computer SheetCut runs on':practising?EMULATED:busy?'Not while a job is on the cutter':''; CAMS.forEach(([cam,name],i)=>{const b=box.children[i], on=!!cam&&liveCam===cam||cam==='deep'&&!!aiming&&!aiming.cal; b.disabled=!!why||(!cam||cam==='park')&&taking; b.title=name+(why?`. ${why}`:cam==='deep'&&aiming&&!aiming.cal?'. Click again to look where the head is now':cam==='deep'&&!on?'. Click, then click the spot to look at':on?'. Click to stop':''); if(cam&&cam!=='park') b.setAttribute('aria-pressed',on)});
   calButton();
 }
 function calButton(){                               // left of Load: green when the height sensor is calibrated, red when the last try failed
@@ -90,8 +90,9 @@ async function joinCutter(){                        // the button on the title l
   try{say('','Connecting…'); const r=await drive('connect',{ip:address||M.ip}); joining=false; sawMachine(r); say('ok',M.pretend?'Connected to the practice cutter.':'Connected to the cutter.')}catch(e){oops(e)} joining=false; machinePanel();
 }
 $('mConn').onclick=joinCutter;
-let practising=false;                               // one panel, for either the real cutter or the practice one
-for(const [id,on] of [['mReal',false],['mPractice',true]]) $(id).onclick=()=>{practising=on; machinePanel()};
+let practising=false;                               // one panel, for either the real cutter or the practice one. While it's on Emulated, nothing here may reach the real one
+const EMULATED='Not while Machine control is on Emulated. Pick MetalFab first.';
+for(const [id,on] of [['mReal',false],['mPractice',true]]) $(id).onclick=()=>{if(on){if(aiming) aim(false); if(liveCam) setLive('')} practising=on; machinePanel()};
 function machinePanel(force=false){
   camButtons();
   const box=$('machine'); $('mConn').hidden=!S?.here; if(!S?.here){box.replaceChildren(el('p',{className:'note',textContent:'The real cutter can only be used from the computer SheetCut runs on, because there is no login. Open it there at http://localhost.'})); return} if(!M) return;
@@ -134,12 +135,12 @@ const DOING=['Parking the head','Taking the bed snapshot','Straightening the pho
 const doing=async i=>{say('',DOING[i]+'…'); if($('steps').open) $('stepList').replaceChildren(...DOING.map((t,k)=>el('li',{className:k<i?'done':k===i?'now':'',textContent:(k<i?'✓ ':k===i?'▸ ':'    ')+t+(k===i?'…':'')}))); await new Promise(q=>setTimeout(q,60))};
 $('steps').addEventListener('cancel',e=>{if($('stepShut').hidden) e.preventDefault()}); $('stepShut').onclick=()=>$('steps').close();
 async function newOnBed(){                           // File > New, once the drawing is empty
-  if(!S?.here) return; if(!M?.connected) return say('bad','A new drawing, but no bed snapshot: the cutter isn\'t connected.'); const d=$('steps'); $('stepList').replaceChildren(); $('stepWhy').textContent=''; $('stepShut').hidden=true; d.showModal();
+  if(practising) return say('ok','A new drawing. The sheet stays as it was.'); if(!S?.here) return; if(!M?.connected) return say('bad','A new drawing, but no bed snapshot: the cutter isn\'t connected.'); const d=$('steps'); $('stepList').replaceChildren(); $('stepWhy').textContent=''; $('stepShut').hidden=true; d.showModal();
   let ok=false; try{ok=await findOnBed()}catch(e){oops(e)} if(ok) saved=doc;
   if(d.open){const now=d.querySelector('.now'); if(now){now.className='bad'; now.textContent=now.textContent.replace('▸','✗').replace('…','')} $('stepWhy').textContent=$('say').querySelector('b')?.textContent||'It stopped.'; $('stepShut').hidden=false}
 }
 async function newSnapshot(fresh=false){              // always from the back, so the arm is out of the picture. fresh: another sheet is on the bed, so its map starts empty
-  if(!M?.connected) return say('bad','Connect to the cutter first, at the bottom right.'); if(taking) return; if(liveCam) setLive(''); let done=false;
+  if(practising) return say('bad',EMULATED); if(!M?.connected) return say('bad','Connect to the cutter first, at the bottom right.'); if(taking) return; if(liveCam) setLive(''); let done=false;
   taking=true; camButtons(); try{await doing(0); let at=0; const peek=setInterval(async()=>{try{const b=(await call('/machine')).busy; if(at===0&&/photo/i.test(b)){at=1; doing(1)}}catch{}},300); let s; try{s=await drive('snapshot',{park:true})}finally{clearInterval(peek); at=2} await doing(2); const c=straighten(await photos(s),s.calib); if(fresh){const d=new Date(), two=v=>String(v).padStart(2,'0'); await sheetDo({do:'new',name:`Sheet from ${d.getFullYear()}-${two(d.getMonth()+1)}-${two(d.getDate())} ${two(d.getHours())}:${two(d.getMinutes())}`,stock:S.stock}); practiceCuts=[]} await freshBed(await call('/sheet',{do:'photo',jpeg:await base64(c)})); await loadPhoto(); show.photo=true; menuState(); draw(); sawMachine(await call('/machine')); say('ok','That\'s the new bed snapshot.',['If the sheet has moved since the old cuts were made, start a new sheet and find its holes.','It\'s only good to a few mm, so don\'t place parts by eye right up to an edge.']); done=true}catch(e){oops(e)} taking=false; camButtons(); return done;
 }
 
@@ -226,7 +227,10 @@ async function fitSheet(){                            // -> was it found?
   await sheetDo({do:'outline',stock:q.map(p=>p.map(v=>R(v*BED/w,1)))}); return true;
 }
 async function findOnBed(){
-  if(adjusting()) return say('bad','Finish adjusting the sheet outline first.'); if(!await newSnapshot(true)) return; if(keepOut().length){commit({...doc,shapes:doc.shapes.filter(s=>layerOf(s).role!=='keep')}); pick([])} try{await photo.decode()}catch{return say('bad','The new bed snapshot couldn\'t be opened.')} await doing(3); let seen=false; try{seen=await fitSheet()}catch(e){return oops(e)} draw(); await doing(4); return findInPhoto(seen);       // for a sheet just put in: a new photo and map, its outline fitted, and nothing else left on the bed
+  if(adjusting()) return say('bad','Finish adjusting the sheet outline first.'); if(practising) return findOnScreen(); if(!await newSnapshot(true)) return; if(keepOut().length){commit({...doc,shapes:doc.shapes.filter(s=>layerOf(s).role!=='keep')}); pick([])} try{await photo.decode()}catch{return say('bad','The new bed snapshot couldn\'t be opened.')} await doing(3); let seen=false; try{seen=await fitSheet()}catch(e){return oops(e)} draw(); await doing(4); return findInPhoto(seen);       // for a sheet just put in: a new photo and map, its outline fitted, and nothing else left on the bed
+}
+async function findOnScreen(){                        // Emulated: the bed snapshot already there. The cutter isn't asked, and the sheet's map and outline stay
+  if(!S.photo) return say('bad','This sheet has no bed snapshot to search.'); try{await photo.decode()}catch{return say('bad','The bed snapshot couldn\'t be opened.')} show.photo=true; menuState(); draw(); await doing(4); return findInPhoto();
 }
 async function findInPhoto(seen=true){                // seen: false when the sheet's edges weren't found, so the outline is the one from before
   const w=Math.min(1525,photo.naturalWidth), k=BED/w, src=el('canvas',{width:w,height:w}), g=src.getContext('2d',{willReadFrequently:true}); g.drawImage(photo,0,0,w,w); const img={w,h:w,d:g.getImageData(0,0,w,w).data}, o={tol:28,slat:3,least:15}, rim=S.stock.map(p=>[p[0]/k,p[1]/k]); let got=null;
@@ -243,7 +247,7 @@ async function findInPhoto(seen=true){                // seen: false when the sh
 // ------------------------------------------------ right-click on the bed: send the head there, to see where the red dot lands
 const spot=el('div',{className:'menu',id:'spot',hidden:true}); document.body.append(spot); const unspot=()=>spot.hidden=true;
 canvas.addEventListener('contextmenu',e=>{ if(turned){turned=false; return}
-  if(aiming||lesson) return; const p=mm(e).map(v=>R(v,2)); if(p.some(v=>v<0||v>BED)) return unspot(); const why=!M?.connected?'Connect to the cutter first':BUSYSTATES.includes(M.state)||M.busy?'Not while the cutter is busy':'';
+  if(aiming||lesson) return; const p=mm(e).map(v=>R(v,2)); if(p.some(v=>v<0||v>BED)) return unspot(); const why=practising?EMULATED:!M?.connected?'Connect to the cutter first':BUSYSTATES.includes(M.state)||M.busy?'Not while the cutter is busy':'';
   spot.replaceChildren(el('button',{disabled:!!why,title:why||'The head goes up, then moves so the red dot lands here',onclick:()=>{unspot(); canvas.focus({preventScroll:true}); jog({to:p})}},el('span',{textContent:'Move to here'}),el('kbd',{textContent:`X ${R(p[0],1)}  Y ${R(p[1],1)}`})),...(sel.length?[el('button',{title:'Fill the view with the selection',onclick:()=>{unspot(); canvas.focus({preventScroll:true}); zoomSel()}},el('span',{textContent:'Zoom to selection'}),el('kbd',{textContent:'Ctrl+Shift+E'}))]:[]));
   spot.hidden=false; spot.style.left=Math.min(e.clientX,innerWidth-spot.offsetWidth-6)+'px'; spot.style.top=Math.min(e.clientY,innerHeight-spot.offsetHeight-6)+'px';
 });
