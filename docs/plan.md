@@ -53,6 +53,7 @@ Added 2026-12-27, roughly in the order to do them.
 
 [shop-test.md](shop-test.md) was worked through on 2026-12-28, with overcut, tabs and canceling in the middle of a cut added later that day. Skipped, so still untested: closing the program itself with a job waiting, and losing the network during a cut.
 
+- [ ] **Retake the main screenshot** (`docs/images/main.jpg`), used in the README and the features list. It still shows the old Machine control panel, and it has to be taken on MetalFab. Then make the features PDF again.
 - [ ] **Test pierce and slow start on thicker metal.** Both are built, but neither has been cut yet.
 - [ ] **Fine-tune the bed photo correction.** Seen at the machine on 2026-12-28: it works well but is still a little off. The fit left about 0.3 mm on average, 0.8 mm at worst,
   and only used holes at X 276 to 608, Y 210 to 503. Holes over the rest of the bed would improve it. The values are in `jobs/camera.json`.
