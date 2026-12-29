@@ -1,5 +1,24 @@
 # SheetCut
 
+**TL;DR: SheetCut turns scrap sheet back into stock.** It's a full drawing, nesting and cutting program for the xTool MetalFab that knows what's really on the bed.
+
+- **Leftovers become usable.** It photographs the bed, finds the sheet and its holes, and remembers every cut you make.
+- **One command fills the sheet.** It packs parts by their true shape, not a box around them, up to 3,000 at a time. Ask for a number, or as many as will fit.
+- **Less cutting.** Neighboring parts can share one cut line, which saves metal and laser time.
+- **No path programming.** It works out inside and outside cuts, kerf, lead-ins and cutting order, and steers the head around loose pieces that could tip up.
+- **Mistakes show up before metal is wasted.** It rechecks the job after every change. You can play the cut back at up to 100 times speed and see every piece that will come loose.
+- **It won't load a bad setup.** Wrong air pressure, an open lid, an uncalibrated sensor or metal that's already gone all stop the job from loading.
+- **Start from almost anything.** Open DXF, SVG, PDF, LightBurn or Illustrator files, trace a photo, or draw it there with a full set of tools.
+- **One design becomes a batch.** Paste in a spreadsheet and get a named or numbered part for every row.
+- **Settings you can trust.** Dial in a material once and lock it. Each layer can use its own.
+- **Design by voice.** Connect an AI assistant that takes speech, such as Claude, say what you want, and watch it draw, arrange and nest your parts on the open drawing.
+
+**It's real:** SheetCut went from an empty folder to clean parts, within about a tenth of a millimeter, in about a day. It's free and open source.
+
+![A used sheet in SheetCut, with new parts placed around the old holes](docs/images/main.jpg)
+
+## About
+
 A drawing and job-planning app for the xTool MetalFab 800 W laser cutter, with the command-line tools and measurements behind it.
 Unofficial, and not supported by xTool.
 
