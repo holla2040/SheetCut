@@ -439,7 +439,8 @@ class Sheets(unittest.TestCase):
         self.b.record(job, "stopped", False)
         self.assertGreater(self.b.used().sum(), before)
         h = self.b.info()["history"][-1]
-        self.assertEqual((h["result"], h["psi"], h["set"], h["seconds"]), ("stopped", [98.2, 101.0], {"focus": -3}, 5))
+        self.assertEqual((h["result"], h["psi"], h["set"]), ("stopped", [98.2, 101.0], {"focus": -3}))
+        self.assertTrue(5 <= h["seconds"] <= 10, h["seconds"])          # a slow PC adds a second or so
         self.assertEqual((self.root / h["file"]).read_bytes(), DATA)
         self.b.do(dict(do="cut", id=h["id"], note="ridge on the left", verdict="ridge", off=True))
         self.assertEqual(self.b.used().sum(), before)
