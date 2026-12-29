@@ -255,7 +255,7 @@ class PretendCutter(unittest.TestCase):
 
 
 class OnlyOneWayToTheCutter(unittest.TestCase):
-    """The real cutter is reached through machine.py alone, from the computer SheetCut runs on or a phone paired there, and nothing starts a cut."""
+    """The real cutter is reached through machine.py alone, and nothing starts a cut on it."""
 
     def test_the_code(self):
         own = {f.name: f.read_text(encoding="utf8") for f in [*s.HERE.glob("*.py"), *(s.HERE / "web").glob("*")] if not f.name.startswith("test_")}
@@ -264,7 +264,8 @@ class OnlyOneWayToTheCutter(unittest.TestCase):
         self.assertEqual({n for n, t in own.items() if re.search(r"\bHead\(|metalfab_head", t)}, {"machine.py"})
         self.assertEqual({n for n, t in own.items() if re.search(r"\bCutter\(", t)}, {"practice.py"})
         self.assertIn('HOST = "127.0.0.1"', own["practice.py"])
-        self.assertIsNone(re.search(r"(?i)autostart|processing/state|\.press\(", own["machine.py"] + own["runner.py"] + own["machine.js"] + own["phone.py"] + own["phone.js"]))
+        self.assertIsNone(re.search(r"(?i)autostart|processing/state|\.press\(", own["machine.py"] + own["runner.py"] + own["machine.js"] + own["phone.py"].replace("if not m.emu.press():", "", 1) + own["phone.js"]))      # the phone's one press is on the pretend cutter
+        self.assertNotIn("emu", own["machine.py"])          # and the real cutter's class has no such thing to press
         self.assertIsNone(re.search(r"/machine\b|/sheet\b|cutter\.\w+\(", own["assistant.py"] + own["assistant.js"]))      # nothing for assistants
 
 

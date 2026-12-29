@@ -44,6 +44,7 @@ def inside(p, ring):
 class Phone:
     def __init__(self, bed):
         self.bed, self.sent, self.no, self.lock, self.hand = bed, None, 0, threading.RLock(), None
+        self.areas, self.areas_no = (None, []), 0          # the Keep out areas on the PC and the sheet they're for, whether or not there's a job
 
     # ---- what the PC's page tells it
     def pc(self, q, fit):
@@ -51,14 +52,18 @@ class Phone:
         do = q["what"]
         if isinstance(q.get("hand"), dict):             # what the PC shows to set by hand, even with nothing drawn
             self.hand = {k: q["hand"].get(k) for k in ("focus", "psi", "nozzle")}
+        if isinstance(q.get("keep"), list):
+            new = (self.bed.conf["id"], [[(float(x), float(y)) for x, y in r] for r in q["keep"] if len(r) > 2])
+            with self.lock:
+                if new != self.areas:
+                    self.areas, self.areas_no = new, self.areas_no + 1
         if do == "send":
             _, info = fit(q)
-            keep = [[(float(x), float(y)) for x, y in r] for r in q.get("keep", []) if len(r) > 2]
             with self.lock:
                 self.no += 1
                 hand = {k: q["set"][k] for k in ("focus", "psi", "nozzle")}
                 self.sent = dict(no=self.no, name=str(q.get("name") or "Untitled")[:80], when=time.strftime("%H:%M"), sheet=self.bed.conf["id"], seconds=info["seconds"], moves=info["moves"],
-                                 set=hand, again=q.get("calibrated") is not True, keep=keep, stale="", job={k: q[k] for k in ("geos", "shapes", "layers", "name", "psi", "set") if k in q})
+                                 set=hand, again=q.get("calibrated") is not True, stale="", job={k: q[k] for k in ("geos", "shapes", "layers", "name", "psi", "set") if k in q})
         elif do == "stale":             # it's being changed on the PC, or can't be cut as it is
             if self.sent:
                 self.sent["stale"] = str(q.get("why") or "The job is being changed on the PC")[:200]
@@ -72,17 +77,21 @@ class Phone:
         j = self.sent
         return j if j and j["sheet"] == self.bed.conf["id"] else None
 
+    def keep(self):
+        sheet, areas = self.areas
+        return areas if sheet == self.bed.conf["id"] else []
+
     def now(self, m, emulated):
         """m: the cutter Machine control is on, picked on the PC."""
         m.asked = time.time()         # as a page on the PC does, so closing that one doesn't take the job off
         j = self.job()
         return dict(m.info(), emulated=emulated, hand=self.hand, job_sent=j and dict({k: j[k] for k in ("no", "name", "when", "seconds", "set", "stale")}, again=j["again"] and not emulated),
-                    map=f"{j['no'] if j else 0}-{self.bed.conf['id']}-{len(self.bed.real)}-{self.bed.conf['taken']}")
+                    map=f"{j['no'] if j else 0}-{self.bed.conf['id']}-{len(self.bed.real)}-{self.bed.conf['taken']}-{self.areas_no}")
 
     def map(self):
         j = self.job()
         ring = lambda s: [[a, b] for a, b in zip(s[::2], s[1::2])]
-        return dict(stock=self.bed.conf["stock"], cuts=[ring(s) for c in self.bed.real for s in c["solid"]], keep=j["keep"] if j else [], moves=j["moves"] if j else [])
+        return dict(stock=self.bed.conf["stock"], cuts=[ring(s) for c in self.bed.real for s in c["solid"]], keep=self.keep(), moves=j["moves"] if j else [])
 
     def metal(self, x, y):
         """Is there solid metal all round this spot?"""
@@ -91,7 +100,7 @@ class Phone:
         used, last = self.bed.used(practice=False), 0
         last = len(used) - 1
         step = g.BED / len(used)
-        keep = (self.job() or {}).get("keep", [])
+        keep = self.keep()
         at = lambda v: min(last, max(0, int(v / step)))
         return all(inside(p, ring) and not used[at(p[1]), at(p[0])] and not any(inside(p, k) for k in keep) for p in around)
 

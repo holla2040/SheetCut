@@ -90,13 +90,14 @@ let onPhone='', telling=false;
 const madeIds=new WeakMap(); let madeNext=1;
 async function phoneSync(){                          // runs with every change and every reading, and only talks when there's something new
   if(telling||!S?.local||!M||lesson||BUSYSTATES.includes(practising?practiceOn?.state:M.state)) return; const h=handOf(firstLayer()), good=made&&h; if(good&&!madeIds.has(made)) madeIds.set(made,madeNext++);
-  const cal=!calFailed&&!calOld(), hm=handOf(doc.layers.find(l=>l.id===active&&l.role==='cut')||doc.layers.find(l=>l.role==='cut'&&l.on)), hand=hm&&{focus:hm.focus,psi:hm.psi,nozzle:hm.nozzle}, why=!cutting().length?'Nothing is drawn on the PC yet':trouble?.why||'The job is being changed on the PC', key=good?JSON.stringify([madeIds.get(made),jobName,h.focus,h.psi,h.nozzle,cal,hand]):JSON.stringify([why,hand]); if(key===onPhone) return;
-  telling=true; onPhone=key; try{await drive('phone',good?{what:'send',hand,...job(),name:jobName||'Untitled',psi:h.psi,set:{focus:h.focus,psi:h.psi,nozzle:h.nozzle},calibrated:cal,keep:keepRings()}:{what:'stale',why,hand})}catch(e){try{await drive('phone',{what:'stale',why:e.message,hand})}catch{onPhone=''}} telling=false; if(onPhone) phoneSync();
+  const cal=!calFailed&&!calOld(), hm=handOf(doc.layers.find(l=>l.id===active&&l.role==='cut')||doc.layers.find(l=>l.role==='cut'&&l.on)), hand=hm&&{focus:hm.focus,psi:hm.psi,nozzle:hm.nozzle}, why=!cutting().length?'Nothing is drawn on the PC yet':trouble?.why||'The job is being changed on the PC', key=good?JSON.stringify([madeIds.get(made),jobName,h.focus,h.psi,h.nozzle,cal,hand,keepNo()]):JSON.stringify([why,hand,keepNo()]), keep=keepRings(); if(key===onPhone) return;
+  telling=true; onPhone=key; try{await drive('phone',good?{what:'send',hand,...job(),name:jobName||'Untitled',psi:h.psi,set:{focus:h.focus,psi:h.psi,nozzle:h.nozzle},calibrated:cal,keep}:{what:'stale',why,hand,keep})}catch(e){try{await drive('phone',{what:'stale',why:e.message,hand,keep})}catch{onPhone=''}} telling=false; if(onPhone) phoneSync();
 }
 async function phoneShot(r){                         // a bed photo taken from the phone goes behind the drawing here too
   taking=true; camButtons(); try{const c=straighten(await photos(r.shot),r.shot.calib); await freshBed(await call('/sheet',{do:'photo',jpeg:await base64(c)})); await loadPhoto(); show.photo=true; menuState(); draw(); say('ok','A new bed snapshot, taken from the phone.')}catch(e){oops(e)} taking=false; camButtons();
 }
-const keepRings=()=>doc.shapes.filter(s=>layerOf(s).role==='keep').flatMap(s=>geoOf(s).paths.map(q=>G.flat(G.mapPath(q,s.m),.1).map(p=>[p[0],p[1]])));
+let keepSeen=null, keepList=[], keepAt=0;             // worked out again only when the drawing changes, and numbered when the areas do
+const keepRings=()=>{if(keepSeen!==doc){const l=doc.shapes.filter(s=>layerOf(s).role==='keep').flatMap(s=>geoOf(s).paths.map(q=>G.flat(G.mapPath(q,s.m),.1).map(p=>[p[0],p[1]]))); if(JSON.stringify(l)!==JSON.stringify(keepList)) keepAt++; keepList=l; keepSeen=doc} return keepList}, keepNo=()=>(keepRings(),keepAt);
 let address='', joining=false;                      // what's in the address box
 async function joinCutter(){                        // the button on the title line. There's no way to disconnect: nothing needs it
   if(joining||!M||M.connected) return; joining=true; machinePanel();

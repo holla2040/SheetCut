@@ -26,7 +26,7 @@ There's no login and nothing to pair. A phone gets its own page by itself. For t
 
 ## What's on the screen
 
-**The bed** shows the photo, the sheet in blue, old cuts and Keep out areas in gray, and the job in orange. Lines turn green as they're cut. Two fingers zoom, one finger moves the picture, and a double tap shows the whole bed again.
+**The bed** shows the photo, the sheet in blue, old cuts in gray, Keep out areas in red, and the job in orange. Lines turn green as they're cut. Two fingers zoom, one finger moves the picture, and a double tap shows the whole bed again.
 
 **The table:**
 

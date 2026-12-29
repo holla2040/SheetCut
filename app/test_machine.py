@@ -329,7 +329,7 @@ class Jobs(Rig):
 
 
 class Web(unittest.TestCase):
-    def test_only_from_this_computer(self):
+    def test_from_the_network(self):
         with tempfile.TemporaryDirectory() as t:
             old, s.JOBS = s.JOBS, Path(t)
             srv = s.start(0, host="0.0.0.0")
@@ -343,11 +343,12 @@ class Web(unittest.TestCase):
                     out = r.status, json.loads(r.read())
                     c.close()
                     return out
-                self.assertTrue(ask("GET", "/state")[1]["here"])
-                self.assertFalse(ask("GET", "/state", host="192.168.1.5")[1]["here"])
-                self.assertEqual(ask("GET", "/machine")[0], 200)
-                for path, method, body in (("/machine", "GET", None), ("/machine.jpg?key=1&n=0", "GET", None), ("/machine", "POST", dict(do="cancel"))):
-                    self.assertEqual(ask(method, path, body, host="192.168.1.5")[0], 403)
+                self.assertTrue(ask("GET", "/state")[1]["local"])
+                self.assertFalse(ask("GET", "/state", host="192.168.1.5")[1]["local"])       # its drawing isn't the one the phone shows
+                for host in (None, "192.168.1.5"):                                           # any PC on the network may use the cutter, but not another website
+                    self.assertEqual(ask("GET", "/machine", host=host)[0], 200)
+                self.assertEqual(ask("GET", "/machine", host="evil.example")[0], 403)
+                self.assertEqual(ask("POST", "/machine", dict(do="cancel"), host="evil.example")[0], 403)
                 self.assertEqual(ask("POST", "/machine", dict(do="connect", ip="127.0.0.1"))[0], 200)
                 q = dict(geos={"0": square(460, 220, 20)["paths"]}, shapes=[dict(geo=0, m=[1, 0, 0, 1, 0, 0], layer="1")], layers={"1": LAYER}, do="load", psi=100)
                 code, r = ask("POST", "/machine", q)
