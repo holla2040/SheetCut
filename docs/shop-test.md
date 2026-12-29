@@ -48,7 +48,7 @@ Result: the 11:13 snapshot worked. The arm is out of the way and the front right
 
 ## 5. Load, cancel, then the first cut
 
-22 ga steel, focus -3, 100 PSI, ordinary 2 mm nozzle. Open each job with **File > Open saved job**,
+22ga steel, focus -3, 100 PSI, ordinary 2 mm nozzle. Open each job with **File > Open saved job**,
 then **Fit on stock**, because the sheet or the map may have changed since it was saved.
 
 - [x] **Shop 1 coupon** (30 mm square, 10 mm hole, about 3 s). **▶**, and **don't press the button**. The machine should show it's ready.
@@ -89,6 +89,19 @@ Closing the browser with a job waiting now takes the job off the machine; seen w
 - [x] **Overcut, 1 mm.** Result: two 25 mm squares with 10 mm holes, one with overcut and one without. Both look fine; the difference is too small to see.
 - [x] **Tabs.** Result: two tabs of 0.5 mm on a part. They work fine.
 
+## 18ga steel, tuned 2026-12-29
+
+Bare steel, measured at 0.047in (1.19mm). Air, ordinary 2 mm nozzle, 100 PSI, height 0.3 mm, 100 % power.
+
+| Speed | Focus | Kerf |
+|---|---|---|
+| **70 mm/s** | **-2** | **0.11 mm** |
+
+- **Speed,** at focus -3: 50, 70, 90, 110 and 130 mm/s all cut through. 70 was cleanest, and 130 was close.
+- **Focus,** at 70 mm/s: -2 was cleanest, with a light ridge and no real dross. -3 was close, and -4 was worse. -1 looked very bad, but it was cut in the bad spot below, so that result isn't certain.
+- **Size:** a 25.40 x 47.00 mm coupon measured 25.38 x 47.01 mm. Its 6.35 mm hole read 6.27 mm.
+- **Where you cut matters.** The four pieces cut at the clamped end of the sheet came out rough, two of them on one side only. The final settings were rough there too, and much cleaner in the middle of the sheet. The clamp or a slat close to the cut may be the cause; neither is proven. Keep test pieces about 50 mm from the clamp and 9 mm or more from a slat.
+
 ## Leave for another day
 
 Pierce and slow start (they need thicker metal and a new material), test-piece sets, and the tutorial.
@@ -106,7 +119,7 @@ It uses the position saved in the file and doesn't check the map, so check the s
 
 How it works is in the [phone guide](phone.md). On the PC, pick **MetalFab** first.
 
-- [ ] Open SheetCut on the phone. Does it say **MetalFab** in green at the top left, without you connecting it?
+- [ ] Open SheetCut on the phone. Does it say **MetalFab** in green at the top, in the middle, without you connecting it?
 - [ ] Jog 5 mm each way. Does **Position** follow?
 - [ ] Tap the house, then press the blue button on the machine. Does the head go home?
 - [ ] Touch and hold, then **Move to here**. Does the red dot land there?

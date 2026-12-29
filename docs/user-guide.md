@@ -2,7 +2,7 @@
 
 Draw, place and practise cuts without the MetalFab, then load them onto it. Everything runs on your own PC, or one other PC on your network. **The app never starts a cut: only the button on the machine does.**
 
-**Tried on the real machine on 2026-12-28:** connecting, the cameras, moving the head, calibrating the height sensor, and cutting 22 ga steel. What was tried, and what was skipped, is in `docs/shop-test.md`.
+**Tried on the real machine on 2026-12-28:** connecting, the cameras, moving the head, calibrating the height sensor, and cutting 22ga steel. What was tried, and what was skipped, is in `docs/shop-test.md`.
 
 ## At home, once
 
@@ -115,7 +115,7 @@ The map belongs to the sheet on the bed: its outline, its snapshot and every cut
 
 **A different lead-in or overcut for some shapes:** right-click the layer's name under **Layers** and pick **Clone layer**. It copies the layer with its shapes, puts the copies beside the first ones, and selects them. Change the settings on the copy, and delete the shapes you don't want from either layer.
 
-**Lead-in shape:** **curved** runs onto the line like a slip road instead of turning 90° onto it, so the head slows less on the finished edge. It affects holes, and parts that don't start at a square corner; a corner start already runs straight in. Where there's no room it stays straight. **On 22 ga steel the straight 1 mm lead-in was cleaner:** in one test on 30 mm holes it left no dross, while a curved 3 mm one left a bit where the circle starts.
+**Lead-in shape:** **curved** runs onto the line like a slip road instead of turning 90° onto it, so the head slows less on the finished edge. It affects holes, and parts that don't start at a square corner; a corner start already runs straight in. Where there's no room it stays straight. **On 22ga steel the straight 1 mm lead-in was cleaner:** in one test on 30 mm holes it left no dross, while a curved 3 mm one left a bit where the circle starts.
 
 **Lead-out:** after a cut closes, the laser runs on and curves away into the scrap, so the head doesn't stop on the finished edge. Off unless you give it a length. In the same test, 1.5 mm made no difference.
 
@@ -150,7 +150,11 @@ The map belongs to the sheet on the bed: its outline, its snapshot and every cut
 
 **Locked materials can't be changed:** speed, power, height, kerf, pierce, slow start, focus, air and nozzle. To experiment, press **Copy to change**. Once your own material cuts well, **Lock settings** locks it too, for good. Lead-in, overcut, start and tabs can still differ by layer.
 
-**Metals:** only 22 ga steel with air is tested and locked. Other materials say "Not locked yet" until you test and lock them.
+**Metals:** 22ga steel with air comes tested and locked. Other materials say "Not locked yet" until you test and lock them. 18ga steel has been tuned too: [the numbers](shop-test.md#18ga-steel-tuned-2026-12-29).
+
+**Material names** give the gauge, the thickness in inches and mm, and the gas: "18ga steel (0.047in / 1.19mm), air". So you can measure a sheet and pick the match. Name your own the same way, with no space before a unit.
+
+**Focus and Air** are boxes under Cut settings, next to Speed. They remind you what to set at the machine by hand. When Cut settings is closed, its heading shows the layer's material, without the thickness.
 
 ## Compared with LightBurn
 
@@ -163,7 +167,7 @@ The map belongs to the sheet on the bed: its outline, its snapshot and every cut
 
 ## Good to know
 
-- **What has been cut:** 22 ga steel only. A 30 mm square with a 10 mm hole measured 29.92 × 29.97 mm and 9.95 mm.
+- **What has been cut:** 22ga and 18ga steel. On 22ga, a 30 mm square with a 10 mm hole measured 29.92 × 29.97 mm and 9.95 mm.
 - **If the sheet has moved,** the old cuts on the map are in the wrong place. Use **Find the holes in the sheet** again.
 - **A new copy of SheetCut** starts with a blank sheet the size of the bed. **File > New** finds the real one.
 - **The outline is off?** **Sheet > Adjust sheet outline** lets you drag its corners or a whole edge; pick it again when you're done.

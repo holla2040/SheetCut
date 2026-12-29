@@ -7,7 +7,7 @@ The app is `SheetCut.cmd` on Windows, or `app/server.py` on Linux; see `docs/use
 **Added later that evening:** the laser path and lead-ins drawn over the drawing, cloned layers (since 2026-12-28 with their shapes, on a right-click), locked materials, and use from other PCs on the network.
 **Added after LightBurn's:** an MCP server, so an AI assistant can work on the open drawing. It has no tool for the cutter or the sheets, and must not get one.
 **Built 2026-12-28:** steps 3 to 6 below: connect, load, snapshots, sheets, history and test pieces.
-**Tried on the real cutter the same day:** steps 3 to 5, on 22 ga steel. The results are in [shop-test.md](shop-test.md). Step 6, a second gauge, hasn't been tried.
+**Tried on the real cutter the same day:** steps 3 to 5, on 22ga steel. The results are in [shop-test.md](shop-test.md). A second gauge, 18ga steel, was tuned on 2026-12-29. Its test pieces were drawn by hand, so the built-in test-piece sets of step 6 still haven't been tried.
 
 ## To do
 
@@ -73,7 +73,7 @@ Added 2026-12-27, roughly in the order to do them.
   that can be reached without crossing one, and a cut may start on another corner or side so its end faces the next one. Where there is no way
   round, the job says "Check first" and the jog is red. Pieces under 6 mm are ignored, since they drop between the slats. The files still have no lift
   between cuts. Studio's estimator has a "leapfrog" lift turned on, but whether the machine lifts by itself is unknown; watch for it at the shop.
-- [x] **Curved lead-in and lead-out** (built and cut on metal 2026-12-28). On 22 ga steel the straight 1 mm lead-in was cleaner than a curved 3 mm one, and a 1.5 mm lead-out made no difference. So both stay off by default.
+- [x] **Curved lead-in and lead-out** (built and cut on metal 2026-12-28). On 22ga steel the straight 1 mm lead-in was cleaner than a curved 3 mm one, and a 1.5 mm lead-out made no difference. So both stay off by default.
 - [x] **More warnings** (built 2026-12-28): loose pieces that could tip up, metal under 1 mm between cuts, and detail too fine to get near the set speed.
   They are notes, not "Check first", because ordinary jobs have them. The 48 mm between slats was read off the bed snapshot.
 - [x] **Slow start and pierce settings** (built 2026-12-28, not tried on metal). Under Cut settings. They belong to the material, so a locked one keeps its own.
@@ -106,7 +106,7 @@ All proven on your cutter on 2026-12-27 (details in `docs/characterization.md`).
 | Piece | Tool | State |
 |---|---|---|
 | Read DXF and SVG, make G-code | `metalfab_gcode.py` | 13 parts cut, up to 147 outlines |
-| 22 ga settings | `22ga` preset | clean on straight sides, a 1/4 in hole and fine detail |
+| 22ga settings | `22ga` preset | clean on straight sides, a 1/4 in hole and fine detail |
 | Check, load, watch, cancel | `metalfab_load.py` | every cut today, plus one load-and-cancel |
 | Snapshots from both cameras | `metalfab_snap.py` | works; the head has to be where the camera can see |
 | Close-up snapshot in bed mm | `metalfab_overlay.py` | about 0.2 mm on one square |
@@ -118,7 +118,7 @@ So the app is mostly a screen on top of parts that exist.
 
 - **Middle: the bed.** The latest bed snapshot, straightened, with a mm grid. Your parts are drawn on top in place, and past cuts are greyed.
 - **Left: parts.** Open a DXF or SVG, then drag, rotate, scale to a width, or make copies.
-- **Right: material.** Pick "22 ga steel, air" and the settings fill in. Focus, air pressure and nozzle show as **set by hand**.
+- **Right: material.** Pick "22ga steel (0.030in / 0.76mm), air" and the settings fill in. Focus, air pressure and nozzle show as **set by hand**.
 - **Bottom: checks and one button, Load.** The button stays off until the checks pass. Beside it: cutter status, live air pressure, Cancel.
 
 ### Checks before Load
@@ -151,7 +151,8 @@ Focus, nozzle and a clear sheet are up to you: the app can't see those, and show
 ## Settings: what belongs where
 
 - **Material:** speed, power, height, kerf, pierce, slow start, focus, air, nozzle. Once tested on the machine it is locked, and the app can't change or delete it.
-  22 ga steel with air is locked. To experiment, copy it.
+  22ga steel with air is locked. To experiment, copy it.
+  Names look like "18ga steel (0.047in / 1.19mm), air": gauge, measured thickness, gas.
 - **Layer:** the material, plus lead-in, lead-out, overcut, start, tabs and cut side. For different values, clone the layer and move shapes to it.
 - **Shape:** cut side and start point only.
 

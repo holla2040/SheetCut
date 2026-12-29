@@ -142,6 +142,7 @@ Some text fills itself in:
 - Each cut layer has its own color, material and cut settings.
 - Layers are cut in order, and **Cut sooner** moves one up.
 - A layer can be renamed, hidden, locked, or left out of the cut.
+- **Cut settings** has the layer's material and numbers. Close it, and its heading shows the material, without the thickness.
 - **Clone layer** copies a cut layer with its settings and its shapes. Right-click the layer's name to get it.
 - Click a layer's name to move the selected shapes to it.
 - You work on one layer at a time, so shapes on other layers don't get picked by accident.
@@ -165,6 +166,8 @@ Four kinds of layer are never cut:
 | Power | 1 to 100 % | |
 | Height | 0.1 to 20 mm | Nozzle height above the sheet |
 | Kerf | 0 to 2 mm | Full width of the slot. Half goes on the scrap side |
+| Focus | -20 to 20 mm | A reminder. You set it at the machine by hand |
+| Air | 0 to 150 PSI | A reminder too. The air you set at the machine is checked against it |
 | Lead-in | 0 to 20 mm | Starts the cut in the scrap. Straight or curved |
 | Lead-out | 0 to 20 mm | Curves away into the scrap after the cut closes |
 | Outlines start | corner or mid-side | Where the outside of a part begins |
@@ -186,13 +189,15 @@ Four kinds of layer are never cut:
 ### Materials
 
 - A material holds the speed, power, height, kerf, lead-in, start, pierce and slow start, plus the focus, air pressure and nozzle you set by hand.
-- **One material is tested and locked: 22 ga steel (0.76 mm) with air.**
+- **Names give the thickness,** such as "22ga steel (0.030in / 0.76mm), air", so you can measure a sheet and pick the match. Give your own names the same form.
+- **One material comes tested and locked: 22ga steel with air.**
 
   | Speed | Power | Height | Kerf | Lead-in | Focus | Air | Nozzle |
   |---|---|---|---|---|---|---|---|
   | 120 mm/s | 100 % | 0.3 mm | 0.084 mm | 1 mm, corner start | -3 | 100 PSI | ordinary 2 mm |
 
-- A second built-in entry has xTool Studio's own 22 ga settings. It isn't locked.
+- **18ga steel with air has been tuned** on the same machine. It isn't built in, so save it as your own: 70 mm/s, 100 %, height 0.3 mm, kerf 0.11 mm, focus -2, 100 PSI, ordinary 2 mm nozzle.
+- A second built-in entry has xTool Studio's own 22ga settings. It isn't locked.
 - A locked material can't be changed or deleted in the app. **Copy to change** makes one you can experiment with.
 - When your own material cuts well, **Lock settings** locks it for good.
 - SheetCut warns you if one job mixes layers that need different focus or air settings.
@@ -392,7 +397,7 @@ The repository also has [notes on everything measured about the machine](charact
 
 ## What has been tried on the real machine
 
-All of this was on one machine, with 22 ga steel and air. The full record is in [shop-test.md](shop-test.md).
+All of this was on one machine with air, on 22ga steel unless it says otherwise. The full record is in [shop-test.md](shop-test.md).
 
 **Cut on 2026-12-28 with jobs from the app:**
 
@@ -406,15 +411,17 @@ All of this was on one machine, with 22 ga steel and air. The full record is in 
 | 25 mm square with a 10 mm hole, with and without a 1 mm overcut | Both look fine. No clear difference by eye |
 | Two 0.5 mm tabs on a part | The tabs came out as they should |
 
+**Cut on 2026-12-29:** a second gauge, 18ga steel, [tuned from start to finish](shop-test.md#18ga-steel-tuned-2026-12-29). A 25.40 x 47.00 mm coupon measured 25.38 x 47.01 mm.
+
 **Also worked on the real machine:** connecting, status, jogging, parking, homing, bed snapshots, live view, close-up, height sensor calibration, loading, canceling a waiting job or one in the middle of a cut, taking a waiting job off when the browser is closed, and recording cuts on the map. It also refused to jog with the lid open, and to load with the wrong air pressure or on metal already cut.
 
 **Finding holes works, but needs checking.** It can miss holes under the reflection of the lights and mark places that aren't holes.
 
-**The day before,** the command-line tools cut 13 parts, one with 147 outlines. That's where the locked 22 ga settings come from.
+**The day before,** the command-line tools cut 13 parts, one with 147 outlines. That's where the locked 22ga settings come from.
 
 **Not proven on the real machine:**
 
-- Pierce and slow start, which need thicker metal, and any metal other than 22 ga steel
+- Pierce and slow start, which need thicker metal, and any metal other than 22ga and 18ga steel
 - Test-piece sets
 - Picking up a job after a dropped connection
 - Taking a waiting job off when the SheetCut program itself is closed, not just the browser
