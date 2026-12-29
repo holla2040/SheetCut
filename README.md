@@ -33,7 +33,11 @@ Needs Python 3.10 or newer and numpy.
     python3 app/server.py                     # any PC on the network can open it, no login
     python3 app/server.py --host 127.0.0.1    # this PC only
 
-On Windows, double-click `SheetCut.cmd`.
+On Windows, double-click `SheetCut.cmd`, or type `python` instead of `python3`.
+
+- **On this PC:** your browser opens `http://localhost:8610` by itself. Add `--no-browser` to stop that, or `--port 8620` to use another port.
+- **On a phone, or another PC:** on the same Wi-Fi, press the phone button right of **Fit to sheet** and scan the code, or type the address under it, such as `http://192.168.0.10:8610`. A phone gets [its own page](docs/phone.md).
+- **To stop it:** close its window, or press Ctrl+C.
 
 ## AI assistants (MCP)
 

@@ -11,9 +11,11 @@ import threading
 import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve().parent.parent / "tools")]
 import phone
+import qr
 import server as s
 import sheets
 from test_planner import LAYER, square
@@ -107,6 +109,40 @@ class Page(Rig):
         for method, path, body in (("GET", "/phone/now", None), ("GET", "/phone/map", None), ("POST", "/phone/do", dict(do="cancel", emulated=False))):
             self.assertEqual(self.ask(method, path, body, X_Token="guess")[0], 403, path)                   # another site's page has no token
             self.assertEqual(self.ask(method, path, body, Origin="http://evil.example")[0], 403, path)
+
+
+    def test_the_address_and_its_qr_code(self):
+        self.assertEqual(self.ask("GET", "/address", X_Token="guess")[0], 403)
+        with mock.patch.object(phone, "addresses", lambda toward="": ["192.0.2.5", "198.51.100.7"]):
+            s.Handler.shared = False
+            self.assertEqual(self.ask("GET", "/address")[1], dict(shared=False, urls=[], qr=None))       # started for this PC only
+            s.Handler.shared = True
+            r = self.ask("GET", "/address")[1]
+        self.assertEqual(r["urls"], [f"http://{a}:{s.Handler.port}/" for a in ("192.0.2.5", "198.51.100.7")])
+        self.assertEqual(r["qr"], qr.code(r["urls"][0]))
+
+    def test_a_qr_code_reads_back(self):
+        for text in ("http://192.0.2.5:8610/", "http://255.255.255.255:65535/", "x" * 42):
+            self.assertEqual(self.read(qr.code(text)), text)
+        self.assertRaises(ValueError, qr.code, "x" * 43)
+
+    def read(self, rows):
+        """What a reader does, on a clean code: skip the fixed squares, undo the pattern, check the remainder, take the letters."""
+        n, bits = len(rows), ""
+        fixed = lambda x, y: (x < 9 and y < 9 or x > 20 and y < 9 or x < 9 and y > 20 or 6 in (x, y) or 20 <= x <= 24 and 20 <= y <= 24)      # noqa: E731
+        for k, right in enumerate([x for x in range(n - 1, 7, -2)] + [5, 3, 1]):
+            for y in range(n) if k % 2 else range(n - 1, -1, -1):
+                bits += "".join(str(int(rows[y][x]) ^ ((x + y) % 2 == 0)) for x in (right, right - 1) if not fixed(x, y))
+        got = [int(bits[i:i + 8], 2) for i in range(0, 560, 8)]
+        for i in range(26):
+            root, total = 1, 0
+            for _ in range(i):
+                root = qr.times(root, 2)
+            for b in got:
+                total = qr.times(total, root) ^ b
+            self.assertEqual(total, 0)
+        size = int(bits[4:12], 2)
+        return bytes(int(bits[12 + 8 * i:20 + 8 * i], 2) for i in range(size)).decode()
 
 
 class AtTheMachine(Rig):

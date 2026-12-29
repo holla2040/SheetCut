@@ -209,6 +209,28 @@ class Jobs(Rig):
         self.wait("cancelled")
         self.assertEqual(self.written, [])
 
+    def test_new_takes_a_waiting_job_off(self):
+        self.m.connect("127.0.0.1")
+        self.m.clear()                          # nothing there: nothing happens
+        self.load()
+        self.wait("ready")
+        self.m.clear()
+        self.assertEqual((self.m.state, self.emu.mode), ("cancelled", "P_IDLE"))
+        self.emu.mode, self.emu.sub = "Work", "workReady"           # left there by a SheetCut that was ended
+        self.m.clear()
+        self.assertEqual(self.emu.mode, "P_IDLE")
+        self.assertEqual(self.written, [])
+
+    def test_new_leaves_a_cut_alone(self):
+        self.emu.set(rate=1)
+        self.m.connect("127.0.0.1")
+        self.load()
+        self.wait("ready")
+        self.emu.press()
+        self.wait("cutting")
+        self.assertRaises(g.JobError, self.m.clear)
+        self.assertEqual(self.m.state, "cutting")
+
     def test_button_pressed_just_before_cancel(self):
         self.emu.set(rate=1)
         self.m.connect("127.0.0.1")

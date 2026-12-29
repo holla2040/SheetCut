@@ -226,7 +226,7 @@ SheetCut keeps a map of the sheet on the bed, so you can use up leftovers.
 - A job stopped partway counts as fully cut, to be safe.
 - You can take a cut off the map if it didn't really happen.
 - **New sheet** starts an empty map of the size you give.
-- **File > New**, with the cutter connected, is for a sheet you just put in. It parks the head, takes a snapshot, starts a new map, finds the sheet's edges and then looks for its holes. If the edges can't be found, it uses the outline from before.
+- **File > New**, with the cutter connected, is for a sheet you just put in. It takes a job that's still waiting for the button off the cutter, but leaves a running cut alone. Then it parks the head, takes a snapshot, starts a new map, finds the sheet's edges and then looks for its holes. If the edges can't be found, it uses the outline from before.
 - **Find the holes in the sheet** marks holes from the snapshot on the Keep out layer. Sliders adjust it, a margin is added (0.5 mm to start with), and you can correct the result by hand. On **Emulated**, it searches the snapshot already on screen.
 - **Adjust sheet outline** lets you drag the sheet's corners, or a whole edge.
 
@@ -319,7 +319,7 @@ If the cutter's firmware isn't the version SheetCut was written for (40.70.014.0
 
 ## Your phone
 
-Open SheetCut's address on a phone on the same Wi-Fi and it gets a page of its own. There's no login and nothing to pair.
+Press the phone button right of **Fit to sheet** and scan the code with a phone on the same Wi-Fi. It gets a page of its own. There's no login and nothing to pair.
 
 - **The phone and the PC both work at any time,** on the same job and the same cutter.
 - **It shows** the bed with the job on it, what to set by hand, the live air, lid and position, and the job times.

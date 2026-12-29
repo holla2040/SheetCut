@@ -11,7 +11,7 @@ Stand at the machine and run it from your phone: move the head, calibrate, load,
 ## Open it
 
 1. Start SheetCut on the PC and leave it running.
-2. On the phone, on the same Wi-Fi, open the address in SheetCut's black window, such as `http://192.168.0.10:8610`. If Windows asks, allow Python on private networks.
+2. On the phone, on the same Wi-Fi, scan the code that the phone button on the PC shows (top bar, right of **Fit to sheet**). Or type the address under it, such as `http://192.168.0.10:8610`. Any click, or Escape, closes it. If Windows asks, allow Python on private networks.
 3. Touch the screen. The page goes full screen, if the browser allows it. After you leave full screen, double-tap anywhere that isn't a button to go back.
 
 There's no login and nothing to pair. A phone gets its own page by itself. For the PC's page, pick **Desktop site** in the phone browser's menu; that page has a drawing of its own.

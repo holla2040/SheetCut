@@ -32,6 +32,7 @@ import machine  # noqa: E402
 import phone  # noqa: E402
 import planner  # noqa: E402
 import practice  # noqa: E402
+import qr  # noqa: E402
 import sheets  # noqa: E402
 import stock  # noqa: E402
 from save import save as write_whole  # noqa: E402
@@ -412,6 +413,8 @@ class Handler(BaseHTTPRequestHandler):
             m.left()
         elif do == "cancel":
             m.cancel()
+        elif do == "clear":
+            m.clear()
         elif do == "pause":
             m.pause()
         elif do == "load":
@@ -449,6 +452,9 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/machine.jpg":
                 q = dict(p.split("=", 1) for p in self.path.partition("?")[2].split("&") if "=" in p)
                 return self.reply(200, (self.run if q["key"] in self.run.photos else self.cutter).photo(q["key"], int(q["n"])), "image/jpeg")
+            if path == "/address":              # asked each time, as the network can change
+                urls = [f"http://{a}:{self.port}/" for a in phone.addresses(self.cutter.ip)] if self.shared else []
+                return self.reply(200, dict(shared=self.shared, urls=urls, qr=qr.code(urls[0]) if urls else None))
             if path == "/fonts":
                 return self.reply(200, dict(fonts=fonts.names()))
             if path == "/jobs":

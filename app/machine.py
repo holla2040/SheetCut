@@ -356,6 +356,24 @@ class Machine(Runner):
                     return self.say("Not connected any more")
         threading.Thread(target=self._watch, args=(self.c,), daemon=True).start()
 
+    def clear(self):
+        """File > New: whatever only waits for the button is taken off, ours or one left on the cutter. A cut that's under way is left alone."""
+        self.give_up = True                 # a home that's waiting for the button
+        if self.state in ("checking", "loading", "ready") and not self.started:
+            self.say("New: the waiting job comes off")
+            self.cancel()
+        end = time.time() + 25
+        while (self.state in BUSY and not self.started or self.busy in ("loading", "press the blue button") or self.wanted and self.c is None) and time.time() < end:
+            time.sleep(0.1)
+
+        def left_over(c):
+            mode, _ = c.status()
+            if mode.get("mode") == "Work" and mode.get("subMode") == "workReady":
+                c.cancel()
+                self.say("A job left waiting on the cutter was taken off")
+            self.saw(c, *c.status())
+        self._alone("taking the waiting job off", left_over)
+
     def leave(self):
         """SheetCut is closing. A job that is only waiting for the button is taken off again, and a cut that's under way goes on the map now."""
         self.give_up = True                 # a home that's waiting for the button

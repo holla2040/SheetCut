@@ -57,7 +57,7 @@ SheetCut has an MCP server, as LightBurn 2.3 does. An assistant such as Claude C
 1. **File > Open saved job > Example 100s of parts.** 280 parts, packed around the holes in a used sheet.
 2. Press **Preview** to watch the cutting order. Click the work area to close it.
 3. Bottom right, under **Machine control**, pick **Emulated**. While it's picked, nothing on the page reaches the real cutter, so Home, Park and the camera buttons at the top are off. Click the crosshair, then click solid metal to calibrate, as on the real one. Press **▶**, then the round button. Emulated cuts in real time, and its air always matches the job.
-4. **File > New** when you're done, to clear your drawing and the practice cuts together. A practice cut counts as used metal until you do. With the real cutter connected, **New** is for a sheet you just put in: it also does everything **Find the holes in the sheet** does, and a box shows each step.
+4. **File > New** when you're done, to clear your drawing and the practice cuts together. A practice cut counts as used metal until you do. With the real cutter connected, **New** is for a sheet you just put in: it also does everything **Find the holes in the sheet** does, and a box shows each step. A job still waiting for the button comes off the cutter first; a running cut is left alone.
 
 Then open one of your own drawings: drop a DXF, SVG, LightBurn, Illustrator or PDF file, or a picture, onto the bed.
 
