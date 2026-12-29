@@ -142,7 +142,7 @@ async function save(as,overwrite=false){                // savedAs = the job thi
 const leave=async()=>doc===saved||!doc.shapes.some(s=>!['stock','done'].includes(layerOf(s).role))||(await ask('Leave this drawing?','It has changes that aren\'t saved.',[],[['Leave it','y'],['Go back','']]))?.button==='y';
 async function openJob(name){try{const r=await call('/job',{name}), areas=doc.shapes.filter(s=>layerOf(s).role==='keep'); unpack(r.doc);
     if(areas.length){const id=doc.layers.find(l=>l.role==='keep').id; doc={...doc,shapes:[...doc.shapes.filter(s=>layerOf(s).role!=='keep'),...areas.map(s=>({...s,id:ids++,layer:id}))]}; saved=doc}      // they're about the sheet on the bed, so they stay, and replace the job's own
-    jobName=savedAs=name; changed(); wholeBed()}catch(e){oops(e)}}
+    jobName=savedAs=name; toCut(); changed(); wholeBed()}catch(e){oops(e)}}
 async function browse(){
   try{const r=await call('/jobs'); if(!r.jobs.length) return say('','No saved jobs yet. Open drawing brings in DXF, SVG, LightBurn, Illustrator and PDF files.');
     const list=el('div',{id:'jobList',className:'wide'},...r.jobs.map(j=>el('button',{value:j.name,title:j.gcode?'':'No G-code yet'},el('span',{textContent:j.name}),el('small',{textContent:new Date(j.time*1000).toLocaleString([],{dateStyle:'medium',timeStyle:'short'})}))));
@@ -150,14 +150,17 @@ async function browse(){
     if(v&&await leave()) openJob(v.button)}catch(e){oops(e)}
 }
 const bytesOf=b=>{const u=new Uint8Array(b), out=[]; for(let i=0;i<u.length;i+=32768) out.push(String.fromCharCode(...u.subarray(i,i+32768))); return out.join('')};       // one character per byte
+function toCut(){                                   // what you open is to be cut, so leave Guides, Keep out and the like first. A cut layer you're already on stays
+  const c=doc.layers.filter(l=>l.role==='cut'); if(!c.some(l=>l.id===active)) active=(c.find(l=>l.show&&!l.lock)||c[0]).id;
+}
 async function openFile(f){if(lesson) return say('','Leave the lesson first, then open your file.');
   if(/\.(png|jpe?g|webp|bmp)$/i.test(f.name)) return traceFile(f);
   const text=/\.(pdf|ai)$/i.test(f.name)?bytesOf(await f.arrayBuffer()):await f.text();
-  if(/\.json$/i.test(f.name)){try{const d=JSON.parse(text); if(!await leave()) return; unpack(d); jobName=f.name.replace(/(\.mfab)?\.json$/i,''); savedAs=null; changed(); wholeBed()}catch(e){say('bad',`${f.name} wasn't opened: ${e.message}`)} return}
+  if(/\.json$/i.test(f.name)){try{const d=JSON.parse(text); if(!await leave()) return; unpack(d); jobName=f.name.replace(/(\.mfab)?\.json$/i,''); savedAs=null; toCut(); changed(); wholeBed()}catch(e){say('bad',`${f.name} wasn't opened: ${e.message}`)} return}
   let units=null;
   for(;;) try{
-    say('',`Opening ${f.name}…`); const r=await call('/import',{name:f.name,text,units}); const g='i'+Date.now().toString(36);
-    let shapes=r.shapes.map(p=>pathShape(p,{group:r.shapes.length>1?[g]:[],layer:doc.layers.find(l=>l.id===active)?.role==='stock'?'L1':active}));
+    say('',`Opening ${f.name}…`); const r=await call('/import',{name:f.name,text,units}); toCut(); const g='i'+Date.now().toString(36);
+    let shapes=r.shapes.map(p=>pathShape(p,{group:r.shapes.length>1?[g]:[],layer:active}));
     const b=G.joinBox(shapes.map(boxOf)), w=canvas.clientWidth/view.k, h=canvas.clientHeight/view.k, mid=(v,s)=>Math.min(Math.max(v,s/2),Math.max(s/2,BED-s/2));
     const M=G.move(mid(view.x+w/2,b.w)-b.x-b.w/2,mid(view.y+h/2,b.h)-b.y-b.h/2); shapes=shapes.map(s=>xf(s,M));
     if(!jobName&&!doc.shapes.some(s=>layerOf(s).role==='cut')) jobName=f.name.replace(/\.(svg|dxf|lbrn2?|ai|pdf)$/i,'');

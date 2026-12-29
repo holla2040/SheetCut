@@ -129,7 +129,7 @@ Some text fills itself in:
 | PNG, JPG, WebP, BMP | Traced | | See [Drawing](#drawing) |
 | SheetCut job (`.mfab.json`) | Yes | Saved | The full drawing with its layers and settings |
 
-- Drop files on the bed or open them from the menu, several at once if you like.
+- Drop files on the bed or open them from the menu, several at once if you like. They go on a cut layer, whichever layer you were on.
 - If a drawing doesn't say what its units are, SheetCut asks.
 - It lists what it left out, such as text or pictures.
 - Export writes the selected shapes, or everything on the cut layers, in mm. DXF export turns curves into fine polylines and keeps plain circles as circles.
