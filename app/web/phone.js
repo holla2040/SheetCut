@@ -60,7 +60,7 @@ function paint(){
   document.querySelectorAll('#jog button').forEach(x=>{x.disabled=!!no}); $('step').disabled=false; $('step').querySelector('span').textContent=step+' mm'; $('zoom').disabled=!M;
   $('cal').className=!N?.connected?'':calFailed?'failed':calibrated()?'ok':''; $('cal').setAttribute('aria-pressed',calAim);
   const load=$('load'); load.disabled=!!no||!j||!!j.stale||!calibrated()||off;
-  $('press').hidden=!N?.emulated; $('press').disabled=N?.state!=='ready'&&!N?.paused&&!/blue button/.test(N?.busy); $('home').disabled=!!no;
+  $('press').hidden=!N?.emulated; $('press').disabled=N?.state!=='ready'&&!N?.paused&&!/blue button/.test(N?.busy); $('home').disabled=$('park').disabled=!!no;
   $('pause').disabled=N?.state!=='cutting'||!!N.paused; $('stop').disabled=!(b||doing); 
   $('hint').textContent=!N||b?'':off?`Air is ${n.psi<h.psi?'low':'high'}. Set it to ${h.psi} PSI`:'';
   const all=N?.job.seconds, at=N?.state==='cutting'?Math.min(N.job.at||0,all||0):0, ran=Math.round(at); $('ran').textContent=all?clock(ran):'–'; $('left').textContent=all?clock(Math.round(all)-ran):'–'; $('total').textContent=all?clock(all):'–'; $('bar').value=all?at/all:0;
@@ -101,6 +101,7 @@ $('snap').onclick=async()=>{
 $('load').onclick=()=>go('Loading',{do:'load',no:N.job_sent.no});
 $('press').onclick=async()=>{try{await ask('/phone/do',{do:'press',emulated:true})}catch(e){tell(e.message)} look()};          // only there on Emulated. Homing waits for it too
 $('home').onclick=async()=>{const r=await go('Homing',{do:'home'}); if(r) tell('The head is home')};
+$('park').onclick=async()=>{const r=await go('Parking the head',{do:'park'}); if(r) tell('The head is parked at the back',3000)};
 $('pause').onclick=()=>go('Pausing',{do:'pause'});
 const halt=async()=>{                                // never waits for whatever else is going on
   const cancel=busy(); $('stop').classList.add('going'); try{await ask('/phone/do',{do:cancel?'cancel':'halt',emulated:!!N?.emulated}); if(!cancel) tell('It stops after the part of the move it\'s on',5000)}catch(e){tell('NOT stopped. Use the machine. '+e.message,20000)} $('stop').classList.remove('going'); look();

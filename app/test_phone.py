@@ -149,6 +149,7 @@ class AtTheMachine(Rig):
     def test_moving(self):
         self.assertEqual(self.do("jog", axis="x", mm=-50)["head"]["x"], 560)
         self.assertEqual(self.do("to", at=[200, 300])["head"], dict(x=200, y=300, z=0))
+        self.assertEqual(self.do("park")["head"], dict(x=200, y=0, z=0))
         self.assertIn("job", self.do("frame", 400))
         self.pc(do="phone", what="send", **job())
         self.emu.asked.clear()

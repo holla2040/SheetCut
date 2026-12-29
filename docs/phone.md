@@ -20,7 +20,7 @@ There's no login and nothing to pair. A phone gets its own page by itself. For t
 
 - **Both work at any time,** on the same job and the same cutter. There's nothing to send or hand over.
 - **The job is the drawing that's open on the PC that runs SheetCut,** at `http://localhost:8610`. A change there shows on the phone a moment later. ▶ is off while a change is being checked, or if the drawing can't be cut.
-- **MetalFab or Emulated is picked on the PC,** under **Machine control**. The phone follows, and shows which one at the top left.
+- **MetalFab or Emulated is picked on the PC,** under **Machine control**. The phone follows, and shows which one at the top, in the middle.
 - **It connects by itself.** Emulated is always connected. If the real cutter doesn't answer, the bottom line counts down 10 seconds and it tries again. The cutter's address is typed on the PC.
 - The cutter does one thing at a time, so a second move waits for the first.
 
@@ -42,7 +42,8 @@ The third row shows only while a job is loaded or running. Air is red when it's 
 
 | Button | What it does |
 |---|---|
-| House, top right | Homes the head, after you press the blue button on the machine |
+| House, top left | Homes the head, after you press the blue button on the machine |
+| P, top right | Parks the head: up, then straight to the back. It takes no photo |
 | Camera | Parks the head and takes a new bed photo |
 | Arrows | Move the head by one step |
 | **Step** | Hold it, slide to a distance, let go |

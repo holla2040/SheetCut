@@ -323,7 +323,7 @@ Press the phone button right of **Fit to sheet** and scan the code with a phone 
 
 - **The phone and the PC both work at any time,** on the same job and the same cutter.
 - **It shows** the bed with the job on it, what to set by hand, the live air, lid and position, and the job times.
-- **It can** jog, home, calibrate, move the head to a spot you touch, take a bed photo, load, pause and cancel.
+- **It can** jog, home, park, calibrate, move the head to a spot you touch, take a bed photo, load, pause and cancel.
 - **It can't** start a real cut or carry on after a pause. Only the button on the machine does.
 - **Not tried on the real cutter yet.**
 

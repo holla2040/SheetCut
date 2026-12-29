@@ -130,6 +130,8 @@ class Phone:
             return drive(dict(do="move", home="cancel"))
         elif do == "home":              # waits for the button on the machine
             return drive(dict(do="move", home=True))
+        elif do == "park":              # head up, then to the back
+            return drive(dict(do="move", park=True))
         elif do == "jog":
             return drive(dict(do="move", axis=q["axis"], mm=q["mm"]))
         elif do == "to":
