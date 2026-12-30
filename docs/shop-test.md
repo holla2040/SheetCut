@@ -155,6 +155,18 @@ Every piece was a plain 28 mm square with a 12.7 mm hole, cut one at a time.
 - **Set the pressure with the gas flowing.** It reads 1.5 to 2 PSI higher once the valve shuts.
 - **Size:** with kerf at 0.35, the 28 mm square measured 27.87 mm both ways and its 12.7 mm hole 12.7 mm. The outside alone gives a kerf of 0.48 mm and the hole 0.35 mm. They average 0.41, which is now set but hasn't been cut yet.
 
+## 5/16 (8 mm) steel, cut once on 2026-12-30
+
+Measured at 0.307in (7.80mm). **Oxygen**, 8.7 PSI wanted, DL 1.2 mm nozzle with the 20 mm extension tube, height 0.8 mm, 100 % power, 4 mm lead-in. These are xTool's numbers for 8 mm steel at 800 W. Speed, focus and pressure weren't tuned.
+
+| Speed | Focus | Corner power | Kerf | Pierce |
+|---|---|---|---|---|
+| 10 mm/s | -7 | off | 0.70 mm | 5000 ms at 20 mm, 95 % duty, 3000 Hz, 500 ms wait; then 4000 ms at 6 mm, 90 % duty, 1500 Hz, 500 ms wait |
+
+- **It cut through** and came out fairly clean, with one big lump of dross at the end of the cut. A lead-out may help; it wasn't tried.
+- **Size:** with kerf at 0.5, the 28 mm square measured 27.63 x 27.49 mm and its 12.7 mm hole 12.6 mm. The outside alone gives a kerf of 0.94 mm and the hole 0.40 mm. 0.70 was picked between them and hasn't been cut yet.
+- **Pressure** read 8.1 to 9.9 PSI.
+
 ## Leave for another day
 
 Slow start (it needs thicker metal and a new material), test-piece sets, and the tutorial.

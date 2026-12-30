@@ -24,7 +24,7 @@ A drawing and job-planning app for the xTool MetalFab 800 W laser cutter, with t
 Unofficial, and not supported by xTool.
 
 **Nothing here can start a cut: that takes the button on the machine.** The app has a practice cutter that runs on the same PC. It can also connect to the
-real one to load a job, move the head and take snapshots, from this PC, another one or your phone, with no login. It was tried on the real machine from 2026-12-28 to 30, on 22ga, 18ga, 16ga, 14ga and 11ga steel only: [the results](docs/shop-test.md).
+real one to load a job, move the head and take snapshots, from this PC, another one or your phone, with no login. It was tried on the real machine from 2026-12-28 to 30, on 22ga, 18ga, 16ga, 14ga, 11ga and 5/16 (8 mm) steel only: [the results](docs/shop-test.md).
 
 ## Install it
 
@@ -82,7 +82,17 @@ Open SheetCut, then connect an assistant on the same computer:
 
     claude mcp add --transport http sheetcut http://localhost:8610/mcp
 
-It works on the open drawing. It can't save, use the cutter or change a material. More in the [user guide](docs/user-guide.md).
+It works on the open drawing. It can't save, load or start a job, or change a material. At the cutter it can only open or close the gas valve. More in the [user guide](docs/user-guide.md).
+
+## Tune your own materials
+
+SheetCut comes with settings for six thicknesses of steel, 22ga to 5/16 (8 mm). The five up to 11ga were tuned on one real MetalFab; the 5/16 is xTool's row, cut once. **Cut a test piece on your machine before you trust any of them.**
+
+**For another metal or thickness, follow [Tuning a material](docs/tuning-a-material.md).** You cut one small square at a time, change one setting between pieces, keep the cleanest, then set the kerf from calipers and lock it.
+
+Ours were found in conversation with Claude Code, connected to SheetCut over MCP. The person at the cutter said how each piece came out, and Claude Code set up the next one. The guide shows how to do that with your own copy, or without an assistant.
+
+Your settings are kept in `jobs/materials.json` and your notes on them in `jobs/material-notes.json`. Both are in git, so commit yours before you pull changes from here.
 
 ## Documents
 
@@ -94,6 +104,7 @@ It works on the open drawing. It can't save, use the cutter or change a material
 | [docs/phone.md](docs/phone.md) | How to run the cutter from your phone |
 | [docs/plan.md](docs/plan.md) | What's built, what's next, safety rules |
 | [docs/characterization.md](docs/characterization.md) | Everything measured about the machine: G-code, network, cameras, test cuts |
+| [docs/tuning-a-material.md](docs/tuning-a-material.md) | How to find and lock the settings for a new metal or thickness |
 | [docs/shop-test.md](docs/shop-test.md) | What was tried on the real machine, and the results |
 | [docs/software-research.md](docs/software-research.md) | Other software and projects |
 
@@ -103,7 +114,7 @@ It works on the open drawing. It can't save, use the cutter or change a material
 |---|---|
 | `app` | The program |
 | `tools` | Command-line tools: make G-code, check and load it, take snapshots |
-| `jobs` | Saved jobs, with one example |
+| `jobs` | Saved jobs, with one example, and the cut settings |
 | `examples` | The test pieces cut on 2026-12-27 |
 | `captures` | Snapshots, calibration and xTool Studio's own files, used by the tests |
 | `docs/reference` | Gauge chart, air-pressure test sheet, a sample Studio project and readings from the machine |
