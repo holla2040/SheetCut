@@ -67,6 +67,10 @@ The work area is the 610 x 610 mm bed, seen from above, with a mm grid. X runs l
 - **Turn a photo into metal art.** Drop in a photo and choose **Make metal art**. Google's Gemini redraws it as flat black and white shapes, SheetCut ties loose pieces together with thin bridges, and the art is traced onto the sheet. It needs [your own Gemini API key](../README.md#photos-to-metal-art), and each redraw is a paid call.
 - **Tips.** Point at the **?** at the top left of the work area, or press **?**. It shows tips for the tool you're using, and what each line color means.
 
+![Make metal art, before the art goes on the sheet](images/metal-art.jpg)
+
+*Metal art from a photo of a dog. Black is the metal that stays, and the thin blue lines are the bridges SheetCut added.*
+
 ![Tips behind the question mark](images/tips.jpg)
 
 ## Editing and arranging
@@ -236,7 +240,7 @@ SheetCut keeps a map of the sheet on the bed, so you can use up leftovers.
 - **New sheet** starts an empty map of the size you give.
 - **File > New**, with the cutter connected, is for a sheet you just put in. It takes a job that's still waiting for the button off the cutter, but leaves a running cut alone. Then it parks the head, takes a snapshot, starts a new map, finds the sheet's edges and then looks for its holes. If the edges can't be found, it uses the outline from before.
 - **Find the holes in the sheet** marks holes from the snapshot on the Keep out layer. Sliders adjust it, a margin is added (0.5 mm to start with), and you can correct the result by hand. On **Emulated**, it searches the snapshot already on screen.
-- **The sheet's outline** is the dark blue line on the **Sheet** layer. Unlock that layer to drag its corners, or a whole edge. Every change is kept as you go.
+- **The sheet's outline** is the dark blue line on the **Sheet** layer. Unlock that layer to drag its corners, or a whole edge. Every change is kept as you go. The outline can't be deleted or moved to another layer.
 
 ![Find the holes in the sheet](images/find-holes.jpg)
 
@@ -279,7 +283,7 @@ SheetCut builds the real cutting file after every change and checks it.
 - Outlines too small or detailed to get near the set speed
 - Shortened lead-ins and open lines
 
-You also get the number of parts and cutouts, the cutting length, an estimated time and the average speed.
+You also get the number of parts and cutouts, the cutting length, an estimated time and the average speed, all on the line at the bottom of the screen. Point at that line to see every warning and note at once.
 
 **Ways to look at the job:**
 
@@ -438,10 +442,14 @@ These have run on the practice cutter or in the automated tests only.
 - An xTool MetalFab 800 W cutter on your network. You don't need one to draw, plan and practice
 - A Windows or Linux PC with Python 3.10 or newer and numpy
 - A current web browser
+- [Potrace](https://potrace.sourceforge.net/), if you want the smoothest tracing. Without it, SheetCut uses a simpler tracer of its own
+- Your own Gemini API key, only for **Make metal art**. The README says how to set it up
 
-On Windows, install Python and numpy, then double-click `SheetCut.cmd`. Or, in a terminal:
+New to it? The [quick start guide](quick-start.html) takes you from installing it to cutting a real part.
 
-    pip install numpy
+On Windows, install Python and the packages in `requirements.txt`, then double-click `SheetCut.cmd`. Or, in a terminal:
+
+    pip install -r requirements.txt
     python3 app/server.py
 
 Your browser opens the app at `http://localhost:8610`. Other PCs and phones on your network can open it at the address in its window. For this PC only:
@@ -459,6 +467,7 @@ The [user guide](user-guide.md) explains the rest. Close xTool Studio before con
 - **One machine.** It has been used on a single MetalFab with one firmware version. Yours may differ.
 - **One locked material.** You have to test anything else yourself.
 - **Cutting only.** No engraving, fills, photo engraving, barcodes or rotary.
+- **Metal art hasn't been cut yet.** The bridges and thin lines haven't been tried in metal.
 - **Pause hasn't been tried on the real cutter.** Neither has the phone page. Keep a hand near the machine's own stop the first time.
 - **No way back to an earlier sheet.** Its map stays in a file, but there's no menu to reopen it.
 - **One setting is for one shop.** The warning for too much air is fixed at 110 PSI.
