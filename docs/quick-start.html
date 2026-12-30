@@ -49,6 +49,14 @@ th,td{text-align:left;vertical-align:top;padding:9px 14px 9px 0;border-bottom:1p
 source .venv/bin/activate
 python3 -m pip install -r requirements.txt</code></pre>
 
+<h3>To trace pictures: Potrace</h3>
+<p><a href="https://potrace.sourceforge.net/#downloading">Potrace</a> is a free program that SheetCut runs separately. Without it, tracing uses a simpler tracer.</p>
+<ul>
+<li><b>Windows:</b> download the latest <code>win64.zip</code> and extract it. In the Start menu, open <b>Edit environment variables for your account</b>, pick <b>Path &gt; Edit &gt; New</b>, and paste the folder that has <code>potrace.exe</code> in it.</li>
+<li><b>Mac:</b> <code>brew install potrace</code></li>
+<li><b>Linux:</b> <code>sudo apt install potrace</code>, or your system's own package tool</li>
+</ul>
+
 <h2>2. Start it</h2>
 <p><b>Windows:</b> double-click <code>SheetCut.cmd</code>.</p>
 <p><b>Mac or Linux:</b> in SheetCut's folder, run:</p>

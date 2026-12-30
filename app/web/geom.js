@@ -250,6 +250,40 @@ function trace(grey, w, h, level, smooth=1, least=20) {
   }
   return out;
 }
+// Good starting settings for a picture, so nobody has to know about tracing. Gives back the grey with the shapes dark, its light evened out if that helps,
+// and the darkness and speck size to start from.
+function study(grey, w, h) {
+  const N=w*h, split=g=>{                          // the darkness that best parts dark from light, and how cleanly it does (1 is perfect)
+    const c=new Float64Array(256); for (const v of g) c[v]++;
+    let all=0, sq=0; for (let i=0;i<256;i++) {all+=i*c[i]; sq+=i*i*c[i]} const spread=sq/N-(all/N)**2; let n=0, sum=0, best=-1, level=128;
+    for (let i=0;i<255;i++) {n+=c[i]; sum+=i*c[i]; if (!n||n===N) continue; const a=sum/n, b=(all-sum)/(N-n), q=n*(N-n)/N/N*(b-a)**2; if (q>best+1e-9) {best=q; level=(a+b)/2}}
+    return {level:Math.min(250,Math.max(5,Math.round(level))), clean:spread>1?best/spread:0};
+  };
+  let g=grey, s=split(g), edge=0, of=0;            // what most of the border is made of is the background
+  for (let x=0;x<w;x++) {edge+=(g[x]<s.level)+(g[N-1-x]<s.level); of+=2} for (let y=0;y<h;y++) {edge+=(g[y*w]<s.level)+(g[y*w+w-1]<s.level); of+=2}
+  if (edge>of*.6) {g=g.map(v=>255-v); s=split(g)}
+  if (s.clean<.88) {                               // perhaps a photo of a drawing: measure how light the paper is all over, and even it out
+    const T=Math.max(8,Math.round(Math.max(w,h)/24)), W=Math.ceil(w/T), H=Math.ceil(h/T); const lit=new Float32Array(W*H), from=g; let p;
+    for (let j=0;j<H;j++) for (let i=0;i<W;i++) {const v=[]; for (let y=j*T;y<Math.min(h,j*T+T);y+=2) for (let x=i*T;x<Math.min(w,i*T+T);x+=2) v.push(g[y*w+x]); v.sort((a,b)=>a-b); lit[j*W+i]=v[Math.floor(v.length*.85)]}
+    const near=(r,f)=>{const o=new Float32Array(W*H); for (let j=0;j<H;j++) for (let i=0;i<W;i++) {const v=[]; for (let b=Math.max(0,j-r);b<=Math.min(H-1,j+r);b++) for (let a=Math.max(0,i-r);a<=Math.min(W-1,i+r);a++) v.push(p[b*W+a]); o[j*W+i]=f(v)} p=o};
+    for (const r of [2,5,9]) {                     // look further for paper when the shapes are big
+    p=lit; near(r,v=>Math.max(...v)); near(r,v=>v.reduce((a,b)=>a+b)/v.length);
+    const even=new Uint8Array(N); for (let y=0;y<h;y++) for (let x=0;x<w;x++) {
+      const u=Math.min(W-1,Math.max(0,(x+.5)/T-.5)), t=Math.min(H-1,Math.max(0,(y+.5)/T-.5)), i=Math.min(W-1,u|0), j=Math.min(H-1,t|0), i1=Math.min(W-1,i+1), j1=Math.min(H-1,j+1), a=u-i, b=t-j;
+      even[y*w+x]=Math.min(255,from[y*w+x]*240/Math.max(20,(p[j*W+i]*(1-a)+p[j*W+i1]*a)*(1-b)+(p[j1*W+i]*(1-a)+p[j1*W+i1]*a)*b))}
+    const e=split(even); if (e.clean>s.clean+.02) {g=even; s=e}}
+  }
+  // specks: the size of every separate blob and hole. Dust comes in crowds of tiny ones, so step over the crowds
+  const seen=new Uint8Array(N), stack=new Int32Array(N), sizes=[];
+  for (let k=0;k<N;k++) {if (seen[k]) continue; const d=g[k]<s.level; let top=0, n=0; stack[top++]=k; seen[k]=1;
+    while (top) {const i=stack[--top], x=i%w; n++; for (const j of [x?i-1:-1,x<w-1?i+1:-1,i-w,i+w]) if (j>=0&&j<N&&!seen[j]&&(g[j]<s.level)===d) {seen[j]=1; stack[top++]=j}} sizes.push(n)}
+  let least=Math.max(4,Math.round(N/160000)); const most=Math.max(60,N/4000), crowd=a=>sizes.filter(n=>n>=a&&n<2*a).length;
+  while (least<most&&crowd(least)>25) least=Math.round(least*1.5);
+  // would a slightly different darkness give another drawing? A clean edge moves less than a pixel; soft shading moves a lot
+  let lo=0, nl=0, hi=0, nh=0, dark=0, line=0, soft=0; for (const v of g) if (v<s.level) {lo+=v; nl++} else {hi+=v; nh++}
+  const band=.12*(hi/nh-lo/nl); for (let k=0;k<N;k++) {const d=g[k]<s.level; dark+=d; line+=(k%w&&d!==(g[k-1]<s.level))+(k>=w&&d!==(g[k-w]<s.level)); soft+=Math.abs(g[k]-s.level)<band}
+  return {grey:g, level:s.level, least, clean:s.clean, dark:dark/N, soft:soft/Math.max(1,line)};
+}
 // Fewer nodes: keep the shape within tol using as few curves as possible
 function simplify(p, tol) {return p.closed||p.n.length>2?fitLoose(flat(p,Math.min(.01,tol/3)),p.closed,tol):p}
 function fitLoose(pts, closed, tol) {
@@ -279,5 +313,5 @@ function parse(text) {
   const sum=()=>{let v=prod(); while (t[i]==='+'||t[i]==='-') {const o=t[i++], b=prod(); v=o==='+'?v+b:v-b} return v};
   const v=sum(); return i===t.length?v:NaN;
 }
-return {mul,inv,at,move,about,turn,node,mapPath,line,straight,segs,bez,box,joinBox,flat,ellipse,rect,polygon,star,spline,fit,fitLoose,simplify,nearest,split,insert,fillet,roundAll,reverse,join,trim,area,length,trace,parse,arcTo,unit};
+return {mul,inv,at,move,about,turn,node,mapPath,line,straight,segs,bez,box,joinBox,flat,ellipse,rect,polygon,star,spline,fit,fitLoose,simplify,nearest,split,insert,fillet,roundAll,reverse,join,trim,area,length,trace,study,parse,arcTo,unit};
 })();

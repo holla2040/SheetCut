@@ -258,11 +258,31 @@ const nudge=(x,y)=>sel.length&&transform(G.move(x,y));
 
 async function traceFile(f){
   const img=await createImageBitmap(f).catch(()=>null); if(!img) return say('bad',`${f.name} couldn't be read as a picture.`);
-  const k=Math.min(1,1600/Math.max(img.width,img.height)), w=Math.round(img.width*k), h=Math.round(img.height*k), c=el('canvas',{width:w,height:h}), g=c.getContext('2d',{willReadFrequently:true}); g.fillStyle='#fff'; g.fillRect(0,0,w,h); g.drawImage(img,0,0,w,h); const d=g.getImageData(0,0,w,h).data, grey=new Uint8Array(w*h); for(let i=0;i<w*h;i++) grey[i]=.299*d[4*i]+.587*d[4*i+1]+.114*d[4*i+2];
-  let lines=[]; const o={level:128,smooth:2,least:30,flip:false}, view1=el('canvas',{width:w,height:h,className:'wide'}), redo=()=>{const v=o.flip?grey.map(x=>255-x):grey; lines=G.trace(v,w,h,o.level,o.smooth,o.least); const q=view1.getContext('2d'); q.drawImage(c,0,0); q.fillStyle='#fffb'; q.fillRect(0,0,w,h); q.beginPath(); for(const l of lines){q.moveTo(...l[0]); for(const p of l) q.lineTo(...p); q.closePath()} q.fillStyle='#ff4d1a55'; q.fill('evenodd'); q.strokeStyle='#d1330a'; q.lineWidth=Math.max(1,w/500); q.stroke()}; redo(); let wait; const later=(k,num=true)=>v=>{o[k]=num?+v:v; clearTimeout(wait); wait=setTimeout(redo,120)};
-  const slide=(l,k,min,max)=>el('label',{},l,el('input',{type:'range',min,max,value:o[k],oninput:e=>later(k)(e.target.value)})), box=el('div',{className:'wide',style:'display:grid;gap:8px'},view1,slide('Darkness that counts as a shape','level',5,250),slide('Smoothing','smooth',0,12),slide('Ignore specks smaller than','least',4,1500),el('label',{className:'tick'},el('input',{type:'checkbox',onchange:e=>later('flip',false)(e.target.checked)}),'Trace the light parts instead'));
-  const r=await ask('Trace picture','The orange areas become shapes.',[{id:'w',label:'Width of the picture, mm',value:100}],[['Trace','ok'],['Cancel','']],box); clearTimeout(wait); if(!r||!(r.w>0)) return; redo(); if(!lines.length) return say('bad','Nothing was found. Try another darkness.');
-  const z=r.w/w, tol=Math.max(.02,.5*z), paths=lines.map(l=>G.fitLoose(l.map(p=>[p[0]*z,p[1]*z]),true,tol)); if(!jobName) jobName=f.name.replace(/\.\w+$/,''); toCut(); const s=pathShape(paths), b=boxOf(s), t=stockBox()||{x:0,y:0,w:BED,h:BED}; add([xf(s,G.move(t.x+t.w/2-b.x-b.w/2,t.y+t.h/2-b.y-b.h/2))]);
+  const k=Math.min(1,1600/Math.max(img.width,img.height)), w=Math.round(img.width*k), h=Math.round(img.height*k), c=el('canvas',{width:w,height:h}), g=c.getContext('2d',{willReadFrequently:true}); g.drawImage(img,0,0,w,h);
+  const d=g.getImageData(0,0,w,h).data, raw=new Uint8Array(w*h); let solid=0, light=0; for(let i=0;i<w*h;i++){const a=d[4*i+3], v=.299*d[4*i]+.587*d[4*i+1]+.114*d[4*i+2]; raw[i]=255+(v-255)*a/255; if(a>127){solid++; light+=v>200}}
+  if(solid<w*h*.98&&light>solid*.95) for(let i=0;i<w*h;i++) raw[i]=255-d[4*i+3];      // white art on a clear background: its shape is where it isn't clear
+  g.globalCompositeOperation='destination-over'; g.fillStyle='#fff'; g.fillRect(0,0,w,h);
+  const best=G.study(raw,w,h), grey=best.grey;
+  // Potrace draws the outlines if it's installed. Without it, the simpler tracer in geom.js does.
+  let found=[], mine=false, turn=0, wait; const o={level:best.level,smooth:1,least:best.least,flip:false}, view1=el('canvas',{width:w,height:h,className:'wide'});
+  const send=v=>{let t=''; for(let i=0;i<v.length;i+=32768) t+=String.fromCharCode(...v.subarray(i,i+32768)); return btoa(t)};
+  const redo=async()=>{
+    const me=++turn, v=o.flip?grey.map(x=>255-x):grey; let p;
+    if(!mine){const r=await call('/trace',{grey:send(v),w,h,level:o.level,smooth:o.smooth,least:o.least}); if(me!==turn) return; if(r.missing){mine=true; o.smooth=2} else p=r.paths}
+    if(mine) p=G.trace(v,w,h,o.level,o.smooth,o.least).map(l=>G.line(l,true));
+    found=p; const q=view1.getContext('2d'); q.drawImage(c,0,0); q.fillStyle='#fffb'; q.fillRect(0,0,w,h); q.beginPath();
+    for(const {n} of p){q.moveTo(n[0][0],n[0][1]); n.forEach((a,i)=>{const b=n[(i+1)%n.length]; q.bezierCurveTo(a[4],a[5],b[2],b[3],b[0],b[1])}); q.closePath()}
+    q.fillStyle='#ff4d1a55'; q.fill('evenodd'); q.strokeStyle='#d1330a'; q.lineWidth=Math.max(1,w/500); q.stroke();
+  };
+  try{await redo()}catch(e){return say('bad',e.message)}
+  // A clear picture is simply traced. The settings open only when the result can't be trusted: soft shading, or next to nothing found.
+  let r={w:100}; if(best.soft>.35||best.dark<.0005||!found.length){
+    const later=(k,num=true)=>v=>{o[k]=num?+v:v; clearTimeout(wait); wait=setTimeout(()=>redo().catch(e=>say('bad',e.message)),120)};
+    const slide=(l,k,min,max,step=1)=>el('label',{},l,el('input',{type:'range',min,max,step,value:o[k],oninput:e=>later(k)(e.target.value)})), box=el('div',{className:'wide',style:'display:grid;gap:8px'},view1,slide('Darkness that counts as a shape','level',5,250),mine?slide('Smoothing','smooth',0,12):slide('Smoothing','smooth',0,1.33,.01),slide('Ignore specks smaller than','least',4,1500),el('label',{className:'tick'},el('input',{type:'checkbox',onchange:e=>later('flip',false)(e.target.checked)}),'Trace the other parts instead'));
+    r=await ask('Trace picture','This picture is hard to trace, so check it first. The orange areas become shapes.'+(mine?' Potrace isn\'t installed, so this uses the simpler tracer. The README says how to get it.':''),[{id:'w',label:'Width of the picture, mm',value:100}],[['Trace','ok'],['Cancel','']],box); clearTimeout(wait); if(!r||!(r.w>0)) return; try{await redo()}catch(e){return say('bad',e.message)} if(!found.length) return say('bad','Nothing was found. Try another darkness.');
+  }
+  const z=r.w/w, tol=Math.max(.02,.5*z), paths=found.map(p=>mine?G.fitLoose(p.n.map(a=>[a[0]*z,a[1]*z]),true,tol):{closed:true,n:p.n.map(a=>a.map(v=>v*z))}); if(!jobName) jobName=f.name.replace(/\.\w+$/,''); toCut(); const s=pathShape(paths), b=boxOf(s), t=stockBox()||{x:0,y:0,w:BED,h:BED}; add([xf(s,G.move(t.x+t.w/2-b.x-b.w/2,t.y+t.h/2-b.y-b.h/2))]);
+  if(r.w===100&&!r.button) setTimeout(()=>say('ok',`Traced ${f.name}. The whole picture is 100 mm wide`),50);
 }
 
 const togg=k=>()=>{show[k]=!show[k]; draw(); menuState()};

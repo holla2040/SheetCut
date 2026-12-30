@@ -44,6 +44,13 @@ On a Mac or Linux, in a virtual environment. Run the `activate` line again in ea
     source .venv/bin/activate
     python3 -m pip install -r requirements.txt
 
+4. To trace pictures, get [Potrace](https://potrace.sourceforge.net/#downloading), a free program that SheetCut runs separately. Without it, tracing still works, but uses a simpler tracer.
+   - **Windows:** download the latest `win64.zip` and extract it. In the Start menu, open **Edit environment variables for your account**, pick **Path > Edit > New**, and paste the folder that has `potrace.exe` in it.
+   - **Mac:** `brew install potrace`
+   - **Linux:** `sudo apt install potrace`, or your system's own package tool.
+
+Start SheetCut again afterwards. Potrace has its own license, the GPL, and isn't part of SheetCut.
+
 ## Run it
 
     python3 app/server.py                     # any PC on the network can open it, no login
