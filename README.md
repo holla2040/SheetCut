@@ -16,7 +16,7 @@
 
 **It's real:** SheetCut went from an empty folder to clean parts, within about a tenth of a millimeter, in about a day. It's free and open source.
 
-![A used sheet in SheetCut, with new parts placed around the old holes](docs/images/main.jpg)
+![A used sheet in SheetCut, with its old holes marked in red and a new part placed beside them](docs/images/main.jpg)
 
 ## About
 

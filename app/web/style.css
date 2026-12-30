@@ -43,7 +43,7 @@ body:not(.lesson) #pMachine:not(.practice) #pPractice,#pMachine.practice #machin
 #manual{margin:8px 0 6px}#mDoing{font-weight:400;color:var(--accent)}#mConn{font-size:13px;font-weight:600;min-height:0;padding:3px 10px}#mConn.plain{background:none;border-color:transparent;color:var(--soft);font-weight:400;opacity:1;padding-right:0;cursor:default}#mConn.on{color:var(--ok,#4c4)}#machine .state{margin:0 0 6px;font-size:14px}#machine .state:empty{display:none}
 #pMachine .state{margin:0 0 6px;font-size:14px}#pMachine .state:empty{display:none}
 .pad{display:grid;grid-template-columns:repeat(4,1fr);grid-auto-rows:40px;gap:6px;margin-bottom:6px}.pad>*{padding:0;min-height:0}.pad select{text-align:center;text-align-last:center}
-.play{display:grid;grid-template-columns:1.6fr 1fr 1fr;gap:6px;height:44px;margin-bottom:8px;align-items:stretch}#pPlay{grid-template-columns:1.4fr 44px 1fr 1fr}#pPlay #pPress{width:44px;height:44px}.play button{padding:0;min-height:0}
+#mGas{width:100%;margin:0 0 8px}.play{display:grid;grid-template-columns:1.6fr 1fr 1fr;gap:6px;height:44px;margin-bottom:8px;align-items:stretch}#pPlay{grid-template-columns:1.4fr 44px 1fr 1fr}#pPlay #pPress{width:44px;height:44px}.play button{padding:0;min-height:0}
 :is(.pad,.play) svg{width:20px;height:20px;display:block;margin:auto;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linejoin:round;stroke-linecap:round}:is(.pad,.play) svg.solid{fill:currentColor}:is(#mZoom,#pZoom) svg{stroke:#39d0ff;stroke-width:2}
 .run{height:86px;margin-bottom:6px}.run dl{margin:0 0 8px}.run dd{font-variant-numeric:tabular-nums}.run progress{width:100%}
 body.lesson #pPlay{display:flex;height:auto;flex-wrap:wrap}body.lesson #pLoad{height:44px;flex:1}body.lesson #pPlay #pPress{width:104px;height:104px}

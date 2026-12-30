@@ -53,7 +53,6 @@ Added 2026-12-27, roughly in the order to do them.
 
 [shop-test.md](shop-test.md) was worked through on 2026-12-28, with overcut, tabs and canceling in the middle of a cut added later that day. Skipped, so still untested: closing the program itself with a job waiting, and losing the network during a cut.
 
-- [ ] **Retake the main screenshot** (`docs/images/main.jpg`), used in the README and the features list. It still shows the old Machine control panel, and it has to be taken on MetalFab. Then make the features PDF again.
 - [ ] **Test slow start on thicker metal.** It hasn't been cut yet. Pierce has: one oxygen square in 16ga on 2026-12-29.
 - [x] **Corner power** (built and cut on metal 2026-12-29, 16ga steel on oxygen at 60 mm/s). 60 % left the least dross at the corners and slots, 40 % also cut through, and 25 % left the corners and slots joined.
 - [ ] **Fine-tune the bed photo correction.** Seen at the machine on 2026-12-28: it works well but is still a little off. The fit left about 0.3 mm on average, 0.8 mm at worst,

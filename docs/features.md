@@ -11,9 +11,9 @@ It's for people who own this cutter, or are thinking about one, and want to plan
 
 All sizes are in mm, speeds in mm/s and air pressure in PSI.
 
-![The main screen: parts and the laser path in green, jogs in magenta, Keep out areas in red, and earlier cuts](images/main.jpg)
+![The main screen: a used sheet on the bed, Keep out areas in red, and a skull ready to cut in blue](images/main.jpg)
 
-*A used sheet on the real machine. Blue and green are the parts and the laser path, magenta the jogs between cuts, red the Keep out areas. The six black squares with rings are earlier cuts.*
+*A used 16ga sheet on the real machine. SheetCut found the old holes in the bed snapshot and marked them in red as Keep out areas. The skull in blue is the new part, with the laser path hidden. Check first is there because some jogs can't go round pieces that are cut loose.*
 
 ## Contents
 
