@@ -7,7 +7,7 @@ The app is `SheetCut.cmd` on Windows, or `app/server.py` on Linux; see `docs/use
 **Added later that evening:** the laser path and lead-ins drawn over the drawing, cloned layers (since 2026-12-28 with their shapes, on a right-click), locked materials, and use from other PCs on the network.
 **Added after LightBurn's:** an MCP server, so an AI assistant can work on the open drawing. It has no tool for the cutter or the sheets, and must not get one.
 **Built 2026-12-28:** steps 3 to 6 below: connect, load, snapshots, sheets, history and test pieces.
-**Tried on the real cutter the same day:** steps 3 to 5, on 22ga steel. The results are in [shop-test.md](shop-test.md). 18ga steel on air and 16ga steel on oxygen were tuned on 2026-12-29. Their test pieces were drawn by hand, so the built-in test-piece sets of step 6 still haven't been tried.
+**Tried on the real cutter the same day:** steps 3 to 5, on 22ga steel. The results are in [shop-test.md](shop-test.md). 18ga steel on air and 16ga steel on oxygen were tuned on 2026-12-29, and 14ga steel on oxygen on 2026-12-30. Their test pieces were drawn by hand, so the built-in test-piece sets of step 6 still haven't been tried.
 
 ## To do
 
@@ -53,7 +53,7 @@ Added 2026-12-27, roughly in the order to do them.
 
 [shop-test.md](shop-test.md) was worked through on 2026-12-28, with overcut, tabs and canceling in the middle of a cut added later that day. Skipped, so still untested: closing the program itself with a job waiting, and losing the network during a cut.
 
-- [ ] **Test slow start on thicker metal.** It hasn't been cut yet. Pierce has: one oxygen square in 16ga on 2026-12-29.
+- [ ] **Test slow start on thicker metal.** It hasn't been cut yet. Pierce has: on oxygen, in 16ga on 2026-12-29 and 14ga on 2026-12-30.
 - [x] **Corner power** (built and cut on metal 2026-12-29, 16ga steel on oxygen at 60 mm/s). 60 % left the least dross at the corners and slots, 40 % also cut through, and 25 % left the corners and slots joined.
 - [ ] **Fine-tune the bed photo correction.** Seen at the machine on 2026-12-28: it works well but is still a little off. The fit left about 0.3 mm on average, 0.8 mm at worst,
   and only used holes at X 276 to 608, Y 210 to 503. Holes over the rest of the bed would improve it. The values are in `jobs/camera.json`.

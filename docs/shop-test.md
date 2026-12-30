@@ -121,6 +121,24 @@ Speed, focus, height, gas and pierce started from xTool's row for 2 mm steel.
 - **Pressure** read about 10 to 11 PSI with the valve closed, and about 7 with it open.
 - The beam's centering in the DL nozzle wasn't checked.
 
+## 14ga steel, tuned 2026-12-30
+
+Measured at 0.079in (2.00mm). **Oxygen**, 8.7 PSI wanted, DL 1 mm nozzle with the 20 mm extension tube, height 0.6 mm, 100 % power, 4 mm lead-in.
+
+| Speed | Focus | Corner power | Kerf | Pierce |
+|---|---|---|---|---|
+| **60 mm/s** | **-6** | **60 %** | **0.35 mm** | 300 ms at 6 mm, 100 %, 55 % duty, 500 Hz, then 200 ms wait |
+
+Started from xTool's row for 2 mm steel, with corner power and kerf from 16ga. Every piece was a 28 mm square with a 12.7 mm hole, cut from flat-topped scraps with folded sides.
+
+- **Speed,** at focus -5: 60 mm/s was mostly clean, with a few specks that came off with a fingernail. 50 left a rough, uneven edge. 70 didn't cut through.
+- **Focus,** at 60 mm/s: -6 was cleanest, smooth over the whole edge. -4 and -5 were not as good. -7 wasn't tried.
+- **Speed again,** at focus -6 with plain squares: 60 beat 55 and 65. The little dross at the corners comes right off with a scraper.
+- **Corner power** stayed at 60 %. Other values weren't tried.
+- **Marks skew the test.** Slots cut in the edge to tell pieces apart collected dross, and so did single-line slits. Cut plain squares one at a time and write the setting on each.
+- **Size:** the 28 mm square measured 27.92 mm and its 12.7 mm hole 12.6 mm. The outside alone gives a kerf of 0.43 mm and the hole 0.25 mm. They average 0.34, so 0.35 stayed.
+- **Pressure** read 8.1 to 11 PSI during the cuts.
+
 ## Leave for another day
 
 Slow start (it needs thicker metal and a new material), test-piece sets, and the tutorial.

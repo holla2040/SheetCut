@@ -204,6 +204,7 @@ Four kinds of layer are never cut:
 
 - **18ga steel with air has been tuned** on the same machine. It isn't built in, so save it as your own: 70 mm/s, 100 %, height 0.3 mm, kerf 0.11 mm, focus -2, 100 PSI, ordinary 2 mm nozzle.
 - **16ga steel with oxygen has been tuned** too: [the numbers](shop-test.md#16ga-steel-tuned-2026-12-29).
+- **14ga steel with oxygen has been tuned** as well: [the numbers](shop-test.md#14ga-steel-tuned-2026-12-30).
 - A second built-in entry has xTool Studio's own 22ga settings. It isn't locked.
 - A locked material can't be changed or deleted in the app. **Copy to change** makes one you can experiment with.
 - When your own material cuts well, **Lock settings** locks it for good.
@@ -422,6 +423,8 @@ All of this was on one machine with air, on 22ga steel unless it says otherwise.
 
 **Cut on 2026-12-29:** a second gauge, 18ga steel, [tuned from start to finish](shop-test.md#18ga-steel-tuned-2026-12-29). A 25.40 x 47.00 mm coupon measured 25.38 x 47.01 mm. Then a third, [16ga steel on oxygen](shop-test.md#16ga-steel-tuned-2026-12-29): a 28 x 50 mm sample measured 28.03 x 49.91 mm.
 
+**Cut on 2026-12-30:** a fourth gauge, [14ga steel on oxygen](shop-test.md#14ga-steel-tuned-2026-12-30). A 28 mm square measured 27.92 mm.
+
 **Also worked on the real machine:** connecting, status, jogging, parking, homing, bed snapshots, live view, close-up, height sensor calibration, loading, canceling a waiting job or one in the middle of a cut, taking a waiting job off when the browser is closed, and recording cuts on the map. It also refused to jog with the lid open, and to load with the wrong air pressure or on metal already cut.
 
 **Finding holes works, but needs checking.** It can miss holes under the reflection of the lights and mark places that aren't holes.
@@ -430,7 +433,7 @@ All of this was on one machine with air, on 22ga steel unless it says otherwise.
 
 **Not proven on the real machine:**
 
-- Slow start, which needs thicker metal, and any metal other than 22ga, 18ga and 16ga steel
+- Slow start, which needs thicker metal, and any metal other than 22ga, 18ga, 16ga and 14ga steel
 - Test-piece sets
 - Picking up a job after a dropped connection
 - Taking a waiting job off when the SheetCut program itself is closed, not just the browser

@@ -24,7 +24,7 @@ A drawing and job-planning app for the xTool MetalFab 800 W laser cutter, with t
 Unofficial, and not supported by xTool.
 
 **Nothing here can start a cut: that takes the button on the machine.** The app has a practice cutter that runs on the same PC. It can also connect to the
-real one to load a job, move the head and take snapshots, from this PC, another one or your phone, with no login. It was tried on the real machine on 2026-12-28 and 29, on 22ga, 18ga and 16ga steel only: [the results](docs/shop-test.md).
+real one to load a job, move the head and take snapshots, from this PC, another one or your phone, with no login. It was tried on the real machine from 2026-12-28 to 30, on 22ga, 18ga, 16ga and 14ga steel only: [the results](docs/shop-test.md).
 
 ## Install it
 

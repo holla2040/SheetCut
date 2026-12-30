@@ -125,7 +125,7 @@ The map belongs to the sheet on the bed: its outline, its snapshot and every cut
 
 **Shared cut lines:** straight sides exactly one kerf apart are cut once. Tick **Share cut lines** in **Fit on stock** (copies of one part) or in Grid of copies, or select a few parts and use **Arrange > Butt up to share cut lines**. Tabs can't be used on those parts. Cut on metal on 2026-12-28: four 25 mm squares came out whole and clean, within 0.05 mm.
 
-**Pierce and slow start** are for thicker metal, under Cut settings. They belong to the material, so they can't be changed on a locked one. Pierce has been cut on 16ga steel. **Slow start hasn't been cut on metal yet.**
+**Pierce and slow start** are for thicker metal, under Cut settings. They belong to the material, so they can't be changed on a locked one. Pierce has been cut on 16ga and 14ga steel. **Slow start hasn't been cut on metal yet.**
 
 **Corner power** is under Cut settings, More settings. The head has to slow down at a sharp corner, and at full power that spot gets too hot and leaves dross. This turns the laser down just before the corner and back up just after it. It also turns it down at the very end of a cut. 0 is off. Too low, and the corner may not cut through. It belongs to the material, so it can't be changed on a locked one. On 16ga steel with oxygen, 60 % was best and 25 % didn't cut through.
 
@@ -154,7 +154,7 @@ The map belongs to the sheet on the bed: its outline, its snapshot and every cut
 
 **Locked materials can't be changed:** speed, power, height, kerf, pierce, slow start, corner power, focus, air and nozzle. To experiment, press **Copy to change**. Once your own material cuts well, **Lock settings** locks it too, for good. Lead-in, overcut, start and tabs can still differ by layer.
 
-**Metals:** 22ga steel with air comes tested and locked. Other materials say "Not locked yet" until you test and lock them. 18ga and 16ga steel have been tuned too: the numbers for [18ga](shop-test.md#18ga-steel-tuned-2026-12-29) and [16ga](shop-test.md#16ga-steel-tuned-2026-12-29).
+**Metals:** 22ga steel with air comes tested and locked. Other materials say "Not locked yet" until you test and lock them. 18ga, 16ga and 14ga steel have been tuned too: the numbers for [18ga](shop-test.md#18ga-steel-tuned-2026-12-29), [16ga](shop-test.md#16ga-steel-tuned-2026-12-29) and [14ga](shop-test.md#14ga-steel-tuned-2026-12-30).
 
 **Material names** give the gauge, the thickness in inches and mm, and the gas: "18ga steel (0.047in / 1.19mm), air". So you can measure a sheet and pick the match. Name your own the same way, with no space before a unit.
 
@@ -171,7 +171,7 @@ The map belongs to the sheet on the bed: its outline, its snapshot and every cut
 
 ## Good to know
 
-- **What has been cut:** 22ga, 18ga and 16ga steel. On 22ga, a 30 mm square with a 10 mm hole measured 29.92 × 29.97 mm and 9.95 mm.
+- **What has been cut:** 22ga, 18ga, 16ga and 14ga steel. On 22ga, a 30 mm square with a 10 mm hole measured 29.92 × 29.97 mm and 9.95 mm.
 - **If the sheet has moved,** the old cuts on the map are in the wrong place. Use **Find the holes in the sheet** again.
 - **A new copy of SheetCut** starts with a blank sheet the size of the bed. **File > New** finds the real one.
 - **The outline is off?** click the lock on the **Sheet** layer and drag the corners of the dark blue line, or a whole edge. Every change is kept as you go. Click the lock again when you're done.
