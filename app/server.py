@@ -31,6 +31,7 @@ import fonts  # noqa: E402
 import machine  # noqa: E402
 import phone  # noqa: E402
 import planner  # noqa: E402
+import notan  # noqa: E402
 import potrace  # noqa: E402
 import practice  # noqa: E402
 import qr  # noqa: E402
@@ -525,6 +526,8 @@ class Handler(BaseHTTPRequestHandler):
                 r = dict(doc=json.loads(f.read_text(encoding="utf8")))
             elif self.path == "/trace":
                 r = potrace.trace(q)
+            elif self.path == "/notan":
+                r = notan.redraw(q)
             elif self.path == "/nest":
                 r = do_nest(q, self.bed)
             elif self.path == "/practice":

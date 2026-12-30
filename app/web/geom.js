@@ -284,6 +284,29 @@ function study(grey, w, h) {
   const band=.12*(hi/nh-lo/nl); for (let k=0;k<N;k++) {const d=g[k]<s.level; dark+=d; line+=(k%w&&d!==(g[k-1]<s.level))+(k>=w&&d!==(g[k-w]<s.level)); soft+=Math.abs(g[k]-s.level)<band}
   return {grey:g, level:s.level, least, clean:s.clean, dark:dark/N, soft:soft/Math.max(1,line)};
 }
+// The separate dark pieces of a picture, biggest first: {of: which piece each pixel is in, from 1, or 0, pieces: [{id, n, at}]}
+function blobs(dark, w, h) {
+  const N=w*h, of=new Int32Array(N), stack=new Int32Array(N), pieces=[];
+  for (let k=0;k<N;k++) {if (of[k]||!dark[k]) continue; const id=pieces.length+1; let top=0, n=0; stack[top++]=k; of[k]=id;
+    while (top) {const i=stack[--top], x=i%w; n++; for (const j of [x?i-1:-1,x<w-1?i+1:-1,i-w,i+w]) if (j>=0&&j<N&&!of[j]&&dark[j]) {of[j]=id; stack[top++]=j}} pieces.push({id,n,at:k})}
+  return {of, pieces:pieces.sort((a,b)=>b.n-a.n)};
+}
+// Lines that tie all the pieces into one, by the easiest ways across. cost says how much each cell of a grid q pixels wide costs to cross.
+function ties(of, w, h, cost, q) {
+  const W=Math.ceil(w/q), H=Math.ceil(h/q), N=W*H, own=new Int32Array(N), spot=new Int32Array(N), far=new Float64Array(N).fill(Infinity), back=new Int32Array(N).fill(-1);
+  for (let i=0;i<w*h;i++) if (of[i]) {const c=((i/w|0)/q|0)*W+((i%w)/q|0); if (!own[c]) {own[c]=of[i]; spot[c]=i}}
+  const heap=[], up=(d,i)=>{let k=heap.length; heap.push([d,i]); while (k) {const p=k-1>>1; if (heap[p][0]<=d) break; heap[k]=heap[p]; k=p} heap[k]=[d,i]};
+  const down=()=>{const out=heap[0], e=heap.pop(); if (heap.length) {let k=0; for (;;) {let c=2*k+1; if (c>=heap.length) break; if (c+1<heap.length&&heap[c+1][0]<heap[c][0]) c++; if (heap[c][0]>=e[0]) break; heap[k]=heap[c]; k=c} heap[k]=e} return out};
+  const near=i=>{const x=i%W, y=i/W|0, o=[]; for (let b=-1;b<2;b++) for (let a=-1;a<2;a++) if ((a||b)&&x+a>=0&&x+a<W&&y+b>=0&&y+b<H) o.push([i+b*W+a,Math.hypot(a,b)]); return o};
+  for (let i=0;i<N;i++) if (own[i]) {far[i]=0; up(0,i)}
+  while (heap.length) {const [d,i]=down(); if (d>far[i]) continue; for (const [j,l] of near(i)) {const e=d+l*(cost[i]+cost[j])/2; if (e<far[j]) {far[j]=e; own[j]=own[i]; back[j]=i; up(e,j)}}}
+  const best=new Map(); for (let i=0;i<N;i++) for (const [j,l] of near(i)) if (j>i&&own[i]!==own[j]) {const k=Math.min(own[i],own[j])+' '+Math.max(own[i],own[j]), e=far[i]+far[j]+l*(cost[i]+cost[j])/2; if (!(best.get(k)?.[0]<=e)) best.set(k,[e,i,j])}
+  const root=new Map(), find=i=>{while (root.has(i)) i=root.get(i); return i}, out=[];
+  for (const [,i,j] of [...best.values()].sort((a,b)=>a[0]-b[0])) {const a=find(own[i]), b=find(own[j]); if (a===b) continue; root.set(a,b);
+    const walk=s=>{const p=[]; for (;back[s]>=0;s=back[s]) p.push([(s%W+.5)*q,((s/W|0)+.5)*q]); p.push([spot[s]%w+.5,(spot[s]/w|0)+.5]); return p}, p=[...walk(i).reverse(),...walk(j)];
+    out.push(p.map((v,k)=>{if (!k||k===p.length-1) return v; const s=p.slice(Math.max(0,k-4),k+5); return [0,1].map(c=>s.reduce((t,u)=>t+u[c],0)/s.length)}))}
+  return out;
+}
 // Fewer nodes: keep the shape within tol using as few curves as possible
 function simplify(p, tol) {return p.closed||p.n.length>2?fitLoose(flat(p,Math.min(.01,tol/3)),p.closed,tol):p}
 function fitLoose(pts, closed, tol) {
@@ -313,5 +336,5 @@ function parse(text) {
   const sum=()=>{let v=prod(); while (t[i]==='+'||t[i]==='-') {const o=t[i++], b=prod(); v=o==='+'?v+b:v-b} return v};
   const v=sum(); return i===t.length?v:NaN;
 }
-return {mul,inv,at,move,about,turn,node,mapPath,line,straight,segs,bez,box,joinBox,flat,ellipse,rect,polygon,star,spline,fit,fitLoose,simplify,nearest,split,insert,fillet,roundAll,reverse,join,trim,area,length,trace,study,parse,arcTo,unit};
+return {mul,inv,at,move,about,turn,node,mapPath,line,straight,segs,bez,box,joinBox,flat,ellipse,rect,polygon,star,spline,fit,fitLoose,simplify,nearest,split,insert,fillet,roundAll,reverse,join,trim,area,length,trace,study,blobs,ties,parse,arcTo,unit};
 })();

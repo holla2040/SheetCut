@@ -256,7 +256,26 @@ const paste=()=>{if(!clip) return; const d=5; clip=clip.map(s=>xf(s,G.move(d,d))
 const breakUp=()=>{if(!need(1)) return; const p=picked(); swap(p,p.flatMap(s=>toPath(s).geo.paths.map(q=>pathShape([q],{layer:s.layer,side:s.side}))))};
 const nudge=(x,y)=>sel.length&&transform(G.move(x,y));
 
-async function traceFile(f){
+// A photo becomes art that can be cut: Gemini redraws it, and SheetCut ties the loose pieces together.
+async function metalArt(name,photo){
+  const src=el('img',{src:photo}); await src.decode().catch(()=>{});
+  for(;;){
+    say('','Gemini is redrawing the photo. This can take a minute or two…'); let img;
+    try{const r=await call('/notan',{picture:photo}); if(r.missing) return say('bad','Make metal art needs your own Gemini API key. The README says how to set it up.'); img=el('img',{src:r.picture}); await img.decode(); say('','')}catch(e){return say('bad',e.message||'Gemini\'s picture couldn\'t be read.')}
+    const k=Math.min(1,1600/Math.max(img.naturalWidth,img.naturalHeight)), w=Math.round(img.naturalWidth*k), h=Math.round(img.naturalHeight*k), q=4, W=Math.ceil(w/q), H=Math.ceil(h/q);
+    const paint=(i,w,h,blur='none')=>{const c=el('canvas',{width:w,height:h}), g=c.getContext('2d',{willReadFrequently:true}); g.filter=blur; g.drawImage(i,0,0,w,h); return g.getImageData(0,0,w,h).data}, d=paint(img,w,h), fine=paint(src,W,H,'blur(1px)'), wide=paint(src,W,H,'blur(3px)'), lum=(d,i)=>(d[4*i]+d[4*i+1]+d[4*i+2])/765;
+    // a bridge looks natural where the photo is dark or has a crease, so those are the easy ways across
+    const cost=Float32Array.from({length:W*H},(_,i)=>{const v=lum(fine,i); return .1+.9*v**2*(1-.8*Math.min(1,Math.max(0,(lum(wide,i)-v)/.08)))});
+    // least and the bridges are real sizes, so they depend on how wide it will be cut
+    const draw=(mm,ink)=>{const z=w/mm, c=el('canvas',{width:w,height:h,className:'wide'}), g=c.getContext('2d',{willReadFrequently:true}), dark=Uint8Array.from({length:w*h},(_,i)=>lum(d,i)<.5), {of,pieces}=G.blobs(dark,w,h), gone=new Set(pieces.slice(1).filter(p=>p.n<4*z*z).map(p=>p.id)), px=g.createImageData(w,h);
+      for(let i=0;i<w*h;i++){if(gone.has(of[i])) of[i]=0; px.data.fill(of[i]?0:255,4*i,4*i+3); px.data[4*i+3]=255} g.putImageData(px,0,0);
+      const lines=pieces.length-gone.size>1?G.ties(of,w,h,cost,q):[]; g.lineWidth=Math.max(3,1.5*z); g.lineCap=g.lineJoin='round'; g.strokeStyle=ink; for(const l of lines){g.beginPath(); l.forEach(p=>g.lineTo(...p)); g.stroke()} return {c,n:lines.length}};
+    const seen=draw(400,'#1a6dff'), r=await ask('Metal art',`Black is the metal that stays. ${seen.n?`SheetCut added the bridge${seen.n>1?'s':''} in blue, so nothing falls out.`:'It\'s all one piece, so nothing falls out.'} Redraw is another paid call to Gemini.`,[{id:'w',label:'Width of the picture, mm',value:400}],[['Use it','ok'],['Redraw','again'],['Cancel','']],seen.c);
+    if(!r) return; if(r.button==='again') continue; if(!(r.w>0)) return say('bad','The width has to be more than 0.');
+    const last=draw(r.w,'#000').c; return traceFile(new File([await new Promise(f=>last.toBlob(f))],name),{w:r.w,least:4*(w/r.w)**2});
+  }
+}
+async function traceFile(f,art){
   const img=await createImageBitmap(f).catch(()=>null); if(!img) return say('bad',`${f.name} couldn't be read as a picture.`);
   const k=Math.min(1,1600/Math.max(img.width,img.height)), w=Math.round(img.width*k), h=Math.round(img.height*k), c=el('canvas',{width:w,height:h}), g=c.getContext('2d',{willReadFrequently:true}); g.drawImage(img,0,0,w,h);
   const d=g.getImageData(0,0,w,h).data, raw=new Uint8Array(w*h); let solid=0, light=0; for(let i=0;i<w*h;i++){const a=d[4*i+3], v=.299*d[4*i]+.587*d[4*i+1]+.114*d[4*i+2]; raw[i]=255+(v-255)*a/255; if(a>127){solid++; light+=v>200}}
@@ -276,13 +295,14 @@ async function traceFile(f){
   };
   try{await redo()}catch(e){return say('bad',e.message)}
   // A clear picture is simply traced. The settings open only when the result can't be trusted: soft shading, or next to nothing found.
-  let r={w:100}; if(best.soft>.35||best.dark<.0005||!found.length){
+  if(art){o.least=art.least; try{await redo()}catch(e){return say('bad',e.message)}}
+  let r={w:art?art.w:100}; if(art?!found.length:best.soft>.35||best.dark<.0005||!found.length){
     const later=(k,num=true)=>v=>{o[k]=num?+v:v; clearTimeout(wait); wait=setTimeout(()=>redo().catch(e=>say('bad',e.message)),120)};
     const slide=(l,k,min,max,step=1)=>el('label',{},l,el('input',{type:'range',min,max,step,value:o[k],oninput:e=>later(k)(e.target.value)})), box=el('div',{className:'wide',style:'display:grid;gap:8px'},view1,slide('Darkness that counts as a shape','level',5,250),mine?slide('Smoothing','smooth',0,12):slide('Smoothing','smooth',0,1.33,.01),slide('Ignore specks smaller than','least',4,1500),el('label',{className:'tick'},el('input',{type:'checkbox',onchange:e=>later('flip',false)(e.target.checked)}),'Trace the other parts instead'));
-    r=await ask('Trace picture','This picture is hard to trace, so check it first. The orange areas become shapes.'+(mine?' Potrace isn\'t installed, so this uses the simpler tracer. The README says how to get it.':''),[{id:'w',label:'Width of the picture, mm',value:100}],[['Trace','ok'],['Cancel','']],box); clearTimeout(wait); if(!r||!(r.w>0)) return; try{await redo()}catch(e){return say('bad',e.message)} if(!found.length) return say('bad','Nothing was found. Try another darkness.');
+    r=await ask('Trace picture','This picture is hard to trace, so check it first. The orange areas become shapes. For a photo, Make metal art redraws it for cutting: it sends the photo to Google\'s Gemini, as a paid call on your own key.'+(mine?' Potrace isn\'t installed, so this uses the simpler tracer. The README says how to get it.':''),[{id:'w',label:'Width of the picture, mm',value:100}],[['Trace','ok'],['Make metal art','art'],['Cancel','']],box); clearTimeout(wait); if(r?.button==='art') return metalArt(f.name.replace(/\.\w+$/,'')+'.png',c.toDataURL('image/jpeg',.92)); if(!r||!(r.w>0)) return; try{await redo()}catch(e){return say('bad',e.message)} if(!found.length) return say('bad','Nothing was found. Try another darkness.');
   }
   const z=r.w/w, tol=Math.max(.02,.5*z), paths=found.map(p=>mine?G.fitLoose(p.n.map(a=>[a[0]*z,a[1]*z]),true,tol):{closed:true,n:p.n.map(a=>a.map(v=>v*z))}); if(!jobName) jobName=f.name.replace(/\.\w+$/,''); toCut(); const s=pathShape(paths), b=boxOf(s), t=stockBox()||{x:0,y:0,w:BED,h:BED}; add([xf(s,G.move(t.x+t.w/2-b.x-b.w/2,t.y+t.h/2-b.y-b.h/2))]);
-  if(r.w===100&&!r.button) setTimeout(()=>say('ok',`Traced ${f.name}. The whole picture is 100 mm wide`),50);
+  if(!r.button) setTimeout(()=>say('ok',`Traced ${f.name}. The whole picture is ${r.w} mm wide`),50);
 }
 
 const togg=k=>()=>{show[k]=!show[k]; draw(); menuState()};

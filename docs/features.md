@@ -64,6 +64,7 @@ The work area is the 610 x 610 mm bed, seen from above, with a mm grid. X runs l
 - **Snapping.** Shapes snap to corners, middles, centers and ends of other shapes, or to a 1, 5 or 10 mm grid. Alt ignores snapping for one move.
 - **Alignment guides** show when a shape you're moving lines up with its neighbors.
 - **Trace a picture.** Drop in a PNG, JPG, WebP or BMP and it's traced by itself, with the whole picture 100 mm wide. SheetCut works out the darkness, evens out shadows, ignores specks, and tells light art on a dark background from dark on light. Only when a picture is hard to trace, such as a shaded photo, do the settings open, with a preview.
+- **Turn a photo into metal art.** Drop in a photo and choose **Make metal art**. Google's Gemini redraws it as flat black and white shapes, SheetCut ties loose pieces together with thin bridges, and the art is traced onto the sheet. It needs [your own Gemini API key](../README.md#photos-to-metal-art), and each redraw is a paid call.
 - **Tips.** Point at the **?** at the top left of the work area, or press **?**. It shows tips for the tool you're using, and what each line color means.
 
 ![Tips behind the question mark](images/tips.jpg)

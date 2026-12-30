@@ -51,6 +51,20 @@ On a Mac or Linux, in a virtual environment. Run the `activate` line again in ea
 
 Start SheetCut again afterwards. Potrace has its own license, the GPL, and isn't part of SheetCut.
 
+## Photos to metal art
+
+**To use this, you have to provide your own Gemini API key.** Everything else in SheetCut works without one.
+
+Drop a photo on the sheet and choose **Make metal art**. Google's Gemini redraws it in Notan style, flat black and white shapes, and SheetCut adds thin bridges so nothing falls out. Each redraw sends the picture to Google and is a paid call on your key. Anyone who can open your SheetCut can use it, so start it with `--host 127.0.0.1` if you don't want that.
+
+1. Get a key from [Google AI Studio](https://aistudio.google.com/apikey), with billing turned on.
+2. Save it as `GEMINI_API_KEY`:
+   - **Windows:** in the Start menu, open **Edit environment variables for your account**, press **New**, and enter `GEMINI_API_KEY` and your key.
+   - **Mac or Linux:** add `export GEMINI_API_KEY=your-key` to your shell's startup file, such as `~/.zshrc` or `~/.bashrc`.
+3. Start SheetCut again. In a terminal, open a new one first.
+
+The method is [NeedItMakeIt](https://www.youtube.com/@NeedItMakeIt)'s, from [this video](https://www.youtube.com/watch?v=OXh7r_nBAEA), by way of [notan-cut](https://github.com/holla2040/notan-cut).
+
 ## Run it
 
     python3 app/server.py                     # any PC on the network can open it, no login
