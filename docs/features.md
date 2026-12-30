@@ -202,9 +202,11 @@ Four kinds of layer are never cut:
   |---|---|---|---|---|---|---|---|
   | 120 mm/s | 100 % | 0.3 mm | 0.084 mm | 1 mm, corner start | -3 | 100 PSI | ordinary 2 mm |
 
-- **18ga steel with air has been tuned** on the same machine. It isn't built in, so save it as your own: 70 mm/s, 100 %, height 0.3 mm, kerf 0.11 mm, focus -2, 100 PSI, ordinary 2 mm nozzle.
+- **18ga steel with air has been tuned** on the same machine. Its numbers: 70 mm/s, 100 %, height 0.3 mm, kerf 0.11 mm, focus -2, 100 PSI, ordinary 2 mm nozzle.
 - **16ga steel with oxygen has been tuned** too: [the numbers](shop-test.md#16ga-steel-tuned-2026-12-29).
 - **14ga and 11ga steel with oxygen have been tuned** as well: the numbers for [14ga](shop-test.md#14ga-steel-tuned-2026-12-30) and [11ga](shop-test.md#11ga-steel-tuned-2026-12-30).
+- **8 mm (5/16) steel with oxygen cuts through** with xTool's settings and a kerf of 0.7 mm, picked from one measured piece.
+- All the tuned ones are in `jobs/materials.json`, which is kept in git with their notes.
 - A second built-in entry has xTool Studio's own 22ga settings. It isn't locked.
 - A locked material can't be changed or deleted in the app. **Copy to change** makes one you can experiment with.
 - Every material has a **Notes** box, for what you saw when you cut it. It's saved as you type, and a locked material can have notes too.

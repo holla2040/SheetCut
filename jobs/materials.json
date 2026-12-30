@@ -1,0 +1,142 @@
+{
+ "own-18-ga-steel-air": {
+  "title": "18ga steel (0.047in / 1.19mm), air",
+  "tested": true,
+  "source": "your test cuts, locked on 2026-12-29",
+  "manual": {
+   "gas": "air",
+   "psi": 100.0,
+   "focus": -2.0,
+   "nozzle": "ordinary 2 mm"
+  },
+  "speed": 70,
+  "power": 100,
+  "height": 0.3,
+  "kerf": 0.11,
+  "lead": 1,
+  "start": "corner",
+  "builtin": false
+ },
+ "own-16ga-steel-0-0585in-1-49mm-oxygen": {
+  "title": "16ga steel (0.0585in / 1.49mm), oxygen",
+  "tested": true,
+  "source": "your test cuts, locked on 2026-12-29",
+  "manual": {
+   "gas": "oxygen",
+   "psi": 8.7,
+   "focus": -5.0,
+   "nozzle": "DL 1 mm + 20 mm tube"
+  },
+  "speed": 60,
+  "power": 100,
+  "height": 0.6,
+  "kerf": 0.35,
+  "lead": 4,
+  "start": "corner",
+  "pierces": [
+   [
+    100,
+    300,
+    6,
+    55,
+    500,
+    200
+   ]
+  ],
+  "corner_power": 60,
+  "builtin": false
+ },
+ "own-14ga-steel-0-079in-2-00mm-oxygen": {
+  "title": "14ga steel (0.079in / 2.00mm), oxygen",
+  "tested": true,
+  "source": "your test cuts, locked on 2026-12-30",
+  "manual": {
+   "gas": "oxygen",
+   "psi": 8.7,
+   "focus": -6.0,
+   "nozzle": "DL 1 mm + 20 mm tube"
+  },
+  "speed": 60,
+  "power": 100,
+  "height": 0.6,
+  "kerf": 0.35,
+  "lead": 4,
+  "start": "corner",
+  "pierces": [
+   [
+    100,
+    300,
+    6,
+    55,
+    500,
+    200
+   ]
+  ],
+  "corner_power": 60,
+  "builtin": false
+ },
+ "own-11ga-steel-0-118in-3-00mm-oxygen": {
+  "title": "11ga steel (0.118in / 3.00mm), oxygen",
+  "tested": true,
+  "source": "your test cuts, locked on 2026-12-30",
+  "manual": {
+   "gas": "oxygen",
+   "psi": 5,
+   "focus": -5.0,
+   "nozzle": "DL 1 mm + 20 mm tube"
+  },
+  "speed": 35,
+  "power": 100,
+  "height": 0.7,
+  "kerf": 0.41,
+  "lead": 4,
+  "start": "corner",
+  "pierces": [
+   [
+    100,
+    800,
+    6,
+    80,
+    3000,
+    200
+   ]
+  ],
+  "corner_power": 60,
+  "builtin": false
+ },
+ "own-5-16-steel-0-307in-7-80mm-oxygen": {
+  "title": "5/16 steel (0.307in / 7.80mm), oxygen",
+  "tested": true,
+  "source": "xTool's row for 8 mm carbon steel at 800 W, cut on 2026-12-30, kerf chosen between the outside and the hole of that piece",
+  "manual": {
+   "gas": "oxygen",
+   "psi": 8.7,
+   "focus": -7.0,
+   "nozzle": "DL 1.2 mm + 20 mm tube"
+  },
+  "speed": 10,
+  "power": 100,
+  "height": 0.8,
+  "kerf": 0.7,
+  "lead": 4,
+  "start": "corner",
+  "pierces": [
+   [
+    100,
+    5000,
+    20,
+    95,
+    3000,
+    500
+   ],
+   [
+    100,
+    4000,
+    6,
+    90,
+    1500,
+    500
+   ]
+  ]
+ }
+}

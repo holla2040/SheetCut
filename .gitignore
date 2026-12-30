@@ -10,5 +10,8 @@ parts/skull-roses-*
 jobs/Example skull and name tag.*
 # old screen, no longer used
 app/index.html
-# your own saved jobs and materials; the example already in git stays tracked
+# your own saved jobs; the example already in git stays tracked
 jobs/*
+# but every cut setting, and the notes on them, belong in git
+!jobs/materials.json
+!jobs/material-notes.json

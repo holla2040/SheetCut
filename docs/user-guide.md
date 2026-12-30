@@ -190,7 +190,7 @@ The map belongs to the sheet on the bed: its outline, its snapshot and every cut
 
 | | |
 |---|---|
-| `jobs` | Your saved jobs: a drawing (`.mfab.json`) and its cutter file (`.gcode.txt`). Your own materials are in `materials.json`, and your sheets, snapshots and real cuts in `sheets` |
+| `jobs` | Your saved jobs: a drawing (`.mfab.json`) and its cutter file (`.gcode.txt`). Your own materials are in `materials.json` and their notes in `material-notes.json` (both kept in git), and your sheets, snapshots and real cuts in `sheets` |
 | `app` | The program |
 | `tools` | The command-line loader used on 2026-12-27, and the parts the app uses to talk to the real cutter |
 | `examples`, `parts` | The test pieces and the skull cut on 2026-12-27. The skull artwork isn't in the public repository |
