@@ -26,14 +26,30 @@ Unofficial, and not supported by xTool.
 **Nothing here can start a cut: that takes the button on the machine.** The app has a practice cutter that runs on the same PC. It can also connect to the
 real one to load a job, move the head and take snapshots, from this PC, another one or your phone, with no login. It was tried on the real machine on 2026-12-28 and 29, on 22ga, 18ga and 16ga steel only: [the results](docs/shop-test.md).
 
-## Run it
+## Install it
 
-Needs Python 3.10 or newer and numpy.
+New here? Open the [quick start guide](docs/quick-start.html) from your copy of SheetCut, in a browser.
+
+1. Install Python 3.10 or newer from [python.org](https://www.python.org/downloads/). On Windows, tick **Add python.exe to PATH** while installing.
+2. Download or clone SheetCut, and open a terminal in its folder.
+3. Install what it needs, listed in [requirements.txt](requirements.txt):
+
+On Windows:
+
+    py -3 -m pip install -r requirements.txt
+
+On a Mac or Linux, in a virtual environment. Run the `activate` line again in each new terminal before starting SheetCut:
+
+    python3 -m venv .venv
+    source .venv/bin/activate
+    python3 -m pip install -r requirements.txt
+
+## Run it
 
     python3 app/server.py                     # any PC on the network can open it, no login
     python3 app/server.py --host 127.0.0.1    # this PC only
 
-On Windows, double-click `SheetCut.cmd`, or type `python` instead of `python3`.
+On Windows, double-click `SheetCut.cmd`, or type `py -3` instead of `python3`.
 
 - **On this PC:** your browser opens `http://localhost:8610` by itself. Add `--no-browser` to stop that, or `--port 8620` to use another port.
 - **On a phone, or another PC:** on the same Wi-Fi, press the phone button right of **Fit to sheet** and scan the code, or type the address under it, such as `http://192.168.0.10:8610`. A phone gets [its own page](docs/phone.md).
@@ -51,6 +67,7 @@ It works on the open drawing. It can't save, use the cutter or change a material
 
 | | |
 |---|---|
+| [docs/quick-start.html](docs/quick-start.html) | Install it, try a practice cut, then cut a real part. Open it from your copy of SheetCut, in a browser |
 | [docs/features.md](docs/features.md) | Everything it does, with screenshots. Also as a [PDF](docs/SheetCut-features.pdf) |
 | [docs/user-guide.md](docs/user-guide.md) | How to use the app |
 | [docs/phone.md](docs/phone.md) | How to run the cutter from your phone |
