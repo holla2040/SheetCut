@@ -99,6 +99,12 @@ Added 2026-12-27, roughly in the order to do them.
 - [x] **Keep the calibration mark on the bed picture.** Done on 2026-12-30: a yellow plus on both screens, wherever it was done from, until another sheet goes on. It isn't on the Guides layer any more.
 - [ ] **List the cuts under the Already cut layer.** Asked for on 2026-12-30. The layer opens and closes in the layer list. Open, it shows every cut as it gets done. Clicking a cut in the list highlights and selects it on the bed,
   and it can be deleted from there. Today a cut can only be picked on the bed itself.
+- [ ] **Open and close the gas valve from the phone.** Asked for on 2026-12-30. A full-width button under the arrows was tried and taken out: it upset the layout. Agree on the spot first. One idea is to tap the live Air reading, so nothing on the screen moves.
+- [ ] **Make the machine side dependable.** Asked for on 2026-12-30, after an afternoon of these. Each one needs a test, so it can't come back:
+  - [x] **The button does nothing.** It was the drawer under the bed: open. The cutter takes the job, then only beeps, with no alarm and no reason. SheetCut now reads the drawer, keeps ▶ gray and says why, and says so if a press isn't followed by a start. Seen working on the cutter. What the cutter says is kept in `jobs/cutter-messages.log`.
+  - [x] **Two windows send the phone different jobs.** A thick piece was cut with 11ga settings on 2026-12-30: the recipe was changed in one window and the part placed in the other. Every start of SheetCut also opened another window while the old ones came back by themselves. Now only the window opened last works. The others say so and offer to take over, and a restart doesn't open a new one if one comes back.
+  - [ ] **"Connected" with no readings.** After the cutter was turned off and on, SheetCut connected before it was ready and stayed stuck on old readings, with the lid shown as open. It now lets go and tries again, which hasn't been tried with another power cycle. Also show readings as old, not live, when they stop coming.
+  - [ ] **Check a change to the pages before restarting.** One fix had a wrong name in it and stopped the PC's machine panel while a job was being set up.
 - [ ] **Trace bitmap in the menu.** Tracing works, but only by dropping a picture on the bed or through Open drawing. Give it its own menu item,
   show the picture on the bed behind the traced lines, and let it be traced again with other settings.
 

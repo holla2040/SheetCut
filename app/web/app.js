@@ -5,13 +5,21 @@ let S, view={x:0,y:0,k:1}, whole=true, doc={shapes:[],layers:[]}, sel=[], active
 let show={photo:true,cuts:true,grid:true,fill:false,path:true}, jobName='', savedAs=null, saved=null, made=null, trouble=null, practiceCuts=[], player=null, run=null, tool=null, guides=[];
 
 // ------------------------------------------------ talking to the program on this PC
+// Only one window works at a time: the one opened last. The others step aside, so the phone and the cutter can't get another window's drawing
+let mine='', asleep=false;
+async function claim(){
+  const id=Math.random().toString(36).slice(2); let was=null; try{was=sessionStorage.getItem('sheetcut-window')}catch{}
+  const r=await call('/window',{window:id,was,reload:performance.getEntriesByType('navigation')[0]?.type==='reload'}); if(!r.yours) return sleep();
+  mine=id; try{sessionStorage.setItem('sheetcut-window',id)}catch{} return true;
+}
+function sleep(){asleep=true; clearTimeout(safe); clearInterval(beat); location.replace('/other.html'); return false}
 async function call(path,body){
-  const r=await fetch(path,{method:body?'POST':'GET',headers:{'X-Token':TOKEN},body:body&&JSON.stringify(body)}).catch(()=>null);
+  const r=await fetch(path,{method:body?'POST':'GET',headers:{'X-Token':TOKEN,...(mine?{'X-Window':mine}:{})},body:body&&JSON.stringify(body)}).catch(()=>null);
   if(!r) throw Error('The program has stopped. Start it again from its icon. This page then comes back by itself, with your drawing.');
-  const d=await r.json(); if(!r.ok) throw Object.assign(Error(d.error||'Something went wrong'),d); return d;
+  const d=await r.json(); if(d.asleep){sleep(); return new Promise(()=>{})} if(!r.ok) throw Object.assign(Error(d.error||'Something went wrong'),d); return d;
 }
 // Every start of the program has a new token, so a different one means it was restarted and this page is out of date.
-const keepNow=()=>{if(S&&!lesson) try{localStorage.setItem('metalfab-now',JSON.stringify({name:jobName,savedAs,doc:pack()}))}catch{}};
+const keepNow=()=>{if(S&&!lesson&&!asleep) try{localStorage.setItem('metalfab-now',JSON.stringify({name:jobName,savedAs,doc:pack()}))}catch{}};
 async function restarted(){try{const t=(await (await fetch('/',{cache:'no-store'})).text()).match(/name="?token"? content="([^"]+)"/); if(t&&t[1]!==TOKEN){clearInterval(beat); location.reload()}}catch{}}
 const beat=setInterval(restarted,3000);
 // The pretend cutter. A lesson has one to itself; an answer that comes back after a lesson starts or ends is dropped.
@@ -132,7 +140,7 @@ function unpack(d){
   const rim=doc.layers.find(l=>l.role==='stock'); doc={layers:[...doc.layers.filter(l=>l.role!=='stock'),{...sheetLayer(),...(rim&&rim.color!=='#39d0ff'?{color:rim.color}:{})}],shapes:doc.shapes.filter(s=>!isSheet(s)&&layerOf(s).role!=='stock')}; doc.shapes=[stockShape(),...doc.shapes];      // always the sheet that's on the bed now.
   saved=doc;
 }
-let safe; function keepSafe(){if(lesson) return; clearTimeout(safe); safe=setTimeout(()=>{try{localStorage.setItem('metalfab-now',JSON.stringify({name:jobName,savedAs,doc:pack()}))}catch{}},800)}
+let safe; function keepSafe(){if(lesson||asleep) return; clearTimeout(safe); safe=setTimeout(()=>{try{localStorage.setItem('metalfab-now',JSON.stringify({name:jobName,savedAs,doc:pack()}))}catch{}},800)}
 function outgoing(shapes,more={}){const geos={}; return {geos,shapes:shapes.map(s=>{const g=geoOf(s),k=geoId(g); geos[k]=g.paths; const l=layerOf(s); return {geo:k,m:s.m,layer:s.layer,...(s.side&&s.side!=='auto'?{side:s.side}:{}),...(s.start?{start:s.start}:{}),color:l.color,name:l.name}}),...more}}
 // Keep out areas, drawn by hand: parts stay clear of them as they do of old holes. A line that wasn't closed counts as closed
 const keepOut=()=>doc.shapes.filter(s=>layerOf(s).role==='keep').map(s=>({...toPath(s),geo:{paths:toPath(s).geo.paths.map(q=>({...q,closed:true}))}}));

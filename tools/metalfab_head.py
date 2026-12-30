@@ -7,12 +7,13 @@
 Every move raises the head first, needs a resting machine, a closed lid and no alarm, and is checked afterwards.
 The requests were copied from Studio's log on 2026-12-26. Tried on the machine on 2026-12-28.
 """
+import json
 import sys
 import time
 
 from metalfab_gcode import BED, JobError
 from metalfab_load import RESTING, Cutter
-from metalfab_read import Link
+from metalfab_read import Link, redact
 from metalfab_snap import download
 
 FIRMWARE = "40.70.014.00.ht2"       # the only version any of this was tried on
@@ -56,7 +57,10 @@ def fine(method, url, params, data):
 
 
 class Head(Cutter):
+    trace, told = None, ""      # trace: a file that everything the cutter says by itself is added to, for when it won't start
+
     def __init__(self, ip, port=28900):
+        self.pressed = 0            # when the button on the machine was last pressed
         self.lid, self.at, self.arrived, self.homed = None, None, set(), set()
         super().__init__(ip, port)
         info = self.ask("GET", "/v1/device/machineInfo")
@@ -73,16 +77,37 @@ class Head(Cutter):
             raise JobError(f"the cutter answered {str(r.get('code') or r.get('error'))[:60]} to {url}")
         return r.get("data") or {}
 
+    def note(self, what):
+        if self.trace:
+            try:
+                with open(self.trace, "a", encoding="utf8") as f:
+                    f.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')} {json.dumps(redact(what), ensure_ascii=False)[:1500]}\n")
+            except OSError:
+                pass
+
+    def status(self):
+        mode, alarms = super().status()
+        now = json.dumps([mode, alarms])
+        if now != self.told:
+            self.told = now
+            self.note(dict(status=mode, alarms=alarms))
+        return mode, alarms
+
     def _sort_pushes(self):
+        for p in self.link.pushes:
+            if not (isinstance(p.get("data"), dict) and p["data"].get("type") == "AIR_PRESSURE"):
+                self.note(p)
         super()._sort_pushes()
         for _, d in self.events:
             if d.get("module") == "GAP" and d.get("type") in ("OPEN", "CLOSE"):
                 self.lid = "open" if d["type"] == "OPEN" else "closed"
+            elif d.get("module") == "BUTTON":
+                self.pressed = time.time()
             elif d.get("module") == "CONTROLLER" and d.get("type") == "GO_TO":
                 self.arrived.add(str(d.get("info")))
             elif d.get("module") == "CONTROLLER" and d.get("type") == "AXIS_HOME_FINISHED":
                 self.homed.add(str(d.get("info")))
-        self.events = [e for e in self.events if e[1].get("module") not in ("GAP", "CONTROLLER", "LASER_HEAD")]
+        self.events = [e for e in self.events if e[1].get("module") not in ("GAP", "BUTTON", "CONTROLLER", "LASER_HEAD")]
 
     # ---- moving
     def where(self):

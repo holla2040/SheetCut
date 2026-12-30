@@ -78,4 +78,4 @@ To move the head to a spot, touch and hold it, slide to adjust, let go, then tap
 | The page doesn't open | Check that SheetCut is running and the phone is on the same Wi-Fi. If it was started with `--host 127.0.0.1`, phones can't open it |
 | **No connection to the machine** | Check that the cutter is on. It keeps trying by itself |
 | **Ready. No job on the PC yet** | Draw something in the browser on the PC that runs SheetCut |
-| ▶ is dim | Calibrate, set the air, close the lid, or look at the bottom line |
+| ▶ is dim | Calibrate, set the air, close the lid, push the drawer in, or look at the bottom line |

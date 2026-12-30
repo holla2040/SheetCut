@@ -399,7 +399,7 @@ new ResizeObserver(()=>whole?wholeBed():draw()).observe(canvas);
 
 // ------------------------------------------------ start
 (async()=>{
-  try{const s=await call('/state'); if(s.version!==3) throw Error('SheetCut was updated while it was running. Close its window and start it again, then reload this page; your drawing is kept.'); S=s}catch(e){return oops(e)}
+  try{if(!await claim()) return; const s=await call('/state'); if(s.version!==3) throw Error('SheetCut was updated while it was running. Close its window and start it again, then reload this page; your drawing is kept.'); S=s}catch(e){return oops(e)}
   blank(); tool=TOOLS.select; practicePanel(); photo.onload=draw; loadPhoto(); call('/machine').then(backToCutter).catch(oops);
   try{const k=JSON.parse(localStorage.getItem('metalfab-now')); if(k?.doc?.shapes?.some(s=>!['stock','guide'].includes(s.layer))){unpack(k.doc); jobName=k.name||''; savedAs=k.savedAs||null; saved=null}}catch{}
   changed(); hint(); wholeBed(); call('/fonts').then(r=>{fontList=r.fonts; shapePanel()}).catch(oops); try{seenPractice(await pretend()); practiceCuts=(await pretend({do:'cuts'})).cuts; draw()}catch{}

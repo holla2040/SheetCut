@@ -51,18 +51,18 @@ const why=()=>!N?'Not connected':!N.connected?'Not connected to the cutter':busy
 const calibrated=()=>N?.now?.calibrated===true&&!N.job_sent?.again;
 function paint(){
   const j=N?.job_sent, h=j?.set||N?.hand, n=N?.now||{}, b=busy(), no=why(), off=h?.psi!=null&&n.psi!=null&&Math.abs(n.psi-h.psi)>5; document.body.classList.toggle('busy',b); if(no&&calAim){calAim=false; spot=null}
-  if(N){const alarm=n.alarm&&`Alarm: ${n.alarm}`, fresh=Date.now()<noteUntil&&note, s=$('state'); s.className=alarm||fresh&&!/^Done|^The head|^The height|^New photo/.test(note)?'bad':fresh||N.state==='ready'?'ok':'';
-    s.textContent=(alarm||(b?(N.paused?'Paused. Press the button on the machine to carry on':N.state==='cutting'&&/^Not paused/.test(N.log[N.log.length-1]?.text)?N.log[N.log.length-1].text:STATE[N.state]):doing||N.busy&&N.busy!=='Looking'?(N.busy||doing).replace(/^./,c=>c.toUpperCase())+'…':fresh||(!N.connected?(N.link==='trying'?'Attempting connection to the machine…':N.link==='waiting'?`No connection to the machine. Retrying in ${Math.max(0,Math.ceil((retryAt-Date.now())/1000))} s`:N.ip?'Not connected to the machine':'Type the machine\'s address on the desktop'):j?.stale||(j?`${j.name}, about ${clock(j.seconds)}`:'Ready. No job on the PC yet'))))}
+  if(N){const alarm=n.alarm&&`Alarm: ${n.alarm}`, fresh=Date.now()<noteUntil&&note, s=$('state'); const unmoved=N.state==='ready'&&/^The button was/.test(N.log[N.log.length-1]?.text); s.className=alarm||unmoved||fresh&&!/^Done|^The head|^The height|^New photo/.test(note)?'bad':fresh||N.state==='ready'?'ok':'';
+    s.textContent=(alarm||(b?(N.paused?'Paused. Press the button on the machine to carry on':N.state==='cutting'&&/^Not paused/.test(N.log[N.log.length-1]?.text)?N.log[N.log.length-1].text:unmoved?N.log[N.log.length-1].text:STATE[N.state]):doing||N.busy&&N.busy!=='Looking'?(N.busy||doing).replace(/^./,c=>c.toUpperCase())+'…':fresh||(!N.connected?(N.link==='trying'?'Attempting connection to the machine…':N.link==='waiting'?`No connection to the machine. Retrying in ${Math.max(0,Math.ceil((retryAt-Date.now())/1000))} s`:N.ip?'Not connected to the machine':'Type the machine\'s address on the desktop'):j?.stale||(j?`${j.name}, about ${clock(j.seconds)}`:'Ready. No job on the PC yet'))))}
   else $('state').className='bad';
   $('conn').textContent=!N?'Not connected':N.emulated?'Emulated':'MetalFab'; $('conn').className=N?.connected?'ok':'';
   const put=(id,t,cls='')=>{$(id).textContent=t; $(id).className=cls}; put('tFocus',h?.focus??'–'); put('tAir',h?.psi!=null?`${h.psi} PSI`:'–'); put('tNozzle',nozzle(h?.nozzle)||'–');
-  put('nAir',n.psi==null?'–':`${Math.round(n.psi)} PSI`,h?.psi==null||n.psi==null?'':off?'bad':'ok'); put('nLid',{open:'Open',closed:'Closed'}[n.lid]||'–',{open:'bad',closed:'ok'}[n.lid]); put('nHead',n.head&&N.state!=='cutting'?`X ${n.head.x.toFixed(1)}  Y ${n.head.y.toFixed(1)}`:'–');
+  put('nAir',n.psi==null?'–':`${n.psi<20?n.psi.toFixed(1):Math.round(n.psi)} PSI`,h?.psi==null||n.psi==null?'':off?'bad':'ok'); put('nLid',{open:'Open',closed:'Closed'}[n.lid]||'–',{open:'bad',closed:'ok'}[n.lid]); put('nHead',n.head&&N.state!=='cutting'?`X ${n.head.x.toFixed(1)}  Y ${n.head.y.toFixed(1)}`:'–');
   document.querySelectorAll('#jog button').forEach(x=>{x.disabled=!!no}); $('step').disabled=false; $('step').querySelector('span').textContent=step+' mm'; $('zoom').disabled=!M;
   $('cal').className=!N?.connected?'':calFailed?'failed':calibrated()?'ok':''; $('cal').setAttribute('aria-pressed',calAim);
-  const load=$('load'); load.disabled=!!no||!j||!!j.stale||!calibrated()||off;
+  const load=$('load'); load.disabled=!!no||!j||!!j.stale||!calibrated()||off||n.drawer==='open';
   $('press').hidden=!N?.emulated; $('press').disabled=N?.state!=='ready'&&!N?.paused&&!/blue button/.test(N?.busy); $('home').disabled=$('park').disabled=!!no;
   $('pause').disabled=N?.state!=='cutting'||!!N.paused; $('stop').disabled=!(b||doing); 
-  $('hint').textContent=!N||b?'':off?`Air is ${n.psi<h.psi?'low':'high'}. Set it to ${h.psi} PSI`:'';
+  $('hint').textContent=!N||b?'':n.drawer==='open'?'The drawer under the bed is open. Push it all the way in':off?`Air is ${n.psi<h.psi?'low':'high'}. Set it to ${h.psi} PSI`:'';
   const all=N?.job.seconds, at=N?.state==='cutting'?Math.min(N.job.at||0,all||0):0, ran=Math.round(at); $('ran').textContent=all?clock(ran):'–'; $('left').textContent=all?clock(Math.round(all)-ran):'–'; $('total').textContent=all?clock(all):'–'; $('bar').value=all?at/all:0;
   draw();
 }

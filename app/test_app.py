@@ -79,6 +79,19 @@ class Web(unittest.TestCase):
         c.close()
         return out
 
+    def test_one_window(self):
+        """The window opened last works. One that only came back by itself after a restart doesn't take over."""
+        s.Handler.live = None
+        claim = lambda **q: self.ok("/window", q)["yours"]
+        state = lambda w: self.ask("GET", "/state", X_Token=s.TOKEN, X_Window=w)[0]
+        self.assertTrue(claim(window="a", reload=True))
+        self.assertFalse(claim(window="b", reload=True, was="x"))
+        self.assertTrue(claim(window="c", reload=True, was="a"))        # the same window, reloaded
+        self.assertTrue(claim(window="d"))
+        self.assertEqual((state("c"), state("d")), (409, 200))
+        self.assertEqual(self.ask("POST", "/machine", dict(do="phone", what="stale"), X_Token=s.TOKEN, X_Window="c")[0], 409)
+        self.assertEqual(self.ask("GET", "/state", X_Token=s.TOKEN)[0], 200)        # the phone
+
     def ok(self, path, body=None):
         code, r = self.ask("POST" if body else "GET", path, body, X_Token=s.TOKEN)
         self.assertEqual(code, 200, r[:300])

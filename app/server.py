@@ -46,7 +46,7 @@ MAX_BODY = 120_000_000
 NAMES = {"22ga": "22ga steel (0.030in / 0.76mm), air", "22ga-studio": "22ga steel (0.030in / 0.76mm), Studio's settings"}
 EXTRA = ("pierces", "soft_len", "soft_speed", "soft_height", "corner_power")       # a material has these only if it uses them
 WEB = {"/screen_test.js": "text/javascript", "/loose.js": "text/javascript", "/lesson.js": "text/javascript", "/style.css": "text/css", "/geom.js": "text/javascript", "/tools.js": "text/javascript", "/app.js": "text/javascript", "/extra.js": "text/javascript", "/photos.js": "text/javascript", "/machine.js": "text/javascript", "/assistant.js": "text/javascript"}
-PAGES = {p: (HERE / "web" / p[1:]).read_bytes() for p in ("/index.html", "/phone.html", *WEB, *phone.WEB)}     # read once, so an update can't mix a new page with an old program
+PAGES = {p: (HERE / "web" / p[1:]).read_bytes() for p in ("/index.html", "/other.html", "/phone.html", *WEB, *phone.WEB)}     # read once, so an update can't mix a new page with an old program
 
 
 # ------------------------------------------------------------ what the screen sends
@@ -301,6 +301,7 @@ def on_close(f):
 
 class Handler(BaseHTTPRequestHandler):
     bed, port, run, window, cutter, lessons, phone, token, emulated = None, 0, None, None, None, None, None, "", False
+    live = None         # the one browser window that works. Every other one is told so and goes to /other.html
 
     def log_message(self, *a):
         pass
@@ -339,6 +340,18 @@ class Handler(BaseHTTPRequestHandler):
         host, origin = self.headers.get("Host", ""), self.headers.get("Origin")
         return (self.mine(host) and (origin is None or origin == "http://" + host)
                 and (not token or secrets.compare_digest(self.headers.get("X-Token", "").encode(), TOKEN.encode())))
+
+    def claim(self, q):
+        """A window opens. It becomes the one that works, unless it only came back by itself, after a restart, and another one has."""
+        me, was = str(q["window"])[:40], q.get("was")
+        if not q.get("reload") or Handler.live is None or Handler.live == was:
+            Handler.live = me
+        return dict(yours=Handler.live == me)
+
+    def asleep(self):
+        """Is this from a window that another one took over from? The phone and other programs don't say which window they are."""
+        me = self.headers.get("X-Window")
+        return me is not None and me != Handler.live
 
     def still_there(self):
         """Is the page that asked still open? It sends nothing more, so anything to read means it hung up."""
@@ -439,11 +452,15 @@ class Handler(BaseHTTPRequestHandler):
         path = self.path.split("?")[0]
         if path == "/mcp":
             return self.mcp()
-        if not self.allowed(token=path != "/" and path not in WEB):
+        if not self.allowed(token=path not in ("/", "/other.html") and path not in WEB):
             return self.reply(403, dict(error="not allowed"))
+        if self.asleep():
+            return self.reply(409, dict(error="SheetCut is open in another window", asleep=True))
         try:
             if path == "/":
                 return self.reply(200, PAGES["/index.html"].replace(b"%TOKEN%", TOKEN.encode()), "text/html; charset=utf-8")
+            if path == "/other.html":
+                return self.reply(200, PAGES[path], "text/html; charset=utf-8")
             if path in WEB:
                 return self.reply(200, PAGES[path], WEB[path] + "; charset=utf-8")
             if path == "/bed.jpg":
@@ -510,6 +527,10 @@ class Handler(BaseHTTPRequestHandler):
             if not 0 < n <= MAX_BODY:
                 raise g.JobError("the file is too big")
             q = json.loads(self.rfile.read(n))
+            if self.path == "/window":
+                return self.reply(200, self.claim(q))
+            if self.asleep():
+                return self.reply(409, dict(error="SheetCut is open in another window", asleep=True))
             if self.path == "/import":
                 shapes, notes = drawio.read(q["name"], q["text"], q.get("units"))
                 r = dict(shapes=shapes, notes=notes)
@@ -615,7 +636,11 @@ if __name__ == "__main__":
     url = f"http://localhost:{Handler.port}/"      # always this name: a browser keeps the drawing and choices separately for each
     print(f"SheetCut is running at {url}\nClose this window to quit.", flush=True)
     if not a.no_browser:
-        webbrowser.open(url)
+        def show():                         # a window that's still open comes back by itself within a few seconds, so another one isn't needed
+            time.sleep(5)
+            if Handler.live is None:
+                webbrowser.open(url)
+        threading.Thread(target=show, daemon=True).start()
     if Handler.shared:
         print(f"From the network: {' or '.join(f'http://{a}:{Handler.port}/' for a in phone.addresses(Handler.cutter.ip))}", flush=True)
     try:

@@ -41,6 +41,8 @@ CALIB = {"global_calib.json": ROOT / "captures/calibration-backup-2026-12-27/glo
 class Emulator:
     """States and messages follow the real log: P_IDLE -> Work/workReady -> cutting -> P_WORK_DONE -> P_IDLE."""
 
+    drawer = "closed"
+
     def __init__(self, port=0):
         self.mode, self.sub, self.task = "P_IDLE", "", ""
         self.psi, self.rate, self.alarm, self.reject, self.offline = 100.0, 10.0, "", False, False
@@ -65,9 +67,13 @@ class Emulator:
                 return True
             if (self.mode, self.sub) != ("Work", "workReady"):
                 return False
-            self.sub, self.running, self.elapsed, self.begun = "working", True, 0.0, time.time()
-        self._push("STATUS_CONTROLLER", "WORK_STARTED")
-        return True
+            starts = self.drawer != "open"      # with it open the real one says it was pressed, and nothing else
+            if starts:
+                self.sub, self.running, self.elapsed, self.begun = "working", True, 0.0, time.time()
+        self._push("BUTTON", "SHOERT_PRESS", "1")
+        if starts:
+            self._push("STATUS_CONTROLLER", "WORK_STARTED")
+        return starts
 
     def stop(self, kind="WORK_STOPED"):
         """The stop button on the machine."""
@@ -92,6 +98,8 @@ class Emulator:
             if "lid" in k and k["lid"] in ("open", "closed") and k["lid"] != self.lid:
                 self.lid = k["lid"]
                 self._push("GAP", "OPEN" if self.lid == "open" else "CLOSE")
+            if k.get("drawer") in ("open", "closed"):
+                self.drawer = k["drawer"]
             if "offline" in k:
                 self.offline = bool(k["offline"])
                 if self.offline:
@@ -268,7 +276,7 @@ class Emulator:
     def _parts(self, r, url, data, par):
         """Head, lights and cameras. -> its answer, or None if it isn't one of those."""
         if url.endswith("/device/machineInfo"):
-            return {"deviceCode": "HJ003", "firmware": {"package_version": self.firmware}, "gap_is_open": self.lid == "open", "is_cap_calibration": self.calibrated}
+            return {"deviceCode": "HJ003", "firmware": {"package_version": self.firmware}, "gap_is_open": self.lid == "open", "is_cap_calibration": self.calibrated, "drawer_is_off": self.drawer != "open"}
         if url.endswith("/peripheral/param") and par.get("type") == "laser_head":
             if r["method"] == "GET":
                 return dict(zip("xyz", (round(v, 3) for v in self.head)))

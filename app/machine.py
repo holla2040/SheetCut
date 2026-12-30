@@ -118,6 +118,8 @@ class Machine(Runner):
     def open(self):
         c = Head(self.ip, self.practice_port if self.pretend else PORT)
         self.now.update(firmware=c.firmware, lid=c.lid)
+        if self.conf.name and not self.pretend:
+            c.trace = self.conf.with_name("cutter-messages.log")
         return c
 
     def connect(self, ip):
@@ -130,11 +132,16 @@ class Machine(Runner):
                 self.c = self.open()
             except OSError:
                 raise g.JobError(f"nothing answered at {self.ip}. Is the cutter on, and on this network?") from None
+            try:
+                self._read()
+            except (OSError, g.JobError):       # just turned on, it answers before it's ready: let go, so it's tried again
+                self.c.close()
+                self.c, self.now = None, {}
+                raise g.JobError("the cutter isn't ready yet. Try again in a moment") from None
             self.wanted = True
             self._remember()
             self.state = "idle"
             self.say("Connected" + (" to the practice cutter" if self.pretend else ""))
-            self._read()
         threading.Thread(target=self._watch, args=(self.c,), daemon=True).start()
 
     def keep_on(self):
@@ -183,9 +190,14 @@ class Machine(Runner):
         mode, alarms = self.c.status()
         self.saw(self.c, mode, alarms)
         self.now["head"] = self.c.where()
-        self.now["calibrated"] = self.c.ask("GET", "/v1/device/machineInfo").get("is_cap_calibration")      # the height sensor
+        info = self.c.ask("GET", "/v1/device/machineInfo")
+        self.now["calibrated"] = info.get("is_cap_calibration")      # the height sensor
+        self.now["drawer"] = {True: "closed", False: "open"}.get(info.get("drawer_is_off"))      # under the bed. "off" is shut
 
     def saw(self, c, mode, alarms):
+        if self.state == "ready" and c.pressed and time.time() - c.pressed > 3:
+            c.pressed = 0
+            self.say("The button was pressed, but the cutter didn't start and gave no reason. Look at the drawer and the lid")
         self.now.update(mode=mode.get("mode"), sub=mode.get("subMode"), psi=c.psi and round(c.psi, 1), lid=c.lid, seen=time.time(),
                         alarm=str(alarms[0].get("type") if isinstance(alarms, list) and isinstance(alarms[0], dict) else alarms)[:80] if alarms and alarms != "[]" else "")
         if self.job and self.started:
@@ -363,7 +375,10 @@ class Machine(Runner):
             self.saw(c, *c.status())
             if self.now.get("lid") != "closed":
                 raise g.JobError("the lid is open" if self.now.get("lid") == "open" else "the cutter didn't say whether its lid is closed")
-            if c.ask("GET", "/v1/device/machineInfo").get("is_cap_calibration") is False:
+            info = c.ask("GET", "/v1/device/machineInfo")
+            if info.get("drawer_is_off") is False:      # "off" is shut. With it open the cutter takes the job, then ignores its button without a word
+                raise g.JobError("the drawer under the bed is open. Push it all the way in")
+            if info.get("is_cap_calibration") is False:
                 raise g.JobError("the height sensor isn't calibrated. Press Calibrate, left of the play button, then load the job again")
             g.check(data)
             self.job = dict(about)

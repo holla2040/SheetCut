@@ -125,6 +125,18 @@ class Head(Rig):
         with self.assertRaisesRegex(g.JobError, "somewhere else"):
             self.m.move(dict(axis="y", mm=10))
 
+    def test_drawer(self):
+        self.m.connect("127.0.0.1")
+        self.emu.calibrated = True
+        self.emu.set(drawer="open")
+        self.m._read()
+        self.assertEqual(self.m.now["drawer"], "open")
+        with self.assertRaisesRegex(g.JobError, "drawer"):
+            self.m.load_job(b"", 100, {})
+        self.emu.set(drawer="closed")
+        self.m._read()
+        self.assertEqual(self.m.now["drawer"], "closed")
+
     def test_snapshot(self):
         self.m.connect("127.0.0.1")
         self.emu.head[1] = 300.0

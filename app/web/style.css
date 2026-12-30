@@ -82,3 +82,4 @@ body.lesson #side [inert]{opacity:.35}
 body.lesson #pPress{width:104px;height:104px;border-radius:50%;border:7px solid #8d959c;background:#2f9e44;color:#fff;font-weight:600;line-height:1.15;margin:10px auto}body.lesson #pPress:disabled{background:#59626a;opacity:.6}
 .target{outline:3px solid var(--accent)!important;outline-offset:3px;animation:beat 1.3s ease-in-out infinite}label.target{border-radius:4px}
 @keyframes beat{50%{outline-color:transparent}}@media(prefers-reduced-motion:reduce){.target{animation:none}#ghost{transition:none}}
+body.other{display:block}.other main{max-width:32em;margin:20vh auto 0;padding:24px;text-align:center;background:none}.other a{color:var(--accent);font-weight:600}

@@ -66,7 +66,7 @@ Then open one of your own drawings: drop a DXF, SVG, LightBurn, Illustrator or P
 
 Bottom right, under **Machine control**, with **MetalFab** picked. Type its address, as shown in xTool Studio, and press **Connect** on the title line. After that it connects by itself whenever SheetCut opens. If the cutter doesn't answer, it counts down 10 seconds and tries again. It stays connected; a lesson lets go of the cutter and connects again afterwards. The address `127.0.0.1` gives you the practice cutter, to try the panel.
 
-- **▶** sends the job. Then press the button on the machine: nothing in SheetCut starts a cut. It won't load if the air is more than 5 PSI off, the lid is open, there's an alarm, xTool Studio is open on this PC, or the job lies on metal that's already cut out. **Focus, nozzle and the sheet's position are up to you;** the panel shows what to set by hand.
+- **▶** sends the job. Then press the button on the machine: nothing in SheetCut starts a cut. It won't load if the air is more than 5 PSI off, the lid or the drawer under the bed is open, there's an alarm, xTool Studio is open on this PC, or the job lies on metal that's already cut out. **Focus, nozzle and the sheet's position are up to you;** the panel shows what to set by hand.
 - **While a job is loaded or running,** the panel shows the **run time**, counting up, the time **remaining** and the estimated **total**.
 - **■ is not an emergency stop.** It cancels the job over the network. **⏸** pauses the cut, and the button on the machine carries on. Pausing hasn't been tried on the real cutter yet.
 - **If a job is refused,** the reason stays in the message bar at the bottom.
