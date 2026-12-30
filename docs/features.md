@@ -153,6 +153,7 @@ Four kinds of layer are never cut:
 | Layer | For |
 |---|---|
 | Guides | Construction lines, and lines for text to follow |
+| Sheet | The sheet's outline. Locked until you want to change it |
 | Keep out | Areas that parts must stay clear of |
 | Already cut | What has been cut from this sheet |
 | Stock | The outline of the sheet, adjusted from the Sheet menu |
@@ -236,7 +237,7 @@ SheetCut keeps a map of the sheet on the bed, so you can use up leftovers.
 - **New sheet** starts an empty map of the size you give.
 - **File > New**, with the cutter connected, is for a sheet you just put in. It takes a job that's still waiting for the button off the cutter, but leaves a running cut alone. Then it parks the head, takes a snapshot, starts a new map, finds the sheet's edges and then looks for its holes. If the edges can't be found, it uses the outline from before.
 - **Find the holes in the sheet** marks holes from the snapshot on the Keep out layer. Sliders adjust it, a margin is added (0.5 mm to start with), and you can correct the result by hand. On **Emulated**, it searches the snapshot already on screen.
-- **Adjust sheet outline** lets you drag the sheet's corners, or a whole edge.
+- **The sheet's outline** is the dark blue line on the **Sheet** layer. Unlock that layer to drag its corners, or a whole edge. Every change is kept as you go.
 
 ![Find the holes in the sheet](images/find-holes.jpg)
 

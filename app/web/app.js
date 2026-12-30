@@ -63,7 +63,8 @@ const geoId=g=>{let i=geoIds.get(g); if(!i) geoIds.set(g,i='g'+geoNext++); retur
 const layerOf=s=>doc.layers.find(l=>l.id===s.layer)||doc.layers[0];
 const shape=id=>doc.shapes.find(s=>s.id===id);
 const picked=()=>{const m=new Map(doc.shapes.map(s=>[s.id,s])); return sel.map(i=>m.get(i)).filter(Boolean)};
-const visible=s=>layerOf(s).show, unlocked=s=>visible(s)&&!layerOf(s).lock&&!s.lock, editable=s=>unlocked(s)&&(s.layer===active||layerOf(s).role==='stock'||across||sel.includes(s.id));      // only what's on the layer you're on can be picked, unless it's an Alt drag. What's picked already can be grabbed
+const visible=s=>layerOf(s).show, unlocked=s=>visible(s)&&!layerOf(s).lock&&!s.lock, editable=s=>unlocked(s)&&(s.layer===active||across||sel.includes(s.id));      // only what's on the layer you're on can be picked, unless it's an Alt drag. What's picked already can be grabbed
+const isSheet=s=>!!s.sheet, sheetOf=d=>d.shapes.find(isSheet);      // the sheet's outline, the only shape on the Sheet layer. It knows which sheet it belongs to
 let across=false;                                   // during an Alt drag: pick from every layer that's showing and not locked
 const newShape=(t,more)=>({id:ids++,t,m:[1,0,0,1,0,0],layer:active,group:[],...more});
 const pathShape=(paths,more={})=>newShape('path',{geo:{paths},...more});
@@ -71,17 +72,19 @@ const selBox=()=>G.joinBox(picked().map(boxOf));
 const family=s=>s.group.length?doc.shapes.filter(o=>o.group[0]===s.group[0]&&unlocked(o)).map(o=>o.id):[s.id];
 
 const NOPIERCE={pierces:[],soft_len:0,soft_speed:5,soft_height:0,corner_power:0};
+const guideLayer=()=>({id:'guide',name:'Guides (not cut)',color:GUIDE,...DEFAULTS,role:'guide'});
+const sheetLayer=()=>({id:'stock',name:'Sheet',color:SHEETBLUE,...DEFAULTS,role:'stock',lock:true});      // the sheet's outline. Never cut, and locked until you want to change it
 const keepLayer=()=>({id:'keep',name:'Keep out',color:'#ff3b30',...DEFAULTS,role:'keep'});      // every drawing has one
 const doneLayer=()=>({id:'done',name:'Already cut',color:'#aab0b6',...DEFAULTS,role:'done'});      // so does this: the cuts recorded on the sheet
 const DEFAULTS={role:'cut',on:true,show:true,lock:false,side:'auto',tabs:0,tab_size:0.5,overcut:0,lead_shape:'straight',lead_out:0,...NOPIERCE};
-const GUIDE='#ffffff', OLDGUIDE='#8b95a1';        // the old grey was too hard to see on the photo
+const SHEETBLUE='#0b2a9c', GUIDE='#ffffff', OLDGUIDE='#8b95a1';        // the old grey was too hard to see on the photo
 const COLORS=['#2f7bff','#00c8c8','#9aa7ff','#ffb300','#e0dca0','#ffe600','#ff5fa2','#b08968'];
 function newLayer(name,more={}){let n=1; while(doc.layers.some(l=>l.id==='L'+n)) n++; const k=Object.keys(S.materials)[0]; return {id:'L'+n,name:name||'Cut '+n,color:COLORS[(n-1)%COLORS.length],...DEFAULTS,material:k,...cutOf(S.materials[k]),...more}}
 const cutOf=m=>({speed:m.speed,power:m.power,height:m.height,kerf:m.kerf,lead:m.lead,start:m.start,...Object.fromEntries(Object.entries(NOPIERCE).map(([k,v])=>[k,m[k]??v]))});
 function blank(){
   doc={shapes:[],layers:[]}; doc.layers=[newLayer('Cut')]; active='L1';
-  doc.layers.push({id:'guide',name:'Guides (not cut)',color:GUIDE,...DEFAULTS,role:'guide'},keepLayer(),{id:'stock',name:'Stock (the sheet)',color:'#39d0ff',...DEFAULTS,role:'stock',lock:true});
-  doc.shapes=[pathShape([G.line(S.stock,true)],{layer:'stock',name:S.sheet.name})]; sel=[]; past=[]; future=[]; jobName=''; savedAs=null; saved=doc;
+  doc.layers.push(guideLayer(),keepLayer(),sheetLayer());
+  doc.shapes=[stockShape()]; sel=[]; past=[]; future=[]; jobName=''; savedAs=null; saved=doc;
 }
 // The Already cut layer shows the cuts recorded on the sheet (S.cuts). They belong to the sheet, not the drawing: they aren't saved with it and can't be moved, but deleting one takes it off the sheet.
 const cutNos=new Map(), cutCopies=new Map(); let cutQueue=Promise.resolve();
@@ -97,16 +100,22 @@ function cutsOff(ids,off){                          // off the sheet, or back on
   for(const h of S.history) if(on.has(h.id)) h.off=off;
   for(const id of ids) cutQueue=cutQueue.then(async()=>{if(S.sheet.id!==at) return; const h=S.history.find(h=>h.id===id)||{}; try{await call('/sheet',{do:'cut',id,verdict:h.verdict||'',note:h.note||'',off})}catch(e){oops(e); await freshBed(await call('/state'))}});
 }
+function keepSheet(next){                           // a drawing always has one sheet outline, alone on the Sheet layer, however it was edited -> next, and what to tell the user
+  const had=sheetOf(doc), stray=s=>s.layer==='stock'&&!isSheet(s), strays=next.shapes.some(stray); if(!had||!strays&&sheetOf(next)===had&&next.shapes.filter(isSheet).length===1) return [next];
+  const now=next.shapes.find(s=>s.id===had.id&&isSheet(s))||sheetOf(next), p=now&&geoOf(now).paths, sound=now&&p.length===1&&p[0].closed&&p[0].n.length>2, kept=sound?(now.layer===had.layer?now:{...now,layer:had.layer}):had;
+  return [{...next,shapes:[kept,...next.shapes.filter(s=>s!==now).map(s=>{const {sheet,...o}=s; return o.layer==='stock'?{...o,layer:'guide'}:isSheet(s)?o:s})]},!sound?'The sheet\'s outline stays. You can drag its corners and edges.':strays&&'The Sheet layer only holds the sheet\'s outline, so that went on Guides.'];
+}
 function commit(next,why){                          // every edit goes through here
+  let no; if(next.shapes!==doc.shapes) [next,no]=keepSheet(next); const was=sheetOf(doc);
   if(next.shapes===doc.shapes&&next.layers===doc.layers) return; const now=new Set(next.shapes.map(s=>s.id)), gone=doc.shapes.filter(s=>s.cut&&!now.has(s.id)&&S.cuts.some(c=>c.id===s.cut)).map(s=>s.cut), fixed=next.shapes.some(s=>s.cut&&!doc.shapes.includes(s));
-  past.push([doc,sel,gone.length?{ids:gone,off:true,sheet:S.sheet.id}:null]); if(past.length>300) past.shift(); future=[]; doc=next; if(gone.length) cutsOff(gone,true); changed(); if(fixed) say('bad','Cuts stay where they were cut. You can only delete them.');
+  past.push([doc,sel,gone.length?{ids:gone,off:true,sheet:S.sheet.id}:null]); if(past.length>300) past.shift(); future=[]; doc=next; if(gone.length) cutsOff(gone,true); changed(); if(sheetOf(doc)!==was) outlineDone(); if(no) say('bad',no); if(fixed) say('bad','Cuts stay where they were cut. You can only delete them.');
 }
 const edit=(f,more=[],keep=()=>true)=>{const on=new Set(sel); commit({...doc,shapes:[...doc.shapes.filter(s=>!on.has(s.id)||keep(s)).map(s=>on.has(s.id)?f(s):s),...more]})};
 function add(shapes,select=true){commit({...doc,shapes:[...doc.shapes,...shapes]}); if(select) pick(shapes.map(s=>s.id))}
 function swap(list,shapes){const off=new Set(list.map(s=>s.id)); let i=doc.shapes.findIndex(s=>off.has(s.id)); const rest=doc.shapes.filter(s=>!off.has(s.id)); if(i<0) i=rest.length; commit({...doc,shapes:[...rest.slice(0,i),...shapes,...rest.slice(i)]}); pick(shapes.map(s=>s.id))}
-function undo(from,to){if(!from.length) return; const [d,s,o]=from.pop(), op=o?.sheet===S.sheet.id?o:null; to.push([doc,sel,op]); doc=d; sel=s; if(op) cutsOff(op.ids,from===past?!op.off:op.off); changed()}
-function pick(list){const have=new Set(doc.shapes.map(s=>s.id)); sel=[...new Set(list)].filter(i=>have.has(i)); const s=shape(sel[sel.length-1]); if(s&&layerOf(s).role!=='stock') active=s.layer; panels(); draw()}
-function changed(){Loose.hide(); syncCuts(); const have=new Set(doc.shapes.map(s=>s.id)); sel=sel.filter(i=>have.has(i)); if(!doc.layers.some(l=>l.id===active&&l.role!=='stock')) active=doc.layers.find(l=>l.role==='cut').id; tool?.changed?.(); panels(); draw(); check(); keepSafe()}
+function undo(from,to){if(!from.length) return; const [d,s,o]=from.pop(), op=o?.sheet===S.sheet.id?o:null; to.push([doc,sel,op]); const was=sheetOf(doc); doc=d; sel=s; if(sheetOf(doc)?.sheet!==S.sheet.id) doc={...doc,shapes:[stockShape(),...doc.shapes.filter(s=>!isSheet(s))]}; if(op) cutsOff(op.ids,from===past?!op.off:op.off); changed(); if(sheetOf(doc)!==was) outlineDone()}
+function pick(list){const have=new Set(doc.shapes.map(s=>s.id)); sel=[...new Set(list)].filter(i=>have.has(i)); const s=shape(sel[sel.length-1]); if(s) active=s.layer; panels(); draw()}
+function changed(){Loose.hide(); syncCuts(); const have=new Set(doc.shapes.map(s=>s.id)); sel=sel.filter(i=>have.has(i)); if(!doc.layers.some(l=>l.id===active)) active=doc.layers.find(l=>l.role==='cut').id; tool?.changed?.(); panels(); draw(); check(); keepSafe()}
 const xf=(s,M)=>{                                    // move, scale or turn a shape; plain rectangles keep their corner radius
   const m=G.mul(M,s.m); if(s.t==='rect'&&!m[1]&&!m[2]&&(Math.abs(m[0])!==1||Math.abs(m[3])!==1)) return {...s,m:[Math.sign(m[0]),0,0,Math.sign(m[3]),m[4],m[5]],p:{...s.p,w:s.p.w*Math.abs(m[0]),h:s.p.h*Math.abs(m[3])},...(s.start?{start:[s.start[0]*Math.abs(m[0]),s.start[1]*Math.abs(m[3])]}:{})}; return {...s,m}};
 const transform=M=>edit(s=>xf(s,M));
@@ -119,7 +128,8 @@ function unpack(d){
   past=[]; future=[]; sel=[]; doc={layers:d.layers.map(l=>({...base,...l,...(l.role==='guide'&&l.color===OLDGUIDE?{color:GUIDE}:{}),...(l.role==='cut'&&['#ff4d1a','#00e5e5','#a566ff','#ff2bd6'].includes(l.color)?{color:COLORS[0]}:{}),...(l.role==='keep'&&['#ffe600','#c4c8cc','#3d5cff'].includes(l.color)?{color:'#ff3b30'}:{})})),shapes:d.shapes.map(s=>({...s,m:s.m||[1,0,0,1,0,0],group:s.group||[],...(s.geo?{geo:g[s.geo]}:{})})).filter(s=>s.geo||s.p)}; ids=Math.max(0,...doc.shapes.map(s=>s.id))+1; active=d.active||doc.layers[0].id;
   if(!doc.layers.some(l=>l.role==='keep')) doc={...doc,layers:[...doc.layers,keepLayer()]};
   if(doc.layers.some(l=>l.id==='found')){const id=doc.layers.find(l=>l.role==='keep').id; doc={layers:doc.layers.filter(l=>l.id!=='found'),shapes:doc.shapes.map(s=>s.layer==='found'?{...s,layer:id}:s)}; if(active==='found') active=id}      // drawings from before the Keep out layer
-  if(S?.stock&&sheet()&&ownStock()) doc={layers:doc.layers.map(l=>l.role==='stock'?{...l,lock:true}:l),shapes:[stockShape(),...doc.shapes.filter(s=>layerOf(s).role!=='stock')]};      // always the sheet that's on the bed now
+  if(!doc.layers.some(l=>l.role==='guide')) doc={...doc,layers:[...doc.layers,guideLayer()]};
+  const rim=doc.layers.find(l=>l.role==='stock'); doc={layers:[...doc.layers.filter(l=>l.role!=='stock'),{...sheetLayer(),...(rim&&rim.color!=='#39d0ff'?{color:rim.color}:{})}],shapes:doc.shapes.filter(s=>!isSheet(s)&&layerOf(s).role!=='stock')}; doc.shapes=[stockShape(),...doc.shapes];      // always the sheet that's on the bed now.
   saved=doc;
 }
 let safe; function keepSafe(){if(lesson) return; clearTimeout(safe); safe=setTimeout(()=>{try{localStorage.setItem('metalfab-now',JSON.stringify({name:jobName,savedAs,doc:pack()}))}catch{}},800)}
@@ -139,7 +149,7 @@ async function save(as,overwrite=false){                // savedAs = the job thi
     r.gcode?say('ok','Saved '+r.gcode,['The drawing is beside it, so you can open it again and change it.']):say('bad',`Saved the drawing, but there's no G-code: ${r.why}`);
   }catch(e){oops(e)}
 }
-const leave=async()=>doc===saved||!doc.shapes.some(s=>!['stock','done'].includes(layerOf(s).role))||(await ask('Leave this drawing?','It has changes that aren\'t saved.',[],[['Leave it','y'],['Go back','']]))?.button==='y';
+const leave=async()=>doc===saved||!doc.shapes.some(s=>!isSheet(s)&&layerOf(s).role!=='done')||(await ask('Leave this drawing?','It has changes that aren\'t saved.',[],[['Leave it','y'],['Go back','']]))?.button==='y';
 async function openJob(name){try{const r=await call('/job',{name}), areas=doc.shapes.filter(s=>layerOf(s).role==='keep'); unpack(r.doc);
     if(areas.length){const id=doc.layers.find(l=>l.role==='keep').id; doc={...doc,shapes:[...doc.shapes.filter(s=>layerOf(s).role!=='keep'),...areas.map(s=>({...s,id:ids++,layer:id}))]}; saved=doc}      // they're about the sheet on the bed, so they stay, and replace the job's own
     jobName=savedAs=name; toCut(); changed(); wholeBed()}catch(e){oops(e)}}
@@ -187,7 +197,7 @@ async function runCheck(){
 }
 const clock=s=>s<90?`${Math.round(s)} s`:s<5400?`${(s/60).toFixed(1)} min`:`${(s/3600).toFixed(1)} h`;
 function worries(){                                 // things a file check can't refuse, but you'd want to know
-  const out=[], c=cutting(), stock=doc.shapes.filter(s=>layerOf(s).role==='stock');
+  const out=[], c=cutting(), stock=doc.shapes.filter(isSheet);
   const off=[], hit=new Set(), sheet=stock.map(pathOf), sp=stock.flatMap(s=>geoOf(s).paths.map(p=>G.flat(G.mapPath(p,s.m),.1)));
   const old=[...S.cuts,...practiceCuts].flatMap(q=>(q.gone??=solids(q)));
   const keep=keepOut().flatMap(s=>geoOf(s).paths.map(q=>{const p=G.flat(q,.1).map(v=>[v[0],v[1]]), b=G.box([G.line(p,true)]); return {p,keep:true,b:[b.x,b.y,b.x+b.w,b.y+b.h]}})), kept=new Set();
@@ -233,7 +243,7 @@ function paint(){
   if(show.fill){const f=new Path2D(); for(const s of list) if(layerOf(s).role==='cut') f.addPath(pathOf(s)); ctx.fillStyle='#c9d2da66'; ctx.fill(f,'evenodd')}
   for(const s of list) if(layerOf(s).role==='keep'){ctx.globalAlpha=KEEPSHADE; ctx.fillStyle=layerOf(s).color; ctx.fill(pathOf(s))}
   ctx.globalAlpha=live?.3:1; const real=!live&&show.path&&made, close=real&&nearLine();
-  for(const s of list){const l=layerOf(s), bad=trouble?.ids.has(s.id); ctx.globalAlpha=l.role==='keep'&&!on.has(s.id)?KEEPSHADE:live?.3:1; ctx.strokeStyle=bad?(Math.floor(Date.now()/400)%2&&!trouble.warn?'#fff':'#ff2d2d'):l.color; ctx.lineWidth=(close&&l.role==='cut'&&l.on?4.5:on.has(s.id)?1.7:bad?2.5:1.4)*px; if(l.role==='guide'){ctx.save(); ctx.setLineDash([]); ctx.strokeStyle='#000c'; ctx.lineWidth=4.5*px; ctx.stroke(pathOf(s)); ctx.restore(); ctx.lineWidth=2.2*px} ctx.setLineDash(l.role==='stock'?[7*px,4*px]:l.role==='guide'?[8*px,4*px]:l.on?[]:[1.5*px,4*px]); if(on.has(s.id)){ctx.save(); ctx.strokeStyle='#fff'; ctx.lineWidth=(close?7:3.4)*px; ctx.globalAlpha*=.3; ctx.stroke(pathOf(s)); ctx.restore()} ctx.stroke(pathOf(s))}
+  for(const s of list){const l=layerOf(s), rim=isSheet(s), bad=trouble?.ids.has(s.id); ctx.globalAlpha=l.role==='keep'&&!on.has(s.id)?KEEPSHADE:live?.3:1; ctx.strokeStyle=bad?(Math.floor(Date.now()/400)%2&&!trouble.warn?'#fff':'#ff2d2d'):l.color; ctx.lineWidth=(close&&l.role==='cut'&&l.on?4.5:on.has(s.id)?1.7:bad?2.5:1.4)*px; if(l.role==='guide'||rim){ctx.save(); ctx.setLineDash([]); ctx.strokeStyle=rim?'#fffb':'#000c'; ctx.lineWidth=4.5*px; ctx.stroke(pathOf(s)); ctx.restore(); ctx.lineWidth=2.2*px} ctx.setLineDash(rim?[]:l.role==='guide'?[8*px,4*px]:l.on?[]:[1.5*px,4*px]); if(on.has(s.id)){ctx.save(); ctx.strokeStyle='#fff'; ctx.lineWidth=(close?7:3.4)*px; ctx.globalAlpha*=.3; ctx.stroke(pathOf(s)); ctx.restore()} ctx.stroke(pathOf(s))}
   ctx.setLineDash([]); ctx.globalAlpha=1;
   if(trouble?.at){const [x,y]=trouble.at; ctx.strokeStyle='#ff2d2d'; ctx.lineWidth=2.5*px; ctx.beginPath(); ctx.arc(x,y,14*px,0,7); ctx.stroke()}
   if(player) timeDraw(player.moves,player.t,px); else if(run?.live) timeDraw(run.moves,run.at,px); else if(real) realCut(made,px,close);
@@ -296,22 +306,21 @@ const EYE='M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 100 6 3 3 0 0
 let busyText=0;
 function panels(){
   $('docname').textContent=(jobName||'Untitled')+(doc===saved||lesson?'':' (not saved)'); document.title=(jobName||'Untitled')+' - SheetCut';
-  $('layers').replaceChildren(...doc.layers.filter(l=>l.role!=='stock').map(l=>{const n=doc.shapes.reduce((a,s)=>a+(s.layer===l.id),0), b=(d,on,title,f)=>el('button',{className:'icon'+(on?'':' off'),title,'aria-label':title,innerHTML:svgIcon(d),onclick:f});
+  $('layers').replaceChildren(...doc.layers.map(l=>{const n=doc.shapes.reduce((a,s)=>a+(s.layer===l.id),0), b=(d,on,title,f)=>el('button',{className:'icon'+(on?'':' off'),title,'aria-label':title,innerHTML:svgIcon(d),onclick:f});
     return el('div',{className:'layer'+(l.id===active?' on':''),oncontextmenu:e=>{e.preventDefault(); if(l.role==='cut'&&!lesson) layerMenu(l,e)}},el('input',{type:'color',value:l.color,title:'Color','aria-label':'Color of '+l.name,onchange:e=>setLayer(l.id,{color:e.target.value})}),
-      el('button',{className:'name',textContent:`${l.name} (${n})`,title:sel.length?'Click to move the selected shapes to this layer':'Click to draw on this layer and see its settings. Double-click to rename.'+(l.role==='cut'?' Right-click to clone.':''),onclick:()=>toLayer(l),ondblclick:async()=>{const r=await ask('Rename layer','',[{id:'n',label:'Name',type:'text',value:l.name,wide:true}]); if(r?.n.trim()) setLayer(l.id,{name:r.n.trim().slice(0,40)})}}),
-      ...(l.role==='cut'?[b(FIRE,l.on,l.on?'This layer is cut. Click to leave it out.':'Not cut. Click to include it.',()=>setLayer(l.id,{on:!l.on}))]:[]),b(EYE,l.show,l.show?'Hide':'Show',()=>setLayer(l.id,{show:!l.show})),b(LOCK,l.lock,l.lock?'Locked. Click to unlock.':'Lock',()=>setLayer(l.id,{lock:!l.lock})))}));
+      el('button',{className:'name',textContent:l.role==='stock'?l.name:`${l.name} (${n})`,title:l.role==='stock'?'The outline of the sheet on the bed. Unlock it to change it.':sel.length?'Click to move the selected shapes to this layer':'Click to draw on this layer and see its settings. Double-click to rename.'+(l.role==='cut'?' Right-click to clone.':''),onclick:()=>toLayer(l),ondblclick:async()=>{const r=await ask('Rename layer','',[{id:'n',label:'Name',type:'text',value:l.name,wide:true}]); if(r?.n.trim()) setLayer(l.id,{name:r.n.trim().slice(0,40)})}}),
+      ...(l.role==='cut'?[b(FIRE,l.on,l.on?'This layer is cut. Click to leave it out.':'Not cut. Click to include it.',()=>setLayer(l.id,{on:!l.on}))]:[]),b(EYE,l.show,l.show?'Hide':'Show',()=>setLayer(l.id,{show:!l.show})),b(LOCK,l.lock,l.lock?'Locked. Click to unlock.':'Lock',()=>l.role==='stock'?editOutline():setLayer(l.id,{lock:!l.lock})))}));
   settings(); shapePanel(); bar(); for(const [id,b] of Object.entries(toolButtons)) b.setAttribute('aria-pressed',tool?.id===id); menuState?.(); Lesson.welcome();
 }
 function toLayer(l){                                // clicking a layer moves the selection to it, as in LightBurn
-  active=l.id; const can=s=>unlocked(s)&&!s.cut&&layerOf(s).role!=='stock'; if(!picked().some(s=>s.layer!==l.id&&can(s))){draw(); return panels()}
+  active=l.id; const can=s=>unlocked(s)&&!s.cut&&!isSheet(s); if(!picked().some(s=>s.layer!==l.id&&can(s))){draw(); return panels()}
+  if(l.role==='stock'){pick([]); active=l.id; return panels()}
   if(l.lock||!l.show){panels(); return say('bad',`${l.name} is ${l.lock?'locked':'hidden'}, so the selected shapes weren't moved. ${l.lock?'Unlock':'Show'} it first.`)}
   edit(s=>can(s)?{...s,layer:l.id}:s);
 }
-// The sheet's outline isn't a layer you work on, so it's kept out of the list and locked. This unlocks it, to correct it.
-const sheet=()=>doc.layers.find(l=>l.role==='stock'), adjusting=()=>!!sheet()&&!sheet().lock;
-function adjustSheet(){
-  const l=sheet(); if(!l) return say('bad','This drawing has no sheet outline.'); if(!l.lock){setLayer(l.id,{lock:true,show:true}); pick(sel.filter(i=>shape(i).layer!==l.id)); useTool('select'); return outlineDone()}
-  setLayer(l.id,{lock:false,show:true}); pick(doc.shapes.filter(s=>s.layer===l.id).map(s=>s.id)); useTool('node'); hint('Drag the corners or edges of the sheet outline. Pick Sheet > Adjust sheet outline again when it\'s right.');
+function editOutline(){                             // the lock on the Sheet layer: unlocking it is all it takes to change the outline
+  const l=doc.layers.find(l=>l.role==='stock'); if(!l.lock){setLayer(l.id,{lock:true}); pick([]); return useTool('select')}
+  setLayer(l.id,{lock:false,show:true}); pick([sheetOf(doc).id]); useTool('node'); hint('Drag the corners or edges of the sheet\'s outline. Every change is kept as you go.');
 }
 const LOCKED=['speed','power','height','kerf'], drifted=l=>{const m=S.materials[l.material]; return !!m?.tested&&(LOCKED.some(k=>Math.abs(l[k]-m[k])>1e-9)||recipe(l)!==recipe(m)||['focus','psi'].some(k=>l.hand&&k in l.hand&&l.hand[k]!==m.manual[k]))};
 const recipe=o=>JSON.stringify([o.pierces||[],o.soft_len||0,...(o.soft_len?[o.soft_speed,o.soft_height||0]:[]),o.corner_power||0]);          // slow start and pierce, as part of a material
@@ -322,7 +331,7 @@ const settingsTitle=()=>{const l=doc.layers.find(l=>l.id===active)||doc.layers[0
 $('pSettings').addEventListener('toggle',()=>doc&&settingsTitle());
 function settings(){
   const l=doc.layers.find(l=>l.id===active)||doc.layers[0]; manual(); settingsTitle(); const box=$('settings');
-  if(l.role!=='cut'){box.replaceChildren(el('p',{className:'note',textContent:l.role==='keep'?'Never cut. Draw round an area, and parts stay out of it.':l.role==='done'?'What has been cut from this sheet. Parts stay out of it. Delete one here if it didn\'t really cut.':'Never cut.'})); return}
+  if(l.role!=='cut'){box.replaceChildren(el('p',{className:'note',textContent:l.role==='keep'?'Never cut. Draw round an area, and parts stay out of it.':l.role==='done'?'What has been cut from this sheet. Parts stay out of it. Delete one here if it didn\'t really cut.':l.role==='stock'?'Never cut. The outline of the sheet on the bed. '+(l.lock?'Click its lock to change it.':'Drag its corners or edges. Every change is kept as you go. Click the lock when you\'re done.'):'Never cut.'})); return}
   const set=k=>v=>setLayer(l.id,{[k]:v}), i=doc.layers.indexOf(l), m=S.materials[l.material], fixed=(label,k,o)=>{const f=field(label,l[k],set(k),o); if(m?.tested){f.querySelector('input').disabled=true; f.title='Locked. Press Copy to change to try other numbers.'} return f}, h=handOf(l)||{},
     hand=(label,k,o)=>{const f=field(label,h[k]??0,v=>setLayer(l.id,{hand:{...l.hand,[k]:v}}),{title:'Set this at the machine too',...o}); if(m?.tested||!m){f.querySelector('input').disabled=true; if(m) f.title='Locked. Press Copy to change to try other numbers.'} return f};
   box.replaceChildren(el('div',{className:'fields'},field('Material',l.material,k=>setLayer(l.id,{material:k,hand:undefined,...cutOf(S.materials[k])}),{wide:true,options:Object.entries(S.materials).map(([k,m])=>[(m.tested?'🔒 ':'')+m.title,k])}),
@@ -332,7 +341,7 @@ function settings(){
     field('Cut on which side',l.side,set('side'),{wide:true,options:[['Automatic: holes inside, parts outside','auto'],['Always inside the line','inside'],['Always outside the line','outside'],['On the line, no kerf','line']]}),
     field('Tabs per part',l.tabs,v=>set('tabs')(Math.round(v)),{min:0,max:50}),field('Tab size, mm',l.tab_size,set('tab_size'),{min:.05,max:20}),field('Overcut, mm',l.overcut,set('overcut'),{min:0,max:20}),field('Lead-out, mm',l.lead_out||0,set('lead_out'),{min:0,max:20,title:'After the cut closes, runs on and curves away into the scrap, so the head doesn\'t stop on the finished edge. 0 turns it off.'}),(f=>{if(m?.tested){f.querySelector('input').disabled=true; f.title='Locked. Press Copy to change to try other numbers.'} return f})(field('Corner power, %',l.corner_power||0,v=>set('corner_power')(v&&Math.max(10,v)),{min:0,max:100,title:'Turns the laser down near sharp corners, where the head slows and the metal gets hot. 10 to 100. 0 turns it off.'}))),pierceBox(l,m),
       el('div',{className:'row'},el('button',{textContent:'Cut sooner',disabled:i<1,onclick:()=>{const a=[...doc.layers]; [a[i-1],a[i]]=[a[i],a[i-1]]; commit({...doc,layers:a})}}),
-      ...(picked().some(s=>s.layer!==l.id&&layerOf(s).role!=='stock')?[el('button',{textContent:'Move selected here',title:'Move the selected shapes to this layer',onclick:()=>toLayer(l)})]:[]),
+      ...(picked().some(s=>s.layer!==l.id&&!isSheet(s))?[el('button',{textContent:'Move selected here',title:'Move the selected shapes to this layer',onclick:()=>toLayer(l)})]:[]),
       el('button',{textContent:'Delete layer',disabled:doc.layers.filter(x=>x.role==='cut').length<2,onclick:()=>{const rest=doc.layers.filter(x=>x!==l); commit({shapes:doc.shapes.filter(s=>s.layer!==l.id),layers:rest})}}))),
     el('div',{className:'row'},el('button',{textContent:'Reset',title:"Back to the material's numbers",onclick:()=>m&&setLayer(l.id,{...cutOf(m),hand:undefined})}),el('button',{textContent:m?.tested?'Copy to change':'Save as material',title:m?.tested?'Makes a copy you can change. The locked one stays as it is.':'',onclick:()=>keepMaterial(l)}),...(m&&!m.tested&&!m.builtin?[el('button',{textContent:'Lock settings',title:'Locks this material with the numbers on this layer',onclick:()=>lockMaterial(l)})]:[])));
 }
@@ -367,7 +376,7 @@ function shapePanel(){
   if(one?.t==='star') f.push(field('Points',one.p.n,v=>set('n')(Math.round(v)),{min:3,max:200}),field('Inner size, %',one.p.q*100,v=>set('q')(v/100),{min:2,max:100}));
   if(one?.t==='text'){const q=one.p, t=k=>v=>retext(one.id,{[k]:v}); f.push(field('Text',q.text,t('text'),{area:true,wide:true,id:'words'}),field('Font',q.font,t('font'),{wide:true,options:fontList.map(x=>[x,x])}),field('Capital height, mm',q.size,t('size'),{min:.5,max:600}),field('Letter spacing, mm',q.spacing,t('spacing'),{min:-50,max:200}),field('Line spacing',q.line,t('line'),{min:.3,max:10}),field('Align',q.align,t('align'),{options:[['Left','left'],['Center','center'],['Right','right']]}),...(q.along?[]:[field('Bend, degrees',q.bend,t('bend'),{min:-350,max:350,title:'Wraps the text round a circle. 180 is a half circle; negative bends the other way.'})]),field('Stencil bridge, mm',q.bridge||0,t('bridge'),{min:0,max:20,title:'Holds the middles of O, A, B and so on when the letters are cut out as holes. 0 turns it off.'}),...textExtras(one,t))}
   const same=(g)=>p.every(s=>g(s)===g(p[0]))?g(p[0]):'';
-  if(!p.some(s=>layerOf(s).role==='stock')) f.push(field('Layer',same(s=>s.layer),v=>v&&edit(s=>({...s,layer:v})),{options:[...(same(s=>s.layer)?[]:[['mixed','']]),...doc.layers.filter(l=>l.role!=='stock').map(l=>[l.name,l.id])]}),field('Cut side',same(s=>s.side||'auto'),v=>v&&edit(s=>({...s,side:v})),{options:[...(same(s=>s.side||'auto')?[]:[['mixed','']]),['as the layer','auto'],['inside','inside'],['outside','outside'],['on the line','line']]}));
+  if(!p.some(isSheet)) f.push(field('Layer',same(s=>s.layer),v=>v&&edit(s=>({...s,layer:v})),{options:[...(same(s=>s.layer)?[]:[['mixed','']]),...doc.layers.filter(l=>l.role!=='stock').map(l=>[l.name,l.id])]}),field('Cut side',same(s=>s.side||'auto'),v=>v&&edit(s=>({...s,side:v})),{options:[...(same(s=>s.side||'auto')?[]:[['mixed','']]),['as the layer','auto'],['inside','inside'],['outside','outside'],['on the line','line']]}));
   body.replaceChildren(el('div',{className:'fields'},...f),...(tool?.panel?.(one)||[]),el('p',{className:'note',textContent:countText(p)}));
 }
 function countText(p){let len=0,cl=0,op=0,nodes=0; for(const s of p) for(const q of geoOf(s).paths){q.closed?cl++:op++; nodes+=q.n.length; if(nodes<20000) len+=G.length(G.mapPath(q,s.m))} return `${cl} closed outline(s)${op?`, ${op} open line(s)`:''}, ${nodes} points${nodes<20000?`, ${R(len,1)} mm long`:''}`}

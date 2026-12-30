@@ -88,8 +88,7 @@ Added 2026-12-27, roughly in the order to do them.
 - [x] Variable text, such as serial numbers (built 2026-12-28).
 - [x] Open `.lbrn`, `.ai` and `.pdf` files (built 2026-12-28). The LightBurn reader was tried on 23 real projects and the PDF reader on 17 real files. The one
   for old Illustrator files has only seen a made-up sample.
-- [ ] **Put the sheet outline on the Guides layer.** Today it's changed with **Sheet > Adjust sheet outline**, a menu item with a checkmark. You drag the
-  outline, and it's easy to miss that you have to pick the item again to finish. It should sit on the Guides layer, which is never cut, and be changed there.
+- [x] **A Sheet layer for the sheet's outline** (built 2026-12-30). Dark blue, never cut, and locked. Unlock it to change the outline; every change is kept as you go.
 - [ ] **Different symbols for corner and smooth points.** In Edit points every point is a square, so you can't tell which kind it is until you move a handle.
   Use Inkscape's shapes: a diamond for a corner, a square for a smooth point.
 

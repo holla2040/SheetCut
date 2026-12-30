@@ -12,6 +12,7 @@ const tell=s=>{const b=boxOf(s); return {id:s.id,kind:{poly:'polygon'}[s.t]||s.t
 const report=ids=>{const have=new Set(ids), l=doc.shapes.filter(s=>have.has(s.id)); return {count:l.length,box:boxNow(G.joinBox(l.map(boxOf))),shapes:l.slice(0,50).map(tell),...(l.length>50?{note:'only the first 50 are listed; get_shapes has the rest'}:{})}};
 function find(ids,change=true){
   const m=new Map(doc.shapes.map(s=>[s.id,s])), l=[...new Set(ids)].map(i=>m.get(i)||no(`there is no shape ${i}; get_shapes lists them`));
+  if(change&&l.some(isSheet)) no('that is the outline of the sheet. Only the user can change it');
   if(change&&l.some(s=>s.cut)) no('that is a cut recorded on the sheet. Only the user can take it off');
   if(change){const s=l.find(s=>!unlocked(s)); if(s) no(`shape ${s.id} is locked or hidden, or its layer "${layerOf(s).name}" is. Only the user can unlock it`)} return l;
 }
