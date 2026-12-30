@@ -87,7 +87,7 @@ class Mcp(unittest.TestCase):
         self.assertEqual(names, set(assistant.BY_NAME))
         self.assertFalse([n for n in names if re.search(r"save|load|practi|press|start|cancel|material|open", n)])
         js = (s.HERE / "web/assistant.js").read_text(encoding="utf8")
-        self.assertEqual(set(re.findall(r"call\('([^']+)'", js)), {"/export", "/make", "/import", "/combine", "/assistant"})
+        self.assertEqual(set(re.findall(r"call\('([^']+)'", js)), {"/export", "/make", "/import", "/combine", "/assistant", "/machine"})      # /machine: only to read it, see test_app
         self.assertEqual({n for n in names if not re.search(rf"^(async )?{n}\(", js, re.M)}, set())   # the window knows every tool
 
     def test_off_until_a_window_allows_it(self):

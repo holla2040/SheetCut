@@ -266,7 +266,11 @@ class OnlyOneWayToTheCutter(unittest.TestCase):
         self.assertIn('HOST = "127.0.0.1"', own["practice.py"])
         self.assertIsNone(re.search(r"(?i)autostart|processing/state|\.press\(", own["machine.py"] + own["runner.py"] + own["machine.js"] + own["phone.py"].replace("if not m.emu.press():", "", 1) + own["phone.js"]))      # the phone's one press is on the pretend cutter
         self.assertNotIn("emu", own["machine.py"])          # and the real cutter's class has no such thing to press
-        self.assertIsNone(re.search(r"/machine\b|/sheet\b|cutter\.\w+\(", own["assistant.py"] + own["assistant.js"]))      # nothing for assistants
+        theirs = own["assistant.py"] + own["assistant.js"]
+        for ok in ("await call('/machine')", "await drive('gas',{on:q.open})"):         # an assistant may read the cutter and work the gas valve, nothing else
+            self.assertEqual(theirs.count(ok), 1)
+            theirs = theirs.replace(ok, "")
+        self.assertIsNone(re.search(r"/machine\b|/sheet\b|cutter\.\w+\(|\bdrive\(", theirs))
 
 
 if __name__ == "__main__":

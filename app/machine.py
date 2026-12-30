@@ -398,7 +398,7 @@ class Machine(Runner):
             self.say("New: the waiting job comes off")
             self.cancel()
         end = time.time() + 25
-        while (self.state in BUSY and not self.started or self.busy in ("loading", "press the blue button") or self.wanted and self.c is None) and time.time() < end:
+        while (self.state in BUSY and not self.started or self.busy in ("loading", "press the blue button") or self.wanted and self.c is None and not (self.state in BUSY and self.started)) and time.time() < end:
             time.sleep(0.1)
 
         def left_over(c):

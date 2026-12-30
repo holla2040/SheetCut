@@ -221,6 +221,27 @@ class Jobs(Rig):
         self.assertEqual(self.emu.mode, "P_IDLE")
         self.assertEqual(self.written, [])
 
+    def test_gas_valve(self):
+        sent = []
+        self.m.connect("127.0.0.1")
+        real = self.m.c.gas
+        self.m.c.gas = lambda on: (sent.append(on), real(on))
+        self.m.valve(True)
+        self.assertTrue(50 < self.m.info()["gas"] <= 60)
+        self.m.valve(False)
+        self.assertIsNone(self.m.info()["gas"])
+        self.m.valve(True)
+        self.m.gas = time.time() - 1            # its minute is up
+        end = time.time() + 8
+        while self.m.gas and time.time() < end:
+            time.sleep(0.1)
+        self.assertEqual(sent, [True, False, True, False])
+        self.m.valve(True)
+        self.load()                             # a job shuts it first
+        self.assertEqual((sent[-1], self.m.info()["gas"]), (False, None))
+        self.wait("ready")
+        self.assertRaises(g.JobError, self.m.valve, True)
+
     def test_new_leaves_a_cut_alone(self):
         self.emu.set(rate=1)
         self.m.connect("127.0.0.1")

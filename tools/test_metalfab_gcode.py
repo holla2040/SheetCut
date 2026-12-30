@@ -319,5 +319,29 @@ class Svg(unittest.TestCase):
                 self.assertAlmostEqual(min(q[i] for q in x.pts), min(q[i] for q in y.pts), 2)
 
 
+class CornerPower(unittest.TestCase):
+    def test_turned_down_only_near_corners(self):
+        square = [(100, 100), (104, 104), (130, 104), (130, 130), (104, 130), (104, 104)]
+        s = m.Settings(speed=60, corner_duty=60)
+        for tabs in ((), ((40, 41),)):
+            data = m.write_gcode([m.Path_(square, tabs=tabs, s=s)], s)
+            m.check(data)
+            duty, x, y, low = 0, 100, 100, 0
+            for l in data.decode().split("\r\n"):
+                if not (hit := re.match(r"G[01] X([\d.]+) Y([\d.]+)", l)):
+                    continue
+                new, was = (float(hit[1]), float(hit[2])), (x, y)
+                duty = int(e[1]) if (e := re.search(r" E(\d+)", l)) else duty
+                x, y = new
+                if l.startswith("G0") or duty == 0 or new == was:
+                    continue
+                mid = ((new[0] + was[0]) / 2, (new[1] + was[1]) / 2)
+                near = min(math.dist(mid, c) for c in square[1:5]) < 1.8
+                self.assertEqual(duty, 600 if near else 1000, l)
+                low += near
+            self.assertEqual(low, 9)
+        self.assertNotIn(b"E600", m.write_gcode([m.Path_(square)], m.Settings(speed=60)))
+
+
 if __name__ == "__main__":
     unittest.main()
