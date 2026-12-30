@@ -12,7 +12,7 @@ Draw, place and practise cuts without the MetalFab, then load them onto it. Ever
 
 ## Every time
 
-Double-click **SheetCut.cmd**. Your browser opens the app. Leave the small black window open while you work, and close it to quit.
+Double-click **SheetCut.cmd**. Then open http://localhost:8610 in your browser; it's worth a bookmark. A SheetCut window that's still open comes back by itself. Leave the small black window open while you work, and close it to quit.
 
 Keep it open on one PC at a time. If both PCs save the same job, Dropbox makes a "conflicted copy".
 

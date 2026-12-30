@@ -456,7 +456,7 @@ On Windows, install Python and the packages in `requirements.txt`, then double-c
     pip install -r requirements.txt
     python3 app/server.py
 
-Your browser opens the app at `http://localhost:8610`. Other PCs and phones on your network can open it at the address in its window. For this PC only:
+Then open `http://localhost:8610` in your browser. Other PCs and phones on your network can open it at the address in its window. For this PC only:
 
     python3 app/server.py --host 127.0.0.1
 

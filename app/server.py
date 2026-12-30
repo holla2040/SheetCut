@@ -630,17 +630,14 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--port", type=int, default=8610)
     ap.add_argument("--host", default="0.0.0.0", help="127.0.0.1 keeps it to this PC, so no phones")
-    ap.add_argument("--no-browser", action="store_true")
+    ap.add_argument("--browser", action="store_true", help="also open a browser window")
+    ap.add_argument("--no-browser", action="store_true", help=argparse.SUPPRESS)       # what it always does now; older commands still say so
     a = ap.parse_args()
     srv = start(a.port, host=a.host)
     url = f"http://localhost:{Handler.port}/"      # always this name: a browser keeps the drawing and choices separately for each
     print(f"SheetCut is running at {url}\nClose this window to quit.", flush=True)
-    if not a.no_browser:
-        def show():                         # a window that's still open comes back by itself within a few seconds, so another one isn't needed
-            time.sleep(5)
-            if Handler.live is None:
-                webbrowser.open(url)
-        threading.Thread(target=show, daemon=True).start()
+    if a.browser and not a.no_browser:
+        webbrowser.open(url)
     if Handler.shared:
         print(f"From the network: {' or '.join(f'http://{a}:{Handler.port}/' for a in phone.addresses(Handler.cutter.ip))}", flush=True)
     try:

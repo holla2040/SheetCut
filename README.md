@@ -72,7 +72,7 @@ The method is [NeedItMakeIt](https://www.youtube.com/@NeedItMakeIt)'s, from [thi
 
 On Windows, double-click `SheetCut.cmd`, or type `py -3` instead of `python3`.
 
-- **On this PC:** your browser opens `http://localhost:8610` by itself. Add `--no-browser` to stop that, or `--port 8620` to use another port.
+- **On this PC:** open `http://localhost:8610` in your browser. Add `--browser` to have SheetCut open it, or `--port 8620` to use another port.
 - **On a phone, or another PC:** on the same Wi-Fi, press the phone button right of **Fit to sheet** and scan the code, or type the address under it, such as `http://192.168.0.10:8610`. A phone gets [its own page](docs/phone.md).
 - **To stop it:** close its window, or press Ctrl+C.
 

@@ -9,6 +9,6 @@
 
 ## Working on SheetCut
 
-- Restart it with `python -B -X utf8 app/server.py --no-browser`. The open window comes back by itself.
+- Restart it with `python -B -X utf8 app/server.py`. It must never open a browser window by itself; the open one comes back.
 - Never restart it during a job, or with the gas valve open.
 - After changing a job from here, check what the phone has (material, speed, position) again right before the user cuts. A thick piece was once cut with the wrong settings because that check was only made earlier.
