@@ -156,7 +156,6 @@ Four kinds of layer are never cut:
 | Sheet | The sheet's outline. Locked until you want to change it |
 | Keep out | Areas that parts must stay clear of |
 | Already cut | What has been cut from this sheet |
-| Stock | The outline of the sheet, adjusted from the Sheet menu |
 
 ## Cut settings and materials
 
