@@ -287,7 +287,7 @@ class Emulator:
         if url.endswith("/peripheral/param") and par.get("type") == "fill_light":
             self.lights[data["idx"]] = data["value"]
             return {}
-        if url.endswith("/camera/exposure"):
+        if url.endswith("/v1/weld") or url.endswith("/camera/exposure"):
             return {}
         if url.endswith("/camera/snap") and STILLS[par["name"]].exists():
             return {"filename": f"/tmp/{par['name']}_1.jpg"}

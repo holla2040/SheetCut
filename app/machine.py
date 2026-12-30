@@ -65,6 +65,9 @@ def corrected(calib, fix):
     return out
 
 
+GAS_TIME = 60       # seconds the gas valve stays open before it shuts by itself
+
+
 class Machine(Runner):
     """One connection. `hold` keeps the status reader, the head moves and the photos from talking over each other."""
 
@@ -74,6 +77,8 @@ class Machine(Runner):
         self.ip = self._saved()
         self.c, self.hold, self.wanted, self.busy = None, threading.RLock(), False, ""
         self.now, self.job, self.photos, self.calibrations, self.give_up, self.shot = {}, None, {}, 0, False, None
+        self.gas_mark = None if self.pretend or not self.conf.name else self.conf.with_name("gas-open")     # there while the valve is open
+        self.gas = 1.0 if self.gas_mark and self.gas_mark.exists() else 0.0     # when the valve shuts by itself. 0: it's shut. SheetCut was killed with it open: shut it at the first reading
         self.link, self.again, self.let_go = "", 0.0, False         # link: "" | "trying" | "waiting", to connect
 
     # ---- the address
@@ -130,6 +135,11 @@ class Machine(Runner):
             if self.state in BUSY:
                 raise g.JobError("a job is on the cutter; cancel it or let it finish first")
             self.wanted = False
+            if self.c and self.gas:
+                try:
+                    self._gas(self.c, False)
+                except (OSError, g.JobError):
+                    pass                    # still marked as open, so it's shut at the next connection
             c, self.c, self.now = self.c, None, {}
             c and c.close()
 
@@ -149,6 +159,8 @@ class Machine(Runner):
             time.sleep(1.5)
 
     def _read(self):
+        if self.gas and time.time() >= self.gas:
+            self._gas(self.c, False)
         mode, alarms = self.c.status()
         self.saw(self.c, mode, alarms)
         self.now["head"] = self.c.where()
@@ -171,7 +183,7 @@ class Machine(Runner):
             self.now["head"] = c.at         # it's read all the way through a move
         return dict(ip=self.ip, pretend=self.pretend, connected=self.c is not None or self.state in BUSY, state=self.state, busy=self.busy, no=self.no, log=self.log[-12:],
                     now=self.now, resting=self.now.get("mode") in RESTING, firmware_ok=self.now.get("firmware") in (None, FIRMWARE), firmware=FIRMWARE, step=STEP,
-                    paused=self.paused if self.state == "cutting" else "", link=self.link, retry=round(max(0.0, self.again - time.time()), 1), calibrations=self.calibrations, shot=self.shot,
+                    paused=self.paused if self.state == "cutting" else "", gas=round(max(0.0, self.gas - time.time())) if self.gas else None, link=self.link, retry=round(max(0.0, self.again - time.time()), 1), calibrations=self.calibrations, shot=self.shot,
                     job=dict(name=j.get("name"), seconds=j.get("seconds"), at=round(time.time() - j["began"] - j.get("held", 0), 1) if "began" in j and self.state in BUSY else None))
 
     # ---- one thing at a time, and never during a job
@@ -185,6 +197,8 @@ class Machine(Runner):
                 raise g.JobError("connect to the cutter first")
             self.busy = what
             try:
+                if self.gas and what not in ("gas", "Looking"):
+                    self._gas(self.c, False)
                 return f(self.c)
             except OSError:
                 self.c.close()
@@ -193,6 +207,27 @@ class Machine(Runner):
         finally:
             self.busy = ""
             self.hold.release()
+
+    def _gas(self, c, on):
+        if on:                              # marked first, so a lost connection or a crash can't leave it open for good
+            self.gas = time.time() + GAS_TIME
+            self.gas_mark and self.gas_mark.touch()
+        try:
+            c.gas(on)
+        except g.JobError:
+            if on:
+                self.gas = time.time()      # it may have opened all the same: shut it at the next reading
+            raise
+        if not on:
+            self.gas = 0.0
+            self.gas_mark and self.gas_mark.unlink(missing_ok=True)
+        self.say("Gas valve open" if on else "Gas valve closed")
+
+    def valve(self, on):
+        """Opens the gas valve for a minute, to set the regulator while the gas flows. Anything else the cutter is asked to do shuts it first."""
+        if on is True and not self.pretend and studio_open():
+            raise g.JobError("xTool Studio is open on this PC. Close it first")
+        self._alone("gas", lambda c: self._gas(c, on is True))
 
     def move(self, q):
         """One step, park, home, or straight to a spot. The lid, alarms and whether the cutter is busy are checked before every part of it."""
@@ -379,6 +414,11 @@ class Machine(Runner):
         self.give_up = True                 # a home that's waiting for the button
         if self.hold.acquire(timeout=25):
             self.hold.release()
+        if self.gas and self.c is not None:
+            try:
+                self.valve(False)
+            except g.JobError:
+                pass
         if self.state in BUSY and not self.started:
             self.cancel()
             end = time.time() + 25

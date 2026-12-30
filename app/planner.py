@@ -47,6 +47,8 @@ def layer_settings(d):
         s = replace(s, soft_len=n("soft_len", 0, 50), soft_speed=n("soft_speed", 1, 400), soft_height=n("soft_height", 0, 20))
         if 0 < s.soft_height < 0.1:
             raise g.JobError(f"slow start height on layer {d.get('name', '?')} must be 0.1 mm or more, or 0 for the same height")
+    if d.get("corner_power"):
+        s = replace(s, corner_duty=n("corner_power", 10, 100))
     side = d.get("side", "auto")
     if side not in SIDES:
         raise g.JobError("unknown kerf side")
@@ -954,8 +956,8 @@ def make(shapes, layers):
     notes = info["notes"] + [c["text"] for c in info["cautions"] + slow(moves, each, layers)]
     if info["around"]:
         notes.append(f"{info['around']} jog(s) go round pieces that are already cut loose")
-    if any(p.s.pierces or p.s.soft_len for p in order):
-        notes.append("slow start and piercing haven't been tried on metal with this app yet")
+    if any(p.s.soft_len for p in order):
+        notes.append("slow start hasn't been tried on metal with this app yet")
     wait = sum(q.ms + q.delay for p in order for q in p.s.pierces) / 1000
     info.update(notes=notes, marks=[a for c in info.pop("cautions") for a in c["at"]], moves=lines(moves), cuts=len(order), seconds=round(sum(each) + wait, 1), average=round(speed), bytes=len(data),
                 cut_mm=round(sum(math.dist(a, b) for k, a, b, _ in moves if k == "cut")))

@@ -170,6 +170,7 @@ Four kinds of layer are never cut:
 | Air | 0 to 150 PSI | A reminder too. The air you set at the machine is checked against it |
 | Lead-in | 0 to 20 mm | Starts the cut in the scrap. Straight or curved |
 | Lead-out | 0 to 20 mm | Curves away into the scrap after the cut closes |
+| Corner power | 10 to 100 %, or 0 for off | Turns the laser down near sharp corners, where the head slows and the metal gets hot |
 | Outlines start | corner or mid-side | Where the outside of a part begins |
 | Cut side | automatic, inside, outside, on the line | Can also be set for one shape |
 | Tabs | 0 to 50 per part | Hold a part in the sheet. Outer outlines only |
@@ -188,7 +189,7 @@ Four kinds of layer are never cut:
 
 ### Materials
 
-- A material holds the speed, power, height, kerf, lead-in, start, pierce and slow start, plus the focus, air pressure and nozzle you set by hand.
+- A material holds the speed, power, height, kerf, lead-in, start, pierce, slow start and corner power, plus the focus, air pressure and nozzle you set by hand.
 - **Names give the thickness,** such as "22ga steel (0.030in / 0.76mm), air", so you can measure a sheet and pick the match. Give your own names the same form.
 - **One material comes tested and locked: 22ga steel with air.**
 
@@ -197,6 +198,7 @@ Four kinds of layer are never cut:
   | 120 mm/s | 100 % | 0.3 mm | 0.084 mm | 1 mm, corner start | -3 | 100 PSI | ordinary 2 mm |
 
 - **18ga steel with air has been tuned** on the same machine. It isn't built in, so save it as your own: 70 mm/s, 100 %, height 0.3 mm, kerf 0.11 mm, focus -2, 100 PSI, ordinary 2 mm nozzle.
+- **16ga steel with oxygen has been tuned** too: [the numbers](shop-test.md#16ga-steel-tuned-2026-12-29).
 - A second built-in entry has xTool Studio's own 22ga settings. It isn't locked.
 - A locked material can't be changed or deleted in the app. **Copy to change** makes one you can experiment with.
 - When your own material cuts well, **Lock settings** locks it for good.
@@ -300,6 +302,7 @@ The **Machine control** panel works in a browser on any PC on your network, and 
 - **Park** sends the head to the back and takes a new bed snapshot.
 - **Home** starts only after you press the button on the machine.
 - **Move to here:** right-click a spot on the bed and the head goes there, so you can check that the red dot lands where the map says.
+- **Open gas valve**, so you can set the regulator while the gas flows and the pressure stays on the screen. Click again to close it. It also closes by itself after a minute, or as soon as you move the head, take a bed snapshot or load a job. It isn't on the phone.
 - **Calibrate the height sensor:** click a spot of solid metal. The marker is green over metal and red near a hole or edge. The spot is then marked on the drawing.
 - **Load (▶)** sends the job. The machine then waits for its button.
 - **Pause (⏸)** stops the cut where it is. Only the button on the machine carries on. Not tried on the real cutter yet.
@@ -372,11 +375,12 @@ The practice cutter can't tell you whether a real cut will be clean.
 
 SheetCut has a built-in MCP server. An assistant that supports MCP, such as Claude Code, can work on the drawing you have open while you watch.
 
-- **It has 19 tools.** It can read the drawing, look at the bed, draw, add text, import SVG and DXF, move, copy, combine and delete shapes, fit parts on the sheet, set up layers, and check the job.
-- **It can't** save or open a job, use either cutter, change the sheet or its record of cuts, or change a material.
+- **It has 20 tools.** It can read the drawing, look at the bed, draw, add text, import SVG and DXF, move, copy, combine and delete shapes, fit parts on the sheet, set up layers, and check the job.
+- **It can't** save, open or load a job, move the head, change the sheet or its record of cuts, or change a material.
 - It can't change the speed, power, height or kerf of a locked material. It can change other cut settings, so review those before cutting.
 - Each change is one Undo step. It can undo only its own last change.
 - It waits while you have a dialog or preview open, or are in the middle of an edit.
+- At the cutter it can do one thing: open the gas valve for up to a minute, or close it.
 - Only an assistant on the same computer can connect. There's no password, so any program on that computer can use it while SheetCut is open.
 
 ## Command-line tools
@@ -411,7 +415,7 @@ All of this was on one machine with air, on 22ga steel unless it says otherwise.
 | 25 mm square with a 10 mm hole, with and without a 1 mm overcut | Both look fine. No clear difference by eye |
 | Two 0.5 mm tabs on a part | The tabs came out as they should |
 
-**Cut on 2026-12-29:** a second gauge, 18ga steel, [tuned from start to finish](shop-test.md#18ga-steel-tuned-2026-12-29). A 25.40 x 47.00 mm coupon measured 25.38 x 47.01 mm.
+**Cut on 2026-12-29:** a second gauge, 18ga steel, [tuned from start to finish](shop-test.md#18ga-steel-tuned-2026-12-29). A 25.40 x 47.00 mm coupon measured 25.38 x 47.01 mm. Then a third, [16ga steel on oxygen](shop-test.md#16ga-steel-tuned-2026-12-29): a 28 x 50 mm sample measured 28.03 x 49.91 mm.
 
 **Also worked on the real machine:** connecting, status, jogging, parking, homing, bed snapshots, live view, close-up, height sensor calibration, loading, canceling a waiting job or one in the middle of a cut, taking a waiting job off when the browser is closed, and recording cuts on the map. It also refused to jog with the lid open, and to load with the wrong air pressure or on metal already cut.
 
@@ -421,7 +425,7 @@ All of this was on one machine with air, on 22ga steel unless it says otherwise.
 
 **Not proven on the real machine:**
 
-- Pierce and slow start, which need thicker metal, and any metal other than 22ga and 18ga steel
+- Slow start, which needs thicker metal, and any metal other than 22ga, 18ga and 16ga steel
 - Test-piece sets
 - Picking up a job after a dropped connection
 - Taking a waiting job off when the SheetCut program itself is closed, not just the browser

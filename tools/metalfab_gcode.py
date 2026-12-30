@@ -52,6 +52,7 @@ class Settings:
     soft_len: float = 0     # mm
     soft_speed: float = 5
     soft_height: float = 0  # 0 = same as height
+    corner_duty: float = 0  # %, near sharp corners, where the head slows. 0 = same as duty
 
 
 # (cut settings, what the operator sets by hand, where the numbers came from, path defaults)
@@ -987,6 +988,32 @@ def pm(percent):
     return round(percent * 10)
 
 
+def corner_spans(pts, s):
+    """Where the laser is turned down: (start, end) distances round each sharp corner, and before the end, where the head slows.
+
+    They're as long as the head takes to slow from full speed at 1000 mm/s2, the figure in Studio's time estimate.
+    The start of the cut is left at full power, so it gets through."""
+    if not s.corner_duty or s.corner_duty >= s.duty:
+        return []
+    reach, d, at = max(0.5, s.speed ** 2 / 2000), 0.0, []
+    for a, b, c in zip(pts, pts[1:], pts[2:]):
+        d += math.dist(a, b)
+        u, v = (b[0] - a[0], b[1] - a[1]), (c[0] - b[0], c[1] - b[1])
+        if abs(math.atan2(u[0] * v[1] - u[1] * v[0], u[0] * v[0] + u[1] * v[1])) > math.radians(30):
+            at.append(d)
+    whole = d + math.dist(pts[-2], pts[-1])
+    out, first = [], max(1.0, s.soft_len)
+    for c in (*at, whole):
+        a, b = max(first, c - reach), min(whole, c + reach)
+        if b - a < 0.01:
+            continue
+        if out and a <= out[-1][1] + 0.2:
+            out[-1] = (out[-1][0], b)
+        else:
+            out.append((a, b))
+    return out
+
+
 def write_gcode(order, job: Settings, date=None):
     date = date or datetime.datetime.now().strftime("%Y_%m_%d_%H_%M_%S")
     out = [HEAD.format(date=date, sp=" ")]
@@ -994,7 +1021,9 @@ def write_gcode(order, job: Settings, date=None):
     full = lambda f: f" S{pm(s.power)} F{round(f * 60)} H{s.hz} E{pm(s.duty)}"
     for k, path in enumerate(order):
         s = path.s or job
-        cuts = [d for t in path.tabs for d in t] + ([s.soft_len] if s.soft_len else [])
+        low = corner_spans(path.pts, s)
+        whole = sum(math.dist(a, b) for a, b in zip(path.pts, path.pts[1:]))
+        cuts = [d for t in path.tabs for d in t] + ([s.soft_len] if s.soft_len else []) + [d for t in low for d in t if d < whole - 1e-5]
         pts, dist = along(path.pts, cuts)
         out.append(BLOCK_HEAD)
         for p in (*(path.via if k else ()), pts[0]):
@@ -1009,7 +1038,12 @@ def write_gcode(order, job: Settings, date=None):
         soft = s.soft_len > 0
         out.append(f"G200.4 S1 D{(s.soft_height if soft and s.soft_height else s.height):.2f}\n")
         tail = full(s.soft_speed if soft else s.speed)
+        now, tab, was = s.duty, False, 0.0
         for p, d in zip(pts[1:], dist[1:]):
+            want = s.corner_duty if any(a < (was + d) / 2 < b for a, b in low) else s.duty
+            if want != now and not tab:
+                tail, now = tail.split(" E")[0] + f" E{pm(want)}", want
+            was = d
             out.append(f"G1 {xy(p)}{tail}\n")
             tail = ""
             if soft and abs(d - s.soft_len) < 1e-4:
@@ -1018,9 +1052,10 @@ def write_gcode(order, job: Settings, date=None):
                 tail, soft = f" F{round(s.speed * 60)}", False
             if any(abs(d - a) < 2e-5 for a, _ in path.tabs):
                 out.append(f"# breakPointStart\nG1 {xy(p)} E0\n")
+                tab = True
             if any(abs(d - b) < 2e-5 for _, b in path.tabs):
                 out.append(f"# breakPointEnd\nG0 {xy(p)} F9600\n")
-                tail = full(s.speed)
+                tail, tab, now = full(s.speed), False, s.duty
         out.append(BLOCK_TAIL)
     top = min(y for path in order for _, y in path.pts)
     out.append(f"G200.5 T0 Z0 F6000 \nG200.3 A0\nG0 Y{max(0, top - 20):.3f} F9600\n# HJ003 TAIL\nG4 P0.1\n\n")

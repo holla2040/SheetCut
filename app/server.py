@@ -42,7 +42,7 @@ JOBS = ROOT / "jobs"
 TOKEN = secrets.token_urlsafe(24)
 MAX_BODY = 120_000_000
 NAMES = {"22ga": "22ga steel (0.030in / 0.76mm), air", "22ga-studio": "22ga steel (0.030in / 0.76mm), Studio's settings"}
-EXTRA = ("pierces", "soft_len", "soft_speed", "soft_height")       # a material has these only if it uses them
+EXTRA = ("pierces", "soft_len", "soft_speed", "soft_height", "corner_power")       # a material has these only if it uses them
 WEB = {"/screen_test.js": "text/javascript", "/loose.js": "text/javascript", "/lesson.js": "text/javascript", "/style.css": "text/css", "/geom.js": "text/javascript", "/tools.js": "text/javascript", "/app.js": "text/javascript", "/extra.js": "text/javascript", "/photos.js": "text/javascript", "/machine.js": "text/javascript", "/assistant.js": "text/javascript"}
 PAGES = {p: (HERE / "web" / p[1:]).read_bytes() for p in ("/index.html", "/phone.html", *WEB, *phone.WEB)}     # read once, so an update can't mix a new page with an old program
 
@@ -409,6 +409,8 @@ class Handler(BaseHTTPRequestHandler):
             return m.snapshot(q.get("park") is not False)
         elif do == "look":
             return m.look(q["cam"])
+        elif do == "gas":
+            m.valve(q.get("on"))
         elif do == "left":
             m.left()
         elif do == "cancel":

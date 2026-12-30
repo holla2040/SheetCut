@@ -102,9 +102,28 @@ Bare steel, measured at 0.047in (1.19mm). Air, ordinary 2 mm nozzle, 100 PSI, he
 - **Size:** a 25.40 x 47.00 mm coupon measured 25.38 x 47.01 mm. Its 6.35 mm hole read 6.27 mm.
 - **Where you cut matters.** The four pieces cut at the clamped end of the sheet came out rough, two of them on one side only. The final settings were rough there too, and much cleaner in the middle of the sheet. The clamp or a slat close to the cut may be the cause; neither is proven. Keep test pieces about 50 mm from the clamp and 9 mm or more from a slat.
 
+## 16ga steel, tuned 2026-12-29
+
+Bare steel, measured at 0.0585in (1.49mm). **Oxygen**, 8.7 PSI wanted, DL 1 mm nozzle with the 20 mm extension tube, height 0.6 mm, 100 % power, 4 mm lead-in.
+
+| Speed | Focus | Corner power | Kerf | Pierce |
+|---|---|---|---|---|
+| **60 mm/s** | **-5** | **60 %** | **0.35 mm** | 300 ms at 6 mm, 100 %, 55 % duty, 500 Hz, then 200 ms wait |
+
+Speed, focus, height, gas and pierce started from xTool's row for 2 mm steel.
+
+- **Air never got clean.** Ordinary 2 mm nozzle, 100 PSI, height 0.3 mm: 15 to 80 mm/s at focus -3, then 35 mm/s at -4 and -5. Every piece had dross and specks. The best was focus -4 or -5 at 35 mm/s.
+- **SaveGas 4 mm nozzle: don't use it.** The head pushed down on the sheet and knocked the focus out of place. Why isn't known.
+- **Oxygen at full power** gave smooth edges and dross that came off with a fingernail, except for a big lump between two slots and more at the corner beside them.
+- **Corner power** fixed most of that. 60 % was best, 40 % also cut through, and 25 % left the corners and slots joined.
+- **Speed,** at 60 % corner power: 70 mm/s dropped out but was no cleaner than 60. 80 was still slightly joined, and 90 didn't come out.
+- **Size:** a 28 x 50 mm sample measured 28.03 x 49.91 mm. Its 12.7 and 6.35 mm holes read 12.56 and 6.33 mm.
+- **Pressure** read about 10 to 11 PSI with the valve closed, and about 7 with it open.
+- The beam's centering in the DL nozzle wasn't checked.
+
 ## Leave for another day
 
-Pierce and slow start (they need thicker metal and a new material), test-piece sets, and the tutorial.
+Slow start (it needs thicker metal and a new material), test-piece sets, and the tutorial.
 
 ## If the app can't load
 

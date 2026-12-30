@@ -70,7 +70,7 @@ const pathShape=(paths,more={})=>newShape('path',{geo:{paths},...more});
 const selBox=()=>G.joinBox(picked().map(boxOf));
 const family=s=>s.group.length?doc.shapes.filter(o=>o.group[0]===s.group[0]&&unlocked(o)).map(o=>o.id):[s.id];
 
-const NOPIERCE={pierces:[],soft_len:0,soft_speed:5,soft_height:0};
+const NOPIERCE={pierces:[],soft_len:0,soft_speed:5,soft_height:0,corner_power:0};
 const keepLayer=()=>({id:'keep',name:'Keep out',color:'#ff3b30',...DEFAULTS,role:'keep'});      // every drawing has one
 const doneLayer=()=>({id:'done',name:'Already cut',color:'#aab0b6',...DEFAULTS,role:'done'});      // so does this: the cuts recorded on the sheet
 const DEFAULTS={role:'cut',on:true,show:true,lock:false,side:'auto',tabs:0,tab_size:0.5,overcut:0,lead_shape:'straight',lead_out:0,...NOPIERCE};
@@ -314,7 +314,7 @@ function adjustSheet(){
   setLayer(l.id,{lock:false,show:true}); pick(doc.shapes.filter(s=>s.layer===l.id).map(s=>s.id)); useTool('node'); hint('Drag the corners or edges of the sheet outline. Pick Sheet > Adjust sheet outline again when it\'s right.');
 }
 const LOCKED=['speed','power','height','kerf'], drifted=l=>{const m=S.materials[l.material]; return !!m?.tested&&(LOCKED.some(k=>Math.abs(l[k]-m[k])>1e-9)||recipe(l)!==recipe(m)||['focus','psi'].some(k=>l.hand&&k in l.hand&&l.hand[k]!==m.manual[k]))};
-const recipe=o=>JSON.stringify([o.pierces||[],o.soft_len||0,...(o.soft_len?[o.soft_speed,o.soft_height||0]:[])]);          // slow start and pierce, as part of a material
+const recipe=o=>JSON.stringify([o.pierces||[],o.soft_len||0,...(o.soft_len?[o.soft_speed,o.soft_height||0]:[]),o.corner_power||0]);          // slow start and pierce, as part of a material
 let moreOpen=false;
 const nozzleName=n=>n?.replace(/^ordinary (.+)/,'$1 cutting');      // Studio shows its "ordinary" nozzle as "Cutting nozzle"
 function manual(){const l=doc.layers.find(l=>l.id===active&&l.role==='cut')||doc.layers.find(l=>l.role==='cut'&&l.on), h=l&&handOf(l); const over=h?.psi>S.max_psi; $('manual').replaceChildren(...[['Focus',h?.focus],['Air',h&&`${h.psi} PSI`,over],['Nozzle',nozzleName(h?.nozzle)]].map(([a,v,bad])=>el('div',{title:bad?'More than your compressor gives':'Set this at the machine'},el('dt',{textContent:a}),el('dd',{textContent:v??'–',className:bad?'bad':''}))))}
@@ -330,7 +330,7 @@ function settings(){
     ...(m?.tested&&drifted(l)?[el('p',{className:'note',textContent:'Doesn\'t match the locked numbers. Press Reset.'})]:[]),
     el('details',{className:'more',open:moreOpen,ontoggle:e=>moreOpen=e.target.open},el('summary',{textContent:'More settings'}),el('div',{className:'fields'},field('Lead-in, mm',l.lead,set('lead'),{min:0,max:20}),field('Lead-in shape',l.lead_shape||'straight',set('lead_shape'),{title:'Curved runs smoothly onto the line, so the head needn\'t slow for a turn. A start at a corner already runs straight in, so it stays as it is.',options:[['straight','straight'],['curved','curved']]}),field('Outlines start',l.start,set('start'),{options:[['at a corner','corner'],['mid-side','side']]}),
     field('Cut on which side',l.side,set('side'),{wide:true,options:[['Automatic: holes inside, parts outside','auto'],['Always inside the line','inside'],['Always outside the line','outside'],['On the line, no kerf','line']]}),
-    field('Tabs per part',l.tabs,v=>set('tabs')(Math.round(v)),{min:0,max:50}),field('Tab size, mm',l.tab_size,set('tab_size'),{min:.05,max:20}),field('Overcut, mm',l.overcut,set('overcut'),{min:0,max:20}),field('Lead-out, mm',l.lead_out||0,set('lead_out'),{min:0,max:20,title:'After the cut closes, runs on and curves away into the scrap, so the head doesn\'t stop on the finished edge. 0 turns it off.'})),pierceBox(l,m),
+    field('Tabs per part',l.tabs,v=>set('tabs')(Math.round(v)),{min:0,max:50}),field('Tab size, mm',l.tab_size,set('tab_size'),{min:.05,max:20}),field('Overcut, mm',l.overcut,set('overcut'),{min:0,max:20}),field('Lead-out, mm',l.lead_out||0,set('lead_out'),{min:0,max:20,title:'After the cut closes, runs on and curves away into the scrap, so the head doesn\'t stop on the finished edge. 0 turns it off.'}),(f=>{if(m?.tested){f.querySelector('input').disabled=true; f.title='Locked. Press Copy to change to try other numbers.'} return f})(field('Corner power, %',l.corner_power||0,v=>set('corner_power')(v&&Math.max(10,v)),{min:0,max:100,title:'Turns the laser down near sharp corners, where the head slows and the metal gets hot. 10 to 100. 0 turns it off.'}))),pierceBox(l,m),
       el('div',{className:'row'},el('button',{textContent:'Cut sooner',disabled:i<1,onclick:()=>{const a=[...doc.layers]; [a[i-1],a[i]]=[a[i],a[i-1]]; commit({...doc,layers:a})}}),
       ...(picked().some(s=>s.layer!==l.id&&layerOf(s).role!=='stock')?[el('button',{textContent:'Move selected here',title:'Move the selected shapes to this layer',onclick:()=>toLayer(l)})]:[]),
       el('button',{textContent:'Delete layer',disabled:doc.layers.filter(x=>x.role==='cut').length<2,onclick:()=>{const rest=doc.layers.filter(x=>x!==l); commit({shapes:doc.shapes.filter(s=>s.layer!==l.id),layers:rest})}}))),

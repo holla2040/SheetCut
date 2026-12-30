@@ -2,6 +2,7 @@
 
 The drawing lives in the browser window, so the window does the work: while it's open it keeps asking here for the
 next request, and app/web/assistant.js carries it out. No tool saves a file, changes a material, or touches the practice cutter.
+The only thing one can do at the real cutter is open and close the gas valve.
 """
 import json
 import math
@@ -42,7 +43,8 @@ LAYER = words("Layer id from get_layers. Left out: the layer the user is drawing
 POS = no(-10000, 10000)
 CUTTING = dict(speed=no(1, 400, "mm/s"), power=no(1, 100, "%"), height=no(0.1, 20, "Nozzle height, mm"), kerf=no(0, 2, "Slot width, mm"),
                lead=no(0, 20, "Lead-in, mm"),
-               lead_shape=one("straight", "curved", about="curved runs smoothly onto the line on holes and round parts"), start=one("corner", "side"), side=SIDE, tabs=no(0, 50, "Tabs per part", "integer"), tab_size=no(0.05, 20), overcut=no(0, 20), lead_out=no(0, 20, "Run-on into the scrap after the cut closes, mm"))
+               lead_shape=one("straight", "curved", about="curved runs smoothly onto the line on holes and round parts"), start=one("corner", "side"), side=SIDE, tabs=no(0, 50, "Tabs per part", "integer"), tab_size=no(0.05, 20), overcut=no(0, 20), lead_out=no(0, 20, "Run-on into the scrap after the cut closes, mm"),
+               corner_power=no(0, 100, "Laser power near sharp corners, where the head slows, %: 10 to 100, or 0 for off"))
 TOOLS = [
     tool("get_status", "The open drawing, bed and stock size, metal already cut out, selection, and what must be set by hand at the machine.", reads=True),
     tool("get_layers", "Layers with their cut settings, in cutting order, and the materials to choose from. Locked materials are the tested ones.", reads=True),
@@ -81,6 +83,8 @@ TOOLS = [
     tool("add_layer", "Adds a cut layer, with the settings of another if like is given.", dict(name=words("Name", 40), like=words("Layer id to copy settings from")), ["name"]),
     tool("update_layer", "Changes one cut layer. Changing material resets its numbers. Speed, power, height and kerf of a locked material are refused. The user must review any change before cutting.",
          dict(layer=words("Layer id"), name=words("Name", 40), material=words("Material id from get_layers"), on={**YES, "description": "Whether it is cut"}, **CUTTING), ["layer"]),
+    tool("gas_valve", "Opens or closes the cutter's gas valve, so the user can set the regulator while gas flows. It closes by itself after a minute. Open it only when the user asks. Without `open` it only reads the pressure.",
+         dict(open=YES)),
     tool("undo", "Takes back your own last change. Refused if the user has changed something since."),
 ]
 BY_NAME = {t["name"]: t for t in TOOLS}

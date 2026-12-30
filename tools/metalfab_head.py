@@ -21,6 +21,7 @@ STEP = 50.0
 PARAM = "/v1/peripheral/param"
 HOMES = ({"action": "go_home_z", "waitTime": 0}, {"action": "go_home", "waitTime": 0})      # as Studio sends them, head up first
 CALIBRATE = {"type": "calibration"}, {"action": "start"}       # the height sensor, as Studio sends it. This "start" can't start a job: jobs start at /v1/processing
+GAS = "/v1/weld"                    # opens and shuts the gas valve, as in Studio's log of 2026-12-29
 SHOTS = {"main": "global_calib.json", "deep": "local_calib.json"}
 
 
@@ -37,6 +38,8 @@ def fine(method, url, params, data):
     if what == ("PUT", "/v1/filetransfer/download"):
         name = str(data.get("filename"))
         return data.get("filetype") == 5 and name.startswith("/tmp/") and ".." not in name or data.get("filetype") == 3 and name in SHOTS.values()
+    if what == ("PUT", GAS):
+        return not params and data in ({"type": "set_weld_gas", "gas": 0}, {"type": "set_weld_gas", "gas": 1})
     if what == ("GET", PARAM):
         return params == {"type": "laser_head"} and data == {"action": "get_coord"}
     if what == ("PUT", PARAM) and params == {"type": "fill_light"}:
@@ -229,6 +232,16 @@ class Head(Cutter):
             time.sleep(0.2)
         self._go("z", SLOW, {"z": 0})
         return str(result.get("result"))[:20]
+
+    def gas(self, on):
+        """The gas valve, to set the regulator while it flows. Shutting it is never refused."""
+        if on:
+            mode, alarms = self.status()
+            if mode.get("mode") not in RESTING:
+                raise JobError("the cutter is busy, so the gas valve wasn't opened")
+            if alarms and alarms != "[]":
+                raise JobError("the cutter has an alarm, so the gas valve wasn't opened")
+        self.ask("PUT", GAS, {}, {"type": "set_weld_gas", "gas": 1 if on else 0})
 
     # ---- looking
     def _light(self, idx, value):

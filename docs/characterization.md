@@ -132,6 +132,8 @@ Useful calls [read]:
 | Job control | `PUT /v1/processing/state`, `action` = start / pause / stop |
 | Job progress | `GET /v1/processing/progress` |
 | Gas, focus, red dot | `/v1/weld` |
+| Gas on or off, without a job | `PUT /v1/weld`, `{type: set_weld_gas, gas: 1}` for on, `gas: 0` for off. Seen in Studio's log when its **Gas control** was used on 2026-12-29. SheetCut's **Open gas valve** button sends it |
+| Single laser pulse | `PUT /v1/peripheral/param?type=laser_head`, `{action: laser_ctrl, power: '300', duty: '500', frq: '3000', time: '200'}`: 30 %, 50 % duty, 3000 Hz, 200 ms. From Studio's log for **Welding gun light position correction** on 2026-12-29. **It fires the laser at once, with no press of the machine's button. SheetCut must never send it** |
 | Capacitive head temperature | `GET /v1/peripheral/param?type=cap_head` |
 | Vibration compensation | `POST /v1/vibration` (the machine shakes for minutes) |
 | Camera | `/v1/camera/snap`, `/v1/camera/flash` (calibration data) |

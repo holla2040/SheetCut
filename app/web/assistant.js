@@ -20,7 +20,7 @@ function drawOn(id){const l=id?layer(id):[doc.layers.find(l=>l.id===active),...d
 const change=(ids,f)=>{const have=new Set(ids); commit({...doc,shapes:doc.shapes.map(s=>have.has(s.id)?f(s):s)}); return report(ids)};
 const put=shapes=>{add(shapes); return report(shapes.map(s=>s.id))};
 const tag=()=>'a'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
-const SET=['speed','power','height','kerf','lead','lead_shape','start','side','tabs','tab_size','overcut','lead_out'];
+const SET=['speed','power','height','kerf','lead','lead_shape','start','side','tabs','tab_size','overcut','lead_out','corner_power'];
 const layerInfo=l=>({id:l.id,name:l.name,use:l.role,shapes:doc.shapes.filter(s=>s.layer===l.id).length,shown:l.show,locked:l.lock,...(l.role==='cut'?{cut:l.on,material:l.material,...Object.fromEntries(SET.map(k=>[k,l[k]]))}:{})});
 const byHand=()=>[...new Map(cutting().map(layerOf).filter(l=>S.materials[l.material]).map(l=>{const m=S.materials[l.material], h=handOf(l), o={material:m.title,locked:!!m.tested,focus:h.focus,air_psi:h.psi,nozzle:h.nozzle}; return [JSON.stringify(o),o]})).values()];
 
@@ -73,12 +73,13 @@ async fit_on_stock(q){const l=find(q.ids), at=doc; if(l.some(s=>layerOf(s).role!
 add_layer(q){const o=q.like&&layer(q.like); if(o&&o.role!=='cut') no('like must be a cut layer'); const n=newLayer(q.name), l=o?{...o,id:n.id,color:n.color,name:n.name,on:true,show:true,lock:false}:n, i=doc.layers.findIndex(l=>l.role!=='cut'), k=i<0?doc.layers.length:i; commit({...doc,layers:[...doc.layers.slice(0,k),l,...doc.layers.slice(k)]}); return layerInfo(l)},
 update_layer(q){
   const l=layer(q.layer), {layer:_,material,...more}=q; if(l.role!=='cut') no('only cut layers have settings'); if(l.lock) no(`layer "${l.name}" is locked. Only the user can unlock it`);
-  if(material!==undefined&&!Object.hasOwn(S.materials,material)) no(`there is no material ${material}; get_layers lists them`); const m=S.materials[material??l.material], bad=m?.tested?LOCKED.filter(k=>more[k]!==undefined&&Math.abs(more[k]-m[k])>1e-9):[];
+  if(material!==undefined&&!Object.hasOwn(S.materials,material)) no(`there is no material ${material}; get_layers lists them`); const m=S.materials[material??l.material], bad=m?.tested?[...LOCKED,'corner_power'].filter(k=>more[k]!==undefined&&Math.abs(more[k]-(m[k]||0))>1e-9):[];
   if(bad.length) no(`"${m.title}" is locked, so its ${bad.join(', ')} can't be changed. Pick another material, or ask the user to press Copy to change`);
   setLayer(l.id,{...(material!==undefined?{material,hand:undefined,...cutOf(m)}:{}),...more}); return {...layerInfo(layer(l.id)),review:'The user must review these settings before cutting.'}},
+async gas_valve(q){if(practising) no('Machine control is on Emulated. Ask the user to pick MetalFab'); const r=q.open===undefined?await call('/machine'):await drive('gas',{on:q.open}); if(!r.connected) no('the cutter isn\'t connected'); if(q.open!==undefined) await sawMachine(r); return {open:r.gas!=null,closes_in_seconds:r.gas,psi:r.now.psi,lid:r.now.lid}},
 undo(){if(!byAI.has(doc)||!past.length) no('the last change wasn\'t yours, so it was left alone'); undo(past,future); return {undone:true}},
 };
-const READS=['get_status','get_layers','get_shapes','export_shapes','get_picture','check_job','find_fonts'];
+const READS=['get_status','get_layers','get_shapes','export_shapes','get_picture','check_job','find_fonts','gas_valve'];      // the valve isn't part of the drawing
 function ready(at){                                  // an edit mustn't land in the middle of what the user is doing
   if(at&&at!==doc) no('the user changed the drawing meanwhile, so nothing was done. Look again and retry');
   if(lesson) no('the user is in a lesson; nothing was done. Try again when it\'s over');
