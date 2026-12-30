@@ -154,6 +154,8 @@ The map belongs to the sheet on the bed: its outline, its snapshot and every cut
 
 **Locked materials can't be changed:** speed, power, height, kerf, pierce, slow start, corner power, focus, air and nozzle. To experiment, press **Copy to change**. Once your own material cuts well, **Lock settings** locks it too, for good. Lead-in, overcut, start and tabs can still differ by layer.
 
+**Notes** under the air pressure belong to the material, not the drawing. They're saved as you type, for locked materials too.
+
 **Metals:** 22ga steel with air comes tested and locked. Other materials say "Not locked yet" until you test and lock them. 18ga, 16ga, 14ga and 11ga steel have been tuned too: the numbers for [18ga](shop-test.md#18ga-steel-tuned-2026-12-29), [16ga](shop-test.md#16ga-steel-tuned-2026-12-29), [14ga](shop-test.md#14ga-steel-tuned-2026-12-30) and [11ga](shop-test.md#11ga-steel-tuned-2026-12-30).
 
 **Material names** give the gauge, the thickness in inches and mm, and the gas: "18ga steel (0.047in / 1.19mm), air". So you can measure a sheet and pick the match. Name your own the same way, with no space before a unit.

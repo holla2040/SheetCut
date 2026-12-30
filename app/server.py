@@ -245,6 +245,25 @@ def saved_jobs():
     return [dict(name=f.name.removesuffix(".mfab.json"), time=int(f.stat().st_mtime), gcode=(JOBS / f"{f.name.removesuffix('.mfab.json')}.gcode.txt").exists()) for f in fs[:200]]
 
 
+def notes():
+    """What you wrote about each material. Kept apart from the numbers, so a locked or built-in one can have notes too."""
+    f = JOBS / "material-notes.json"
+    return json.loads(f.read_text(encoding="utf8")) if f.exists() else {}
+
+
+def save_notes(key, text):
+    if key not in materials():
+        raise g.JobError("that material isn't there any more")
+    try:
+        all = notes()
+    except ValueError:
+        raise g.JobError("jobs/material-notes.json is damaged, so nothing was saved over it. Restore an older copy from Dropbox")
+    all[key] = str(text)[:4000]
+    JOBS.mkdir(exist_ok=True)
+    write_whole(JOBS / "material-notes.json", json.dumps({k: v for k, v in all.items() if v.strip()}, indent=1, ensure_ascii=False))
+    return dict(saved=True)
+
+
 def materials():
     own = {}
     f = JOBS / "materials.json"
@@ -255,11 +274,17 @@ def materials():
             pass
     out = {k: dict(title=NAMES.get(k, k), manual=m, source=src, builtin=True, tested=k == "22ga",
                    **{x: asdict(s)[x] for x in ("speed", "power", "height")}, **p) for k, (s, m, src, p) in g.PRESETS.items()}
-    return {**out, **{k: {**v, "builtin": False} for k, v in own.items() if k not in out}}
+    try:
+        said = notes()
+    except ValueError:
+        said = {}
+    return {k: {**v, "notes": said.get(k, "")} for k, v in {**out, **{k: {**v, "builtin": False} for k, v in own.items() if k not in out}}.items()}
 
 
 def save_material(q):
-    """Keep, lock or delete one of your own materials. A locked one is read-only from then on."""
+    """Keep, lock or delete one of your own materials. A locked one is read-only from then on, except for its notes."""
+    if "notes" in q:
+        return save_notes(q["key"], q["notes"])
     f = JOBS / "materials.json"
     if f.exists():
         try:
@@ -267,7 +292,7 @@ def save_material(q):
         except ValueError:
             raise g.JobError("jobs/materials.json is damaged, so nothing was saved over it. Restore an older copy from Dropbox")
     now = materials()
-    own = {k: v for k, v in now.items() if not v.get("builtin")}
+    own = {k: {x: y for x, y in v.items() if x != "notes"} for k, v in now.items() if not v.get("builtin")}
     if q.get("delete"):
         if now.get(q["delete"], {}).get("tested"):
             raise g.JobError("that material is locked, so it can't be deleted")

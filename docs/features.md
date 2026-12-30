@@ -207,6 +207,7 @@ Four kinds of layer are never cut:
 - **14ga and 11ga steel with oxygen have been tuned** as well: the numbers for [14ga](shop-test.md#14ga-steel-tuned-2026-12-30) and [11ga](shop-test.md#11ga-steel-tuned-2026-12-30).
 - A second built-in entry has xTool Studio's own 22ga settings. It isn't locked.
 - A locked material can't be changed or deleted in the app. **Copy to change** makes one you can experiment with.
+- Every material has a **Notes** box, for what you saw when you cut it. It's saved as you type, and a locked material can have notes too.
 - When your own material cuts well, **Lock settings** locks it for good.
 - SheetCut warns you if one job mixes layers that need different focus or air settings.
 

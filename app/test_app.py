@@ -175,6 +175,9 @@ class Saving(unittest.TestCase):
                 self.assertFalse(m["materials"]["own-16-ga-test"]["tested"])
                 self.assertTrue(s.save_material({**mat, "lock": True})["materials"]["own-16-ga-test"]["tested"])
                 kept = (s.JOBS / "materials.json").read_bytes()
+                for k in ("own-16-ga-test", "22ga"):        # locked ones too, and the numbers stay as they are
+                    s.save_material(dict(key=k, notes="lump at the end"))
+                    self.assertEqual(s.materials()[k]["notes"], "lump at the end")
                 for bad in (mat, {**mat, "title": "16 GA  test!"}, {**mat, "title": "22ga steel (0.030in / 0.76mm), air"}, {"delete": "own-16-ga-test"}, {"delete": "22ga"}):
                     with self.assertRaises(s.g.JobError):
                         s.save_material(bad)
