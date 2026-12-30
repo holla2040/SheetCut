@@ -70,7 +70,7 @@ class Emulated(Machine):
 
     def brief(self):
         """For the PC's Emulated panel."""
-        return dict(state=self.state, log=self.log[-12:], no=self.no, machine=self.emu.info(), busy=self.busy, calibrated=self.emu.calibrated, paused=self.paused if self.state == "cutting" else "")
+        return dict(state=self.state, log=self.log[-12:], no=self.no, machine=self.emu.info(), busy=self.busy, calibrated=self.emu.calibrated, cal_at=self.cal_at, paused=self.paused if self.state == "cutting" else "")
 
     def info(self):
         r, e = super().info(), self.emu.info()

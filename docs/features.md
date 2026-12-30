@@ -204,7 +204,7 @@ Four kinds of layer are never cut:
 
 - **18ga steel with air has been tuned** on the same machine. It isn't built in, so save it as your own: 70 mm/s, 100 %, height 0.3 mm, kerf 0.11 mm, focus -2, 100 PSI, ordinary 2 mm nozzle.
 - **16ga steel with oxygen has been tuned** too: [the numbers](shop-test.md#16ga-steel-tuned-2026-12-29).
-- **14ga steel with oxygen has been tuned** as well: [the numbers](shop-test.md#14ga-steel-tuned-2026-12-30).
+- **14ga and 11ga steel with oxygen have been tuned** as well: the numbers for [14ga](shop-test.md#14ga-steel-tuned-2026-12-30) and [11ga](shop-test.md#11ga-steel-tuned-2026-12-30).
 - A second built-in entry has xTool Studio's own 22ga settings. It isn't locked.
 - A locked material can't be changed or deleted in the app. **Copy to change** makes one you can experiment with.
 - When your own material cuts well, **Lock settings** locks it for good.
@@ -309,7 +309,8 @@ The **Machine control** panel works in a browser on any PC on your network, and 
 - **Home** starts only after you press the button on the machine.
 - **Move to here:** right-click a spot on the bed and the head goes there, so you can check that the red dot lands where the map says.
 - **Open gas valve**, so you can set the regulator while the gas flows and the pressure stays on the screen. Click again to close it. It also closes by itself after a minute, or as soon as you move the head, take a bed snapshot or load a job. It isn't on the phone.
-- **Calibrate the height sensor:** click a spot of solid metal. The marker is green over metal and red near a hole or edge. The spot is then marked on the drawing.
+- **Calibrate the height sensor:** click a spot of solid metal. The marker is green over metal and red near a hole or edge. A yellow plus then stays on that spot, on the PC and the phone, until another sheet goes on the bed.
+- **Laser position:** a red dot in a white ring shows on the bed picture where the laser is, on the PC and the phone. It's hidden during a cut, because the cutter isn't asked for its position then.
 - **Load (▶)** sends the job. The machine then waits for its button.
 - **Pause (⏸)** stops the cut where it is. Only the button on the machine carries on. Not tried on the real cutter yet.
 - **Zoom to sheet** fills the view with the sheet.
@@ -423,7 +424,7 @@ All of this was on one machine with air, on 22ga steel unless it says otherwise.
 
 **Cut on 2026-12-29:** a second gauge, 18ga steel, [tuned from start to finish](shop-test.md#18ga-steel-tuned-2026-12-29). A 25.40 x 47.00 mm coupon measured 25.38 x 47.01 mm. Then a third, [16ga steel on oxygen](shop-test.md#16ga-steel-tuned-2026-12-29): a 28 x 50 mm sample measured 28.03 x 49.91 mm.
 
-**Cut on 2026-12-30:** a fourth gauge, [14ga steel on oxygen](shop-test.md#14ga-steel-tuned-2026-12-30). A 28 mm square measured 27.92 mm.
+**Cut on 2026-12-30:** a fourth gauge, [14ga steel on oxygen](shop-test.md#14ga-steel-tuned-2026-12-30). A 28 mm square measured 27.92 mm. Then a fifth, [11ga steel on oxygen](shop-test.md#11ga-steel-tuned-2026-12-30), where 5 PSI left no dross.
 
 **Also worked on the real machine:** connecting, status, jogging, parking, homing, bed snapshots, live view, close-up, height sensor calibration, loading, canceling a waiting job or one in the middle of a cut, taking a waiting job off when the browser is closed, and recording cuts on the map. It also refused to jog with the lid open, and to load with the wrong air pressure or on metal already cut.
 
@@ -433,7 +434,7 @@ All of this was on one machine with air, on 22ga steel unless it says otherwise.
 
 **Not proven on the real machine:**
 
-- Slow start, which needs thicker metal, and any metal other than 22ga, 18ga, 16ga and 14ga steel
+- Slow start, which needs thicker metal, and any metal other than 22ga, 18ga, 16ga, 14ga and 11ga steel
 - Test-piece sets
 - Picking up a job after a dropped connection
 - Taking a waiting job off when the SheetCut program itself is closed, not just the browser

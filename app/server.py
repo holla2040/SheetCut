@@ -549,6 +549,9 @@ class Handler(BaseHTTPRequestHandler):
                 if q["do"] != "list" and self.cutter.state in machine.BUSY:
                     raise g.JobError("a job is on the cutter, so the sheet can't be changed now")
                 r = self.bed.do(q)
+                if q["do"] in ("new", "switch"):        # the mark was on the other sheet
+                    for m in (self.cutter, self.run):
+                        m.cal_mark(None)
             elif self.path == "/assistant":
                 r = self.window.listen(q, self.still_there)
             elif self.path in ("/combine", "/offset", "/text", "/bridge", "/material"):

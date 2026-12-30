@@ -79,6 +79,8 @@ class Machine(Runner):
         self.now, self.job, self.photos, self.calibrations, self.give_up, self.shot = {}, None, {}, 0, False, None
         self.gas_mark = None if self.pretend or not self.conf.name else self.conf.with_name("gas-open")     # there while the valve is open
         self.gas = 1.0 if self.gas_mark and self.gas_mark.exists() else 0.0     # when the valve shuts by itself. 0: it's shut. SheetCut was killed with it open: shut it at the first reading
+        self.cal_file = self.conf.with_name("calibrated-at.json") if self.conf.name else None
+        self.cal_at = self._cal_kept()      # where the height sensor was last calibrated on this sheet, [x, y], for the mark on the bed picture
         self.link, self.again, self.let_go = "", 0.0, False         # link: "" | "trying" | "waiting", to connect
 
     # ---- the address
@@ -87,6 +89,23 @@ class Machine(Runner):
             return address(json.loads(self.conf.read_text(encoding="utf8"))["ip"])
         except (OSError, ValueError, KeyError, TypeError, g.JobError):
             return ""
+
+    def _cal_kept(self):
+        try:
+            x, y = json.loads(self.cal_file.read_text(encoding="utf8"))
+            return [float(x), float(y)]
+        except (AttributeError, OSError, ValueError, TypeError):
+            return None
+
+    def cal_mark(self, at):
+        """at: [x, y], or None when another sheet goes on the bed."""
+        self.cal_at = at
+        if self.cal_file and not self.pretend:
+            try:
+                self.cal_file.parent.mkdir(exist_ok=True)
+                save(self.cal_file, json.dumps(at))
+            except OSError:
+                pass                        # only the mark is lost, at the next start
 
     def _remember(self):
         self.conf.parent.mkdir(exist_ok=True)
@@ -183,7 +202,7 @@ class Machine(Runner):
             self.now["head"] = c.at         # it's read all the way through a move
         return dict(ip=self.ip, pretend=self.pretend, connected=self.c is not None or self.state in BUSY, state=self.state, busy=self.busy, no=self.no, log=self.log[-12:],
                     now=self.now, resting=self.now.get("mode") in RESTING, firmware_ok=self.now.get("firmware") in (None, FIRMWARE), firmware=FIRMWARE, step=STEP,
-                    paused=self.paused if self.state == "cutting" else "", gas=round(max(0.0, self.gas - time.time())) if self.gas else None, link=self.link, retry=round(max(0.0, self.again - time.time()), 1), calibrations=self.calibrations, shot=self.shot,
+                    paused=self.paused if self.state == "cutting" else "", gas=round(max(0.0, self.gas - time.time())) if self.gas else None, link=self.link, retry=round(max(0.0, self.again - time.time()), 1), calibrations=self.calibrations, cal_at=self.cal_at, shot=self.shot,
                     job=dict(name=j.get("name"), seconds=j.get("seconds"), at=round(time.time() - j["began"] - j.get("held", 0), 1) if "began" in j and self.state in BUSY else None))
 
     # ---- one thing at a time, and never during a job
@@ -256,6 +275,7 @@ class Machine(Runner):
             at, result = self._alone("Moving to the calibration spot", work)
             self.now["calibrated"] = True
             self.calibrations += 1
+            self.cal_mark([x, y])
             self.say(f"Height sensor calibrated at X {x:g}, Y {y:g}, result {result}")
         elif "frame" in q:              # round the job's edges with the laser off, head up
             a, b, c2, d = (planned(v) for v in q["frame"])

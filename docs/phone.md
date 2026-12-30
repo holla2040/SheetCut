@@ -36,7 +36,7 @@ There's no login and nothing to pair. A phone gets its own page by itself. For t
 | **Air** now | **Lid** | **Position** of the head |
 | **Run time**, counting up | **Remaining** | **Total**, estimated |
 
-The third row shows only while a job is loaded or running. Air is red when it's more than 5 PSI off. Position is blank during a cut, because the cutter isn't asked for it then.
+The third row shows only while a job is loaded or running. Air is red when it's more than 5 PSI off. Position is blank during a cut, because the cutter isn't asked for it then. On the picture, the red dot in a white ring is the laser, also hidden during a cut, and the yellow plus is where the height sensor was last calibrated.
 
 **The buttons:**
 

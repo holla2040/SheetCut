@@ -49,6 +49,7 @@ function onMetal([x,y],r=8){
   return [[0,0],...[0,1,2,3,4,5,6,7].map(i=>[r*Math.cos(i*Math.PI/4),r*Math.sin(i*Math.PI/4)])].every(([a,b])=>c.isPointInPath(sheetPath,x+a,y+b,'evenodd')&&!gone.some(p=>c.isPointInPath(p,x+a,y+b)));
 }
 function drawPlus(px){
+  if(!player) bedMarks(ctx,px,placeMarks());
   if(!aiming?.cal||!aiming.head) return; const [x,y]=aiming.head, r=16*px, good=onMetal(aiming.head); for(const [w,c] of [[5,'#000'],[2.5,good?'#39ff14':'#ff3b30']]){ctx.strokeStyle=c; ctx.lineWidth=w*px; ctx.beginPath(); ctx.moveTo(x-r,y); ctx.lineTo(x+r,y); ctx.moveTo(x,y-r); ctx.lineTo(x,y+r); ctx.stroke()}
 }
 function calibrate(){
@@ -57,13 +58,19 @@ function calibrate(){
 }
 let calFailed=false;                                 // the last try failed: the button is red until one works
 const CALMARK='Calibrated here';
-function calMark([x,y],r=5){                       // a plus on Guides where the sensor was calibrated. Only the last one is kept
-  const l=doc.layers.find(l=>l.role==='guide'); if(!l) return; commit({...doc,shapes:[...doc.shapes.filter(s=>s.name!==CALMARK),pathShape([G.line([[x-r,y],[x+r,y]],false),G.line([[x,y-r],[x,y+r]],false)],{layer:l.id,name:CALMARK})]});
+function dropCalMark(){                            // older drawings have the spot as a plus on Guides. It's drawn from the cutter's own record now
+  if(doc.shapes.some(s=>s.name===CALMARK)) commit({...doc,shapes:doc.shapes.filter(s=>s.name!==CALMARK)});
 }
+function placeMarks(){                               // where the laser is and where the sensor was calibrated, whichever screen did it
+  if(lesson) return {}; const m=practising?practiceOn:M, h=practising?m?.machine?.head:M?.connected&&M.now.head&&[M.now.head.x,M.now.head.y], cal=practising?m?.calibrated:m?.now?.calibrated!==false&&!calOld();
+  return {cal:cal&&m?.cal_at||null,head:!HIDEHEAD.includes(m?.state)&&h||null};
+}
+let marksKey='';
+function marksMoved(){const k=JSON.stringify(placeMarks()); if(k!==marksKey){marksKey=k; draw()}}
 let pCalFailed=false;
 async function calibratePretend(p){                 // the emulated one, which leaves the real one's calibration alone
   pCalFailed=false; aim(false); taking=true; camButtons(); say('','Moving to the calibration spot…');
-  try{await drive('move',{calibrate:p,emulated:true}); calMark(p); say('ok','The height sensor is calibrated.')}catch(e){pCalFailed=true; say('bad','Calibration failed. Retry: click Calibrate again.',[e.message])}
+  try{await drive('move',{calibrate:p,emulated:true}); dropCalMark(); say('ok','The height sensor is calibrated.')}catch(e){pCalFailed=true; say('bad','Calibration failed. Retry: click Calibrate again.',[e.message])}
   taking=false; camButtons(); try{seenPractice(await pretend())}catch(e){oops(e)}
 }
 function pCalButton(){
@@ -72,7 +79,7 @@ function pCalButton(){
 }
 async function calibrateAt(p){
   if(!onMetal(p)) return say('bad','That\'s too close to a hole or an edge. Click on solid metal.'); if(practising) return calibratePretend(p); calFailed=false; aim(false); setLive(''); taking=true; camButtons(); say('','Moving to the calibration spot…'); await lookOver(); const peek=setInterval(async()=>{try{const b=(await call('/machine')).busy; if(b&&taking) say('',b+'…')}catch{}},500);
-  try{const r=await drive('move',{calibrate:p}); clearInterval(peek); taking=false; M.now.head=r.head; M.now.calibrated=true; calAgain(false); calMark(p); say('ok','The height sensor is calibrated.')}catch(e){calFailed=true; say('bad','Calibration failed. Retry: click Calibrate again.',[e.message])} finally{clearInterval(peek); taking=false; camButtons(); machinePanel()}
+  try{const r=await drive('move',{calibrate:p}); clearInterval(peek); taking=false; M.now.head=r.head; M.now.calibrated=true; M.cal_at=p; calAgain(false); dropCalMark(); say('ok','The height sensor is calibrated.')}catch(e){calFailed=true; say('bad','Calibration failed. Retry: click Calibrate again.',[e.message])} finally{clearInterval(peek); taking=false; camButtons(); machinePanel()}
 }
 function closeUp(){if(practising) return say('bad',EMULATED); if(liveCam==='deep') return setLive(''); if(aiming&&!aiming.cal){aim(false); return setLive('deep')} if(player) endPreview(); aim(true)}
 const CAMS=[['home','Home the head, once you press the blue button on the machine','M3 11.5L12 4l9 7.5M5.5 9.5V20h13V9.5M10 20v-6h4v6'],['park','Park at the back and take a bed snapshot','M4 4h16v16H4zM9.5 17V7.5h3.5a2.75 2.75 0 0 1 0 5.5H9.5'],['','New bed snapshot','M4 8h3l2-3h6l2 3h3v11H4zM12 10a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z'],['main','Live view of the whole bed','M3 7h12v10H3zM15 11l6-3v8l-6-3z'],['deep','Live close-up','M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM15.5 15.5L21 21M7.5 8.5h4v4h-4zM11.5 10l2-1v3l-2-1']];
@@ -127,7 +134,7 @@ function showRun(p,busy,cutting,at,all){             // while a job is on the cu
 async function pretendSnapshot(){                   // shown, but not kept: the sheet's own snapshot stays as it is
   if(taking) return; taking=true; camButtons(); try{say('','Taking the bed snapshot…'); const s=await drive('snapshot',{park:true,emulated:true}); overlay={c:straighten(await photos(s),s.calib),x:0,y:0,w:BED,h:BED}; draw(); say('ok','The emulated cutter\'s bed snapshot. Pick MetalFab to see your own again.'); seenPractice(await pretend())}catch(e){oops(e)} taking=false; camButtons();
 }
-function liveRow(){                                  // the table's second row, as on the phone: what the cutter reads now, the real one or the emulated one
+function liveRow(){marksMoved();                                  // the table's second row, as on the phone: what the cutter reads now, the real one or the emulated one
   const e=practising&&practiceOn?.machine, n=e?{psi:e.psi,lid:e.lid,head:{x:e.head[0],y:e.head[1]},alarm:e.alarm}:!practising&&M?.connected?M.now:{};
   const l=firstLayer()||doc.layers.find(l=>l.id===active&&l.role==='cut')||doc.layers.find(l=>l.role==='cut'&&l.on), want=(l&&handOf(l))?.psi, off=n.psi!=null&&want&&Math.abs(n.psi-want)>5; $('mNow').replaceChildren(...[['Air',n.psi==null?'–':`${n.psi<20?n.psi.toFixed(1):Math.round(n.psi)} PSI`,off,off?`Set it to ${want} PSI`:''],['Lid',{open:'Open',closed:'Closed'}[n.lid]||'–',n.lid==='open'],['Position',n.head?`X ${n.head.x.toFixed(1)}  Y ${n.head.y.toFixed(1)}`:'–'],...(n.alarm?[['Alarm',n.alarm,true,'',true]]:[])].map(([a,t,bad,title='',wide])=>el('div',{title,className:wide?'wide':''},el('dt',{textContent:a}),el('dd',{textContent:t,className:bad?'bad':''}))));
   const mark=(i,good,bad)=>{const d=$('mNow').querySelectorAll('dd')[i]; if(good) d.classList.add('inrange'); if(bad){d.classList.add('blink'); d.style.animationDelay=`-${Date.now()%1000}ms`}}; mark(0,n.psi!=null&&want&&!off,off); mark(1,n.lid==='closed',n.lid==='open');      // the row is made again at every reading, so the blink picks up where it was
@@ -154,7 +161,7 @@ async function backToCutter(r){                      // when the page opens: con
 }
 addEventListener('pagehide',()=>{if(M&&BUSYSTATES.includes(M.state)) fetch('/machine',{method:'POST',keepalive:true,headers:{'X-Token':TOKEN},body:'{"do":"left"}'}).catch(()=>{})});      // closed with a job waiting: it comes off the cutter. A refresh asks again in time
 async function sawMachine(r){
-  const was=M; M=r; if(!picking&&r.emulated!==undefined){if(practising!==r.emulated){if(aiming) aim(false); if(liveCam) setLive(''); overlay=null} practising=r.emulated} if(!practising&&!lesson&&!picking&&!joining){const now=r.connected?'on':r.link; if(now&&now!==linkSaid+''){if(now==='trying') say('','Attempting connection to the machine…'); else if(now==='waiting'){retryAt=Date.now()+r.retry*1000; say('bad',retryText())} else if(linkSaid) say('ok','Connected to the machine.')} linkSaid=now||linkSaid} if(was&&r.calibrations>was.calibrations&&!taking) calAgain(false); if(was&&r.shot&&r.shot.key!==was.shot?.key&&!taking&&S.local) phoneShot(r); machinePanel(); if(was&&BUSYSTATES.includes(was.state)&&!BUSYSTATES.includes(r.state)&&!r.pretend&&['finished','stopped','cancelled','failed'].includes(r.state)){const n=S.history.length; const now=await call('/state'); if(r.state!=='failed'||now.history.length!==n) await freshBed(now); /* it checks the job again, which would wipe the reason off the message bar */ if(S.history.length>n) say('ok','The cut is written down on this sheet.',['Say how it came out under Sheet > Cuts on this sheet.'])}
+  const was=M; M=r; if(!picking&&r.emulated!==undefined){if(practising!==r.emulated){if(aiming) aim(false); if(liveCam) setLive(''); overlay=null} practising=r.emulated} if(!practising&&!lesson&&!picking&&!joining){const now=r.connected?'on':r.link; if(now&&now!==linkSaid+''){if(now==='trying') say('','Attempting connection to the machine…'); else if(now==='waiting'){retryAt=Date.now()+r.retry*1000; say('bad',retryText())} else if(linkSaid) say('ok','Connected to the machine.')} linkSaid=now||linkSaid} if(was&&r.calibrations>was.calibrations&&!taking){calAgain(false); dropCalMark()} if(was&&r.shot&&r.shot.key!==was.shot?.key&&!taking&&S.local) phoneShot(r); machinePanel(); if(was&&BUSYSTATES.includes(was.state)&&!BUSYSTATES.includes(r.state)&&!r.pretend&&['finished','stopped','cancelled','failed'].includes(r.state)){const n=S.history.length; const now=await call('/state'); if(r.state!=='failed'||now.history.length!==n) await freshBed(now); /* it checks the job again, which would wipe the reason off the message bar */ if(S.history.length>n) say('ok','The cut is written down on this sheet.',['Say how it came out under Sheet > Cuts on this sheet.'])}
   if(was&&was.no===r.no&&was.state!==r.state&&r.state==='failed') say('bad',r.log[r.log.length-1]?.text||'The job wasn\'t cut.');
   clearTimeout(seeing); if(r.connected||S?.local) seeing=setTimeout(async()=>{try{if(practising&&!lesson&&!BUSYSTATES.includes(practiceOn?.state)) seenPractice(await pretend()); sawMachine(await call('/machine'))}catch(e){oops(e)}},BUSYSTATES.includes(r.state)?400:1500);
 }

@@ -7,7 +7,7 @@ The app is `SheetCut.cmd` on Windows, or `app/server.py` on Linux; see `docs/use
 **Added later that evening:** the laser path and lead-ins drawn over the drawing, cloned layers (since 2026-12-28 with their shapes, on a right-click), locked materials, and use from other PCs on the network.
 **Added after LightBurn's:** an MCP server, so an AI assistant can work on the open drawing. It has no tool for the cutter or the sheets, and must not get one.
 **Built 2026-12-28:** steps 3 to 6 below: connect, load, snapshots, sheets, history and test pieces.
-**Tried on the real cutter the same day:** steps 3 to 5, on 22ga steel. The results are in [shop-test.md](shop-test.md). 18ga steel on air and 16ga steel on oxygen were tuned on 2026-12-29, and 14ga steel on oxygen on 2026-12-30. Their test pieces were drawn by hand, so the built-in test-piece sets of step 6 still haven't been tried.
+**Tried on the real cutter the same day:** steps 3 to 5, on 22ga steel. The results are in [shop-test.md](shop-test.md). 18ga steel on air and 16ga steel on oxygen were tuned on 2026-12-29, and 14ga and 11ga steel on oxygen on 2026-12-30. Their test pieces were drawn by hand, so the built-in test-piece sets of step 6 still haven't been tried.
 
 ## To do
 
@@ -53,7 +53,7 @@ Added 2026-12-27, roughly in the order to do them.
 
 [shop-test.md](shop-test.md) was worked through on 2026-12-28, with overcut, tabs and canceling in the middle of a cut added later that day. Skipped, so still untested: closing the program itself with a job waiting, and losing the network during a cut.
 
-- [ ] **Test slow start on thicker metal.** It hasn't been cut yet. Pierce has: on oxygen, in 16ga on 2026-12-29 and 14ga on 2026-12-30.
+- [ ] **Test slow start on thicker metal.** It hasn't been cut yet. Pierce has: on oxygen, in 16ga on 2026-12-29 and 14ga and 11ga on 2026-12-30.
 - [x] **Corner power** (built and cut on metal 2026-12-29, 16ga steel on oxygen at 60 mm/s). 60 % left the least dross at the corners and slots, 40 % also cut through, and 25 % left the corners and slots joined.
 - [ ] **Fine-tune the bed photo correction.** Seen at the machine on 2026-12-28: it works well but is still a little off. The fit left about 0.3 mm on average, 0.8 mm at worst,
   and only used holes at X 276 to 608, Y 210 to 503. Holes over the rest of the bed would improve it. The values are in `jobs/camera.json`.
@@ -94,6 +94,11 @@ Added 2026-12-27, roughly in the order to do them.
 
 **Later, in another session: image processing**
 
+- [ ] **An easy way to delete a layer.** Asked for on 2026-12-30. The only button is at the bottom of Cut settings, inside More settings, where it's hard to find. Put it in the layer list too.
+- [x] **Show the laser's position on the bed picture.** Done on 2026-12-30: a red dot in a white ring, hidden during a cut.
+- [x] **Keep the calibration mark on the bed picture.** Done on 2026-12-30: a yellow plus on both screens, wherever it was done from, until another sheet goes on. It isn't on the Guides layer any more.
+- [ ] **List the cuts under the Already cut layer.** Asked for on 2026-12-30. The layer opens and closes in the layer list. Open, it shows every cut as it gets done. Clicking a cut in the list highlights and selects it on the bed,
+  and it can be deleted from there. Today a cut can only be picked on the bed itself.
 - [ ] **Trace bitmap in the menu.** Tracing works, but only by dropping a picture on the bed or through Open drawing. Give it its own menu item,
   show the picture on the bed behind the traced lines, and let it be traced again with other settings.
 

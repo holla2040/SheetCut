@@ -180,6 +180,7 @@ class AtTheMachine(Rig):
         self.do("calibrate", at=[400, 400])
         self.assertFalse(self.now()["job_sent"]["again"])
         self.assertEqual(self.m.calibrations, 1)
+        self.assertEqual(self.now()["cal_at"], [400, 400])
 
     def test_a_job_with_a_pause(self):
         self.do("calibrate", at=[400, 400])

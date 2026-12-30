@@ -139,6 +139,22 @@ Started from xTool's row for 2 mm steel, with corner power and kerf from 16ga. E
 - **Size:** the 28 mm square measured 27.92 mm and its 12.7 mm hole 12.6 mm. The outside alone gives a kerf of 0.43 mm and the hole 0.25 mm. They average 0.34, so 0.35 stayed.
 - **Pressure** read 8.1 to 11 PSI during the cuts.
 
+## 11ga steel, tuned 2026-12-30
+
+Measured at 0.1165in (2.96mm), called 0.118in (3.00mm). **Oxygen**, 5 PSI while it flows, DL 1 mm nozzle with the 20 mm extension tube, height 0.7 mm, 100 % power, 4 mm lead-in.
+
+| Speed | Focus | Corner power | Kerf | Pierce |
+|---|---|---|---|---|
+| **35 mm/s** | **-5** | **60 %** | **0.41 mm** | 800 ms at 6 mm, 100 %, 80 % duty, 3000 Hz, then 200 ms wait |
+
+Every piece was a plain 28 mm square with a 12.7 mm hole, cut one at a time.
+
+- **Speed,** at focus -6: 35 mm/s was cleanest. 40 and 45 cut through but weren't as good. Nothing slower was tried. The labels saved with these three cuts say -7, but the dial was at -6.
+- **Focus,** at 35 mm/s: -5 was best, with -4 almost the same. -7 was okay and -8 was jagged. -3 cut, but wasn't judged.
+- **Oxygen pressure made the biggest difference.** At 9.3 to 11.6 PSI during the cut, the edge had sawtooth ridges, worst at the bottom. At 6.8 to 8.6 they were much smaller. At 4.4 to 6.2 there was no dross at all and the sides were superb.
+- **Set the pressure with the gas flowing.** It reads 1.5 to 2 PSI higher once the valve shuts.
+- **Size:** with kerf at 0.35, the 28 mm square measured 27.87 mm both ways and its 12.7 mm hole 12.7 mm. The outside alone gives a kerf of 0.48 mm and the hole 0.35 mm. They average 0.41, which is now set but hasn't been cut yet.
+
 ## Leave for another day
 
 Slow start (it needs thicker metal and a new material), test-piece sets, and the tutorial.

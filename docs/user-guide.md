@@ -89,7 +89,7 @@ The map belongs to the sheet on the bed: its outline, its snapshot and every cut
 - **Find the holes in the sheet** is for a sheet you just put in. It parks the head, takes a new bed snapshot, clears the old cuts and the Keep out layer but leaves your parts, fits the outline to the sheet, and puts what it finds on the **Keep out** layer, where you can correct it. If the outline is off, unlock the **Sheet** layer and correct it. If the sheet's edges can't be found, it uses the outline you had. The snapshot is only good to a few mm, so a margin is added. Holes in the lights' reflection can be missed: draw those yourself. With Machine control on **Emulated**, it searches the snapshot already on screen instead, and leaves the cutter, the outline and the old cuts alone.
 - **Keep out areas:** click the **Keep out** layer and draw round the area with any drawing tool, such as Freehand. **Fit on stock** stays out of it, and a part placed over it gets a warning. Opening a saved job keeps the areas you have now; if there are none, it brings its own.
 - **Set the gas pressure** with **Open gas valve** in Machine control. Turn the regulator while the pressure shows live, then click again to close the valve. It closes by itself after a minute.
-- **Calibrate the height sensor** with the crosshair button in Machine control. A plus follows the mouse, green over solid metal and red near a hole or an edge. Click, and the head goes there and calibrates. It leaves a plus on the **Guides** layer at that spot, replacing the last one. The button is gray until then, green while the cutter says it's calibrated, and red if the last try failed. Click it to try again. **File > New** clears it, because a new sheet needs a new calibration. The cutter seems to forget it when it's switched off. Without it a job would stop at its first cut with error E104, so ▶ stays off until the button is green. It's also off while the air is more than 5 PSI from what the job wants. The pressure is green in range, and red and blinking when it's off. The lid is green when it's closed, and red and blinking when it's open. Point at ▶ to see why it's off.
+- **Calibrate the height sensor** with the crosshair button in Machine control. A plus follows the mouse, green over solid metal and red near a hole or an edge. Click, and the head goes there and calibrates. A yellow plus stays on that spot, here and on the phone, until you calibrate somewhere else or another sheet goes on. The red dot in a white ring is the laser. It's hidden during a cut. The button is gray until then, green while the cutter says it's calibrated, and red if the last try failed. Click it to try again. **File > New** clears it, because a new sheet needs a new calibration. The cutter seems to forget it when it's switched off. Without it a job would stop at its first cut with error E104, so ▶ stays off until the button is green. It's also off while the air is more than 5 PSI from what the job wants. The pressure is green in range, and red and blinking when it's off. The lid is green when it's closed, and red and blinking when it's open. Point at ▶ to see why it's off.
 - **Move to here:** right-click a spot on the bed, and the head goes there, so you can see whether the red dot lands where the map says. **Zoom to selection** is on the same menu when something is selected.
 
 ## Finding things
@@ -125,7 +125,7 @@ The map belongs to the sheet on the bed: its outline, its snapshot and every cut
 
 **Shared cut lines:** straight sides exactly one kerf apart are cut once. Tick **Share cut lines** in **Fit on stock** (copies of one part) or in Grid of copies, or select a few parts and use **Arrange > Butt up to share cut lines**. Tabs can't be used on those parts. Cut on metal on 2026-12-28: four 25 mm squares came out whole and clean, within 0.05 mm.
 
-**Pierce and slow start** are for thicker metal, under Cut settings. They belong to the material, so they can't be changed on a locked one. Pierce has been cut on 16ga and 14ga steel. **Slow start hasn't been cut on metal yet.**
+**Pierce and slow start** are for thicker metal, under Cut settings. They belong to the material, so they can't be changed on a locked one. Pierce has been cut on 16ga, 14ga and 11ga steel. **Slow start hasn't been cut on metal yet.**
 
 **Corner power** is under Cut settings, More settings. The head has to slow down at a sharp corner, and at full power that spot gets too hot and leaves dross. This turns the laser down just before the corner and back up just after it. It also turns it down at the very end of a cut. 0 is off. Too low, and the corner may not cut through. It belongs to the material, so it can't be changed on a locked one. On 16ga steel with oxygen, 60 % was best and 25 % didn't cut through.
 
@@ -154,7 +154,7 @@ The map belongs to the sheet on the bed: its outline, its snapshot and every cut
 
 **Locked materials can't be changed:** speed, power, height, kerf, pierce, slow start, corner power, focus, air and nozzle. To experiment, press **Copy to change**. Once your own material cuts well, **Lock settings** locks it too, for good. Lead-in, overcut, start and tabs can still differ by layer.
 
-**Metals:** 22ga steel with air comes tested and locked. Other materials say "Not locked yet" until you test and lock them. 18ga, 16ga and 14ga steel have been tuned too: the numbers for [18ga](shop-test.md#18ga-steel-tuned-2026-12-29), [16ga](shop-test.md#16ga-steel-tuned-2026-12-29) and [14ga](shop-test.md#14ga-steel-tuned-2026-12-30).
+**Metals:** 22ga steel with air comes tested and locked. Other materials say "Not locked yet" until you test and lock them. 18ga, 16ga, 14ga and 11ga steel have been tuned too: the numbers for [18ga](shop-test.md#18ga-steel-tuned-2026-12-29), [16ga](shop-test.md#16ga-steel-tuned-2026-12-29), [14ga](shop-test.md#14ga-steel-tuned-2026-12-30) and [11ga](shop-test.md#11ga-steel-tuned-2026-12-30).
 
 **Material names** give the gauge, the thickness in inches and mm, and the gas: "18ga steel (0.047in / 1.19mm), air". So you can measure a sheet and pick the match. Name your own the same way, with no space before a unit.
 
@@ -171,7 +171,7 @@ The map belongs to the sheet on the bed: its outline, its snapshot and every cut
 
 ## Good to know
 
-- **What has been cut:** 22ga, 18ga, 16ga and 14ga steel. On 22ga, a 30 mm square with a 10 mm hole measured 29.92 × 29.97 mm and 9.95 mm.
+- **What has been cut:** 22ga, 18ga, 16ga, 14ga and 11ga steel. On 22ga, a 30 mm square with a 10 mm hole measured 29.92 × 29.97 mm and 9.95 mm.
 - **If the sheet has moved,** the old cuts on the map are in the wrong place. Use **Find the holes in the sheet** again.
 - **A new copy of SheetCut** starts with a blank sheet the size of the bed. **File > New** finds the real one.
 - **The outline is off?** click the lock on the **Sheet** layer and drag the corners of the dark blue line, or a whole edge. Every change is kept as you go. Click the lock again when you're done.

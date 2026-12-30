@@ -12,3 +12,11 @@ function straighten(imgs,c,step=1){                  // several photos of the sa
     for(const {d} of imgs){const v=k=>A*d[p+k]+B*d[p+4+k]+C*d[p+4*W+k]+D*d[p+4*W+4+k], r=v(0), g=v(1), e=v(2), t=imgs.length>1?Math.max(.02,(255-Math.max(r,g,e))/255):1; sum+=t; s0+=t*r; s1+=t*g; s2+=t*e} o[q]=s0/sum; o[q+1]=s1/sum; o[q+2]=s2/sum}
   const v=blank4(w,h); v.getContext('2d').putImageData(out,0,0); return v;
 }
+// The marks on both bed pictures, always the same size on screen: a yellow plus where the height sensor was calibrated, a red dot in a white ring where the laser is
+const HIDEHEAD=['cutting','cancelling','reconnecting'];     // the position isn't read during a cut
+function bedMarks(ctx,px,{cal,head}){
+  ctx.save(); ctx.setLineDash([]); ctx.globalAlpha=1;
+  if(cal){const [x,y]=cal, r=11*px; for(const [w,c] of [[5,'#000'],[2.5,'#ffe600']]){ctx.strokeStyle=c; ctx.lineWidth=w*px; ctx.beginPath(); ctx.moveTo(x-r,y); ctx.lineTo(x+r,y); ctx.moveTo(x,y-r); ctx.lineTo(x,y+r); ctx.stroke()}}
+  if(head){const [x,y]=head, ring=(r,w,c)=>{ctx.strokeStyle=c; ctx.lineWidth=w*px; ctx.beginPath(); ctx.arc(x,y,r*px,0,7); ctx.stroke()}; ring(9,5,'#000'); ring(9,2.5,'#fff'); ctx.fillStyle='#ff2d2d'; ctx.beginPath(); ctx.arc(x,y,3.5*px,0,7); ctx.fill()}
+  ctx.restore();
+}

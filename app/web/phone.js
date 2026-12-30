@@ -118,6 +118,7 @@ function draw(){
   if(M){ctx.lineWidth=1.5*px; ctx.strokeStyle='#8fb4ff'; ring(M.stock); ctx.stroke(); ctx.fillStyle='#000a'; ctx.strokeStyle='#888'; for(const c of M.cuts){ring(c); ctx.fill(); ctx.stroke()} ctx.fillStyle=ctx.strokeStyle='#ff3b30'; ctx.globalAlpha=.3; for(const c of M.keep){ring(c); ctx.fill(); ctx.stroke()} ctx.globalAlpha=1;
     const at=N?.state==='cutting'?N.job.at||0:0; let t=0; for(const m of M.moves){const end=t+m[1], done=at>=end; t=end; const p=[]; for(let i=2;i<m.length;i+=2) p.push([m[i],m[i+1]]); if(m[0]==='rapid') continue; ctx.strokeStyle='#000'; ctx.lineWidth=4*px; ring(p,false); ctx.stroke(); ctx.strokeStyle=done?'#74d08f':'#ff9a4d'; ctx.lineWidth=2*px; ctx.stroke()}}
   const plus=([x,y],r,c)=>{for(const [w,k] of [[5,'#000'],[2.5,c]]){ctx.strokeStyle=k; ctx.lineWidth=w*px; ctx.beginPath(); ctx.moveTo(x-r*px,y); ctx.lineTo(x+r*px,y); ctx.moveTo(x,y-r*px); ctx.lineTo(x,y+r*px); ctx.stroke()}};
+  const n=N?.now||{}; bedMarks(ctx,px,{cal:n.calibrated!==false&&N?.cal_at,head:N?.connected&&!HIDEHEAD.includes(N.state)&&n.head&&[n.head.x,n.head.y]});
   if(spot) plus(spot,20,calAim&&!onMetal(spot)?'#ff3b30':'#39ff14');
 }
 // Touch and hold picks a spot, and the finger can then slide to adjust it. Two fingers zoom, one moves the picture, a double tap puts it back.
